@@ -1,5 +1,7 @@
 //! Infer guarded bounds on aligned words. Simulation only proposes predicates.
 //! The proof is a subset closed under the dependencies of SAT induction queries.
+mod delta;
+
 use super::{
     IC3,
     sim::{evaluate, read},
@@ -24,6 +26,17 @@ impl IC3 {
         {
             return None;
         }
+        let mut proof = if ts.init.len() == 2 {
+            ts.clone()
+        } else {
+            return self.aligned_bounds();
+        };
+        let candidates = delta::propose(&mut proof, || self.is_interrupted())?;
+        self.close_bounds(proof, candidates)
+    }
+
+    fn aligned_bounds(&self) -> Option<BlProof> {
+        let ts = &self.ots;
         let mode: Vec<_> = ts
             .latch()
             .enumerate()
@@ -35,6 +48,10 @@ impl IC3 {
         let samples = sample(ts)?;
         let mut proof = ts.clone();
         let candidates = propose(&mut proof, &mode, &samples)?;
+        self.close_bounds(proof, candidates)
+    }
+
+    fn close_bounds(&self, mut proof: Transys, candidates: Vec<Lit>) -> Option<BlProof> {
         let closed = inductive_subset(&proof, candidates, || self.is_interrupted())?;
         proof.bad = LitVec::from(!proof.rel.new_and(closed));
         Some(BlProof::new(proof))
@@ -258,6 +275,9 @@ fn inductive_subset(ts: &Transys, mut inv: Vec<Lit>, stop: impl Fn() -> bool) ->
     u.load_trans(&mut s, 1, true);
     let mut live = vec![true; inv.len()];
     let mut cores: Vec<Option<Vec<usize>>> = vec![None; inv.len()];
+    // A few whole-word equations can each require more conflicts than
+    // a large family of bit predicates.
+    let conflicts = if inv.len() <= 8 { 150_000 } else { 20_000 };
     let mut calls = 0;
     for _ in 0..128 {
         let mut used = vec![false; inv.len()];
@@ -282,7 +302,7 @@ fn inductive_subset(ts: &Transys, mut inv: Vec<Lit>, stop: impl Fn() -> bool) ->
                 if stop() || calls > 1024 {
                     return None;
                 }
-                if s.solve_limited(&assumptions, 20000) != Some(false) {
+                if s.solve_limited(&assumptions, conflicts) != Some(false) {
                     if i == 0 {
                         return None;
                     }
