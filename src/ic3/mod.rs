@@ -588,6 +588,7 @@ impl Engine for IC3 {
             .or_else(|| self.cycle_cex())
             .or_else(|| self.simulate_cex())
             .or_else(|| self.probe_words())
+            .or_else(|| self.probe_wide_inputs())
             .or_else(|| {
                 if self.ots.rel.num_var() >= 8192 {
                     self.probe_relational(6)

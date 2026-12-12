@@ -413,14 +413,43 @@ impl IC3 {
 // the cone saved before introducing internal signals, then try an unrestricted input sequence
 // several frames past the current frontier. Skip inconclusive queries.
 impl IC3 {
+    // When each frame has thousands of independent inputs, a short
+    // unrestricted path can be cheaper than lifting the first few cubes.
+    pub(super) fn probe_wide_inputs(&self) -> Option<BlCex> {
+        let ts = &self.ts;
+        if !self.cfg.adaptive
+            || self.cfg.inn
+            || ts.constraint.is_empty()
+            || ts.input.len() < 4096
+            || ts.latch.len() < 8192
+            || ts.input.len() * 4 < ts.latch.len()
+            || ts.rel.num_var() > 100_000
+            || self.ots.init.values().any(|l| l.try_constant().is_none())
+            || self.is_interrupted()
+        {
+            return None;
+        }
+        self.search_cone((**ts).clone(), 8, None)
+    }
+
     pub(super) fn wide_lookahead(&self, ts: Transys, depth: usize) -> Option<BlCex> {
-        use super::sim::Simulation;
         use rand::{RngExt, SeedableRng, rngs::StdRng};
+        self.search_cone(
+            ts,
+            depth,
+            Some(StdRng::seed_from_u64(self.cfg.rseed).random()),
+        )
+    }
+
+    fn search_cone(&self, ts: Transys, depth: usize, seed: Option<u64>) -> Option<BlCex> {
+        use super::sim::Simulation;
         let mut ts = ts.remove_dep();
         ts.assert_constraint();
         let mut unroll = TransysUnroll::new(&ts);
         let mut solver = kissat::Kissat::new();
-        solver.set_seed(StdRng::seed_from_u64(self.cfg.rseed).random());
+        if let Some(seed) = seed {
+            solver.set_seed(seed);
+        }
         ts.load_init(&mut solver);
         unroll.unroll_to(depth);
         for k in 0..=depth {
