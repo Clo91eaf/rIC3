@@ -11,6 +11,18 @@ impl IC3 {
     pub fn propagate(&mut self, from: Option<usize>) -> bool {
         let level = self.level();
         let from = from.unwrap_or(self.frame.early).max(1);
+        // Retrying a few pushes is cheap on narrow, unconstrained
+        // systems. Suppressing those queries can worsen subsequent
+        // generalization by changing the SAT solver's learned clauses.
+        // Keep caching on tiny states and when SAT retry limits apply.
+        let min_cached = if self.ots.constraint.is_empty()
+            && self.ots.input.len() < 128
+            && (65..512).contains(&self.ts.latch.len())
+        {
+            64
+        } else {
+            0
+        };
         for frame_idx in from..level {
             let mut frame = self.frame[frame_idx].clone();
             frame.sort_by_key(|x| x.len());
@@ -52,7 +64,10 @@ impl IC3 {
                     }
                     if !self.cfg.ctp {
                         // Limit each saved predecessor to 512 bytes.
-                        if self.cfg.adaptive && usize::from(self.tsctx.max_latch) < 2048 {
+                        if self.cfg.adaptive
+                            && usize::from(self.tsctx.max_latch) < 2048
+                            && self.frame[frame_idx].len() >= min_cached
+                        {
                             self.frame.remember(
                                 frame_idx,
                                 pos,
