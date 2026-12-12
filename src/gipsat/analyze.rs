@@ -1,6 +1,6 @@
 use super::{
     DagCnfSolver,
-    cdb::{CREF_NONE, CRef},
+    cdb::{CREF_NONE, CRef, Clause},
 };
 use derive_more::{Deref, DerefMut};
 use logicrs::{Lit, LitVec, Var, VarMap};
@@ -53,6 +53,17 @@ impl Analyze {
 }
 
 impl DagCnfSolver {
+    #[inline]
+    fn reason_clause(&self, l: Lit) -> Clause {
+        let cid = self.reason[l];
+        let mut clause = self.cdb.get(cid);
+        if cid.binary() && clause[0].var() != l.var() {
+            clause.swap(0, 1);
+        }
+        debug_assert_eq!(clause[0].var(), l.var());
+        clause
+    }
+
     fn lit_redundant(&mut self, lit: Lit) -> bool {
         debug_assert!(matches!(self.analyze[lit], Mark::Unseen | Mark::Seen));
         if self.reason[lit] == CREF_NONE {
@@ -60,7 +71,7 @@ impl DagCnfSolver {
         }
         let mut stack: Vec<(Lit, usize)> = vec![(lit, 1)];
         'a: while let Some((p, b)) = stack.pop() {
-            let c = self.cdb.get(self.reason[p]);
+            let c = self.reason_clause(p);
             for i in b..c.len() {
                 let l = c[i];
                 if self.level[l] == 0 || matches!(self.analyze[l], Mark::Seen | Mark::Removable) {
@@ -105,7 +116,10 @@ impl DagCnfSolver {
         let mut resolve_lit = None;
         loop {
             self.cdb.bump(conflict);
-            let cref = self.cdb.get(conflict);
+            let cref = match resolve_lit {
+                Some(l) => self.reason_clause(l),
+                None => self.cdb.get(conflict),
+            };
             let begin = usize::from(resolve_lit.is_some());
             for lit in begin..cref.len() {
                 let lit = cref[lit];
@@ -159,7 +173,7 @@ impl DagCnfSolver {
             p = self.trail[i];
             if self.analyze.seen(p) {
                 if self.reason[p] != CREF_NONE {
-                    let c = self.cdb.get(self.reason[p]);
+                    let c = self.reason_clause(p);
                     for l in 1..c.len() {
                         let l = c[l];
                         if self.level[l] > 0 {

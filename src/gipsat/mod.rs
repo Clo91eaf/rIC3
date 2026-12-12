@@ -55,6 +55,9 @@ pub struct DagCnfSolver {
     mark: LitSet,
     rng: SmallRng,
     pub cfg: Config,
+    // On a binary conflict, retaining the stored order is a cheap way
+    // to diversify the second IC3 search without changing its semantics.
+    pub(crate) keep_binary_order: bool,
 
     assump: LitVec,
 
@@ -100,6 +103,7 @@ impl DagCnfSolver {
             trivial_unsat: false,
             rng: SmallRng::seed_from_u64(0),
             cfg: Default::default(),
+            keep_binary_order: false,
             mark: Default::default(),
         };
         while solver.num_var() < solver.dc.num_var() {

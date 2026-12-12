@@ -51,6 +51,18 @@ impl Watchers {
 
 impl DagCnfSolver {
     #[inline]
+    fn orient_conflict(&self, cid: CRef, p: Lit) {
+        // Preserve the ordinary visitation order for VSIDS bumps unless
+        // this search explicitly requests the stored literal order.
+        if !self.keep_binary_order {
+            let mut clause = self.cdb.get(cid);
+            if clause[0] == !p {
+                clause.swap(0, 1);
+            }
+        }
+    }
+
+    #[inline]
     fn propagate_full(&mut self) -> CRef {
         while self.propagated < self.trail.len() as u32 {
             let p = self.trail[self.propagated];
@@ -61,11 +73,27 @@ impl DagCnfSolver {
             let mut wtrs_p_len = unsafe { (*wtrs_p_vec).len() };
             'next_cls: while w < wtrs_p_len {
                 let blocker = unsafe { (*wtrs_p_dat.add(w)).blocker };
-                if self.value.v(blocker) == Lbool::TRUE {
+                let v = self.value.v(blocker);
+                if v == Lbool::TRUE {
                     w += 1;
                     continue;
                 }
                 let cid = unsafe { (*wtrs_p_dat.add(w)).clause };
+                // For an original binary clause, the blocker is always
+                // the only other literal. Avoid fetching the clause body
+                // and orient the reason lazily during conflict analysis.
+                if cid.binary() {
+                    if v.is_false() {
+                        self.orient_conflict(cid, p);
+                        unsafe {
+                            (*wtrs_p_vec).set_len(wtrs_p_len);
+                        }
+                        return cid;
+                    }
+                    self.assign(blocker, cid);
+                    w += 1;
+                    continue;
+                }
                 let mut cref = self.cdb.get(cid);
                 if cref[0] == !p {
                     cref.swap(0, 1);
@@ -127,6 +155,21 @@ impl DagCnfSolver {
                     continue;
                 }
                 let cid = unsafe { (*wtrs_p_dat.add(w)).clause };
+                // For an original binary clause, the blocker is always
+                // the only other literal. Avoid fetching the clause body
+                // and orient the reason lazily during conflict analysis.
+                if cid.binary() {
+                    if v.is_false() {
+                        self.orient_conflict(cid, p);
+                        unsafe {
+                            (*wtrs_p_vec).set_len(wtrs_p_len);
+                        }
+                        return cid;
+                    }
+                    self.assign(blocker, cid);
+                    w += 1;
+                    continue;
+                }
                 let mut cref = self.cdb.get(cid);
                 if cref[0] == !p {
                     cref.swap(0, 1);
@@ -224,5 +267,76 @@ impl DagCnfSolver {
             return false;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::gipsat::DagCnfSolver;
+    use logicrs::{DagCnf, Lit, satif::Satif};
+
+    #[test]
+    fn binary_implications_in_both_directions_after_relocation() {
+        let mut dc = DagCnf::default();
+        let [a, b, c, d, e] = std::array::from_fn(|_| dc.new_var().lit());
+        let mut s = DagCnfSolver::new(&dc);
+        for clause in [[!a, b], [!b, c], [!c, d], [!e, !d]] {
+            s.add_clause(&clause);
+        }
+        for _ in 0..2 {
+            for assumptions in [[a, e], [e, a], [a, !c], [!c, a], [b, !d], [!d, b]] {
+                assert!(!s.solve(&assumptions));
+                assert!(assumptions.iter().all(|&l| s.unsat_has(l)));
+                assert!(s.solve(&assumptions[..1]));
+            }
+            for _ in 0..32 {
+                let temporary = s.attach_clause(&[a, b, c], crate::gipsat::ClauseKind::Temporary);
+                assert!(!temporary.binary());
+            }
+            s.clean_temporary();
+            s.garbage_collect();
+        }
+    }
+
+    #[test]
+    fn compare_mixed_clauses_and_assumption_cores_with_exhaustive_search() {
+        let mut dc = DagCnf::default();
+        let x: [Lit; 7] = std::array::from_fn(|_| dc.new_var().lit());
+        let mut seed = 176918129u32;
+        let mut pick = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            x[((seed >> 12) as usize) % 7].not_if(seed >> 31 != 0)
+        };
+        for trial in 0..48 {
+            let mut s = DagCnfSolver::new(&dc);
+            s.keep_binary_order = trial % 2 != 0;
+            let clauses: Vec<_> = (0..18)
+                .map(|i| {
+                    let mut clause = vec![pick(), pick()];
+                    if i % 2 == 0 {
+                        clause.push(pick());
+                    }
+                    s.add_clause(&clause);
+                    clause
+                })
+                .collect();
+            let sat = |assumptions: &[Lit]| {
+                (0u32..128).any(|m| {
+                    let holds =
+                        |&l: &Lit| ((m >> (usize::from(l.var()) - 1)) & 1 == 1) == l.polarity();
+                    assumptions.iter().all(holds) && clauses.iter().all(|c| c.iter().any(holds))
+                })
+            };
+            for a in x.into_iter().flat_map(|l| [l, !l]) {
+                for b in x.into_iter().flat_map(|l| [l, !l]) {
+                    let expected = sat(&[a, b]);
+                    assert_eq!(s.solve(&[a, b]), expected);
+                    if !expected {
+                        let core: Vec<_> = [a, b].into_iter().filter(|&l| s.unsat_has(l)).collect();
+                        assert!(!sat(&core));
+                    }
+                }
+            }
+        }
     }
 }

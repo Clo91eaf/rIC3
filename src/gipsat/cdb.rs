@@ -135,6 +135,15 @@ pub struct CRef(u32);
 
 pub const CREF_NONE: CRef = CRef(u32::MAX);
 
+impl CRef {
+    // Only clauses that started with two literals have an odd address.
+    // Long clauses shortened to two keep the ordinary propagation path.
+    #[inline]
+    pub(super) fn binary(self) -> bool {
+        self.0 & 1 != 0
+    }
+}
+
 impl Default for CRef {
     #[inline]
     fn default() -> Self {
@@ -145,7 +154,8 @@ impl Default for CRef {
 impl From<usize> for CRef {
     #[inline]
     fn from(value: usize) -> Self {
-        Self(value as _)
+        assert!(value < u32::MAX as usize);
+        Self(value as u32)
     }
 }
 
@@ -174,9 +184,16 @@ impl Allocator {
         }
     }
 
+    fn align(&mut self, binary: bool) {
+        if (self.data.len() & 1 != 0) != binary {
+            self.data.push(Data { cid: 0 });
+        }
+    }
+
     #[inline]
     fn alloc(&mut self, clause: &[Lit], trans: bool, learnt: bool) -> CRef {
         debug_assert!(!(trans && learnt));
+        self.align(clause.len() == 2);
         let cid = self.data.len();
         let mut additional = clause.len() + 1;
         if learnt {
@@ -225,6 +242,7 @@ impl Allocator {
             if self.data[cid].header.learnt() {
                 len += 1;
             }
+            to.align(cid & 1 != 0);
             let rcid = to.alloc_from(&self.data[cid..cid + len]);
             self.data[cid].header.set_reloced(true);
             self.data[cid + 1].cid = rcid.0;
@@ -361,7 +379,8 @@ impl DagCnfSolver {
     #[inline]
     pub fn locked(&self, cref: CRef) -> bool {
         let cls = self.cdb.get(cref);
-        self.value.v(cls[0]).is_true() && self.reason[cls[0]] == cref
+        (self.value.v(cls[0]).is_true() && self.reason[cls[0]] == cref)
+            || (cref.binary() && self.value.v(cls[1]).is_true() && self.reason[cls[1]] == cref)
     }
 
     pub fn clean_learnt(&mut self, full: bool) {
