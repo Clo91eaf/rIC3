@@ -25,6 +25,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [12a5954](results/all-12a5954-60.csv) | 165 | 235 | 70 | 0 | 95 | 11072.09 | 6699.44 | 1.65× |
 | [df42786](results/all-df42786-60.csv) | 161 | 238 | 77 | 0 | 92 | 11175.96 | 6408.02 | 1.74× |
 | [d2bb893](results/all-d2bb893-60.csv) | 161 | 240 | 79 | 0 | 90 | 11284.07 | 6429.26 | 1.76× |
+| [9e426b2](results/all-9e426b2-60.csv) | 163 | 243 | 80 | 0 | 87 | 11158.93 | 6279.41 | 1.78× |
 
 ## Changes after the initial comparison
 
@@ -403,3 +404,24 @@ slowdown on `p581` is substantially larger than the single run suggests.
 | minepump_spec3_product38 | 0.67 | 1.15 | 0.73 |
 | cv32e40x-p567 | 15.27 | 12.42 | 16.33 |
 | cv32e40x-p581 | 29.57 | 46.78 | 39.56 |
+
+
+### A bounded search on the property cone
+
+For wide constrained designs with many inputs, `9e426b2` unrolls the
+simplified cone to depth eight and asks Kissat for a counterexample.
+The engine restores missing signals and replays the trace on the
+original system. A failed probe leaves IC3 responsible for the result.
+
+Relative to `d2bb893`, both Ridecore BNE and SLL were new solves and
+`exit.3` returned at 49.57 s. No previous solve was lost. Across the
+four difficulty groups, speedups were 11.96×, 3.61×, 1.40× and 1.14×.
+The last two groups gained 18 and 8 solves over the paired baseline.
+The 87 timeouts cost 5,220 s, already above the 1,115.89 s target.
+All 94 SAT and 149 UNSAT witnesses matched previous checks on the same
+models in the [certificate audit](results/certificates-9e426b2.csv).
+
+Thirty-four common solves slowed down. All [four flagged cases](results/recheck-9e426b2-60.csv)
+solved in three repeats. Median paired times in seconds were 11.74 and
+13.46 for cal135, 3.79 and 3.80 for dualflexpress p133, 5.88 and 5.54
+for a19-p13, and 1.00 and 1.28 for minepump spec3 product38.
