@@ -65,6 +65,9 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [37269d9](results/all-37269d9-60.csv) | 162 | 276 | 114 | 0 | 54 | 11311.18 | 4306.82 | 2.63× |
 | [00737e8](results/all-00737e8-60.csv) | 163 | 278 | 115 | 0 | 52 | 11254.48 | 4169.07 | 2.70× |
 | [b31f656](results/all-b31f656-60.csv) | 162 | 278 | 116 | 0 | 52 | 11249.95 | 4175.02 | 2.69× |
+| [06bddf3](results/all-06bddf3-60.csv) | 162 | 281 | 119 | 0 | 49 | 11197.67 | 4061.52 | 2.76× |
+| [35104cf](results/all-35104cf-60.csv) | 162 | 282 | 120 | 0 | 48 | 11186.50 | 4099.45 | 2.73× |
+| [7cbefc8](results/all-7cbefc8-60.csv) | 162 | 281 | 119 | 0 | 49 | 11259.43 | 4355.92 | 2.58× |
 
 ## Changes after the initial comparison
 
@@ -1279,3 +1282,48 @@ Problem19_label01 went from 43.45 to 14.98 s while p568 increased from
 used 00737e8 as base and b31f656 as new. Both solved it three times, with
 medians of 41.22 and 24.70 s. The original slowdown did not repeat.
 Disabling adaptive selection timed out three times.
+
+## Alternating clock phases and generalization
+
+With alternate-phase induction, 06bddf3 kept every b31f656 answer and
+solved three more. cv32e40x p144 took 33.83 s and p256 took 27.44 s.
+veer_axi p71 took 48.41 s. All [101 counterexamples and 180 safety
+proofs](results/certificates-06bddf3.csv) passed, including all nine
+Certifaiger obligations for p71. The Transition obligation alone took
+888 s of separate checking. The two hardest groups gained 32 and 27
+answers at 2.13× and 1.73×. There were [no flagged losses or
+slowdowns](results/recheck-06bddf3-60.csv) against 036f363. Of the
+[11 slower cases](results/recheck-all-06bddf3-60.csv), eight had higher
+repeat medians, with a total excess of 0.070 s.
+
+35104cf schedules clock elimination earlier for wide predecessor cones
+and uses deeper concrete CTGs on fully initialized input-heavy circuits
+with broad properties. It added p585, kept all earlier answers and took
+37.93 s longer in total. The two hardest groups gained 33 and 27 answers
+at 2.04× and 1.72×. All [282 witnesses](results/certificates-35104cf.csv)
+passed. No [flagged regression](results/recheck-35104cf-60.csv) against
+036f363 occurred. Among [14 slower cases](results/recheck-all-35104cf-60.csv)
+seven had higher repeat medians, with 0.065 s total excess.
+
+[Historical repeats](results/history-recheck-35104cf-60.csv) compare
+06bddf3 with 35104cf on the four cases that grew by at least 20% and
+5 s. The repeat medians for p256 were 30.39 and 34.23 s. Problem15_label58
+went from 4.31 to 4.82 s. The losses on p144 and miter 82 did not repeat.
+
+## Binary propagation and alternative paired search
+
+7cbefc8 adds direct binary propagation and uses LinUCB with a different
+binary conflict order on smaller paired searches. It solved p18 in 52.83 s,
+but lost p144 and p71 relative to 35104cf. Total time increased by 256.48 s.
+All [281 witnesses](results/certificates-7cbefc8.csv) passed. The two hardest
+groups gained 32 and 27 answers against 036f363 at 1.95× and 1.65×.
+The [flagged p428](results/recheck-7cbefc8-60.csv) went from 0.842 to
+0.741 s on repetition. Among the [18 slower cases](results/recheck-all-7cbefc8-60.csv)
+five had higher medians, with a total excess of 0.057 s.
+
+In [three alternating repeats](results/history-recheck-7cbefc8-60.csv)
+both 35104cf and 7cbefc8 solved p144 and p71 every time. Median times
+increased slightly, from 23.19 to 23.92 s and from 22.90 to 23.21 s.
+The timeouts did not reproduce. Disabling adaptive mode timed out in
+all six runs. The paired runs establish a difference between these
+two builds under this load, but do not isolate the binary watch change.
