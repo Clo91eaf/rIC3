@@ -437,8 +437,8 @@ pub(super) fn prove(
     cfg.preproc.scorr = false;
     cfg.preproc.frts = false;
     cfg.rseed = options.rseed;
-    cfg.time_limit = Some(options.time_limit.map_or(25, |t| {
-        t.saturating_sub(started.elapsed().as_secs()).min(25)
+    cfg.time_limit = Some(options.time_limit.map_or(42, |t| {
+        t.saturating_sub(started.elapsed().as_secs()).min(42)
     }));
     let mut inner = IC3::new(cfg, model, VarSymbols::default());
     inner.set_ctrl(base.ctrl.clone());

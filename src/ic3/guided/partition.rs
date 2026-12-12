@@ -1,11 +1,34 @@
-//! Rule out a bad state at distance two from *any* state. Abstract
+//! Check two-step induction or compute a backward closure. Abstract
 //! large functions of a single word by dropping their defining clauses.
 //! Each abstract model selects a case, not a concrete counterexample.
 //! Restore definitions for the remaining cone before excluding a case.
+mod backward;
+mod projection;
 use super::idx;
 use crate::transys::{Transys, TransysIf};
+pub(super) use backward::Samples;
 use cadical::CaDiCaL;
 use logicrs::{Lit, Var, satif::Satif};
+
+#[derive(Clone, Copy)]
+enum Query<'a> {
+    TwoSteps,
+    Predecessors { target: Lit, predicates: &'a [Lit] },
+}
+
+impl Query<'_> {
+    fn depth(self) -> usize {
+        match self {
+            Self::TwoSteps => 2,
+            Self::Predecessors { .. } => 1,
+        }
+    }
+}
+
+enum Case {
+    Excluded,
+    Possible(Vec<Lit>),
+}
 
 struct Window<'a> {
     ts: &'a Transys,
@@ -42,7 +65,7 @@ impl<'a> Window<'a> {
 
     // The grouping affects only which clauses we omit and which
     // predicates to split on. No word-level semantics are assumed.
-    fn abstraction(&self) -> (Vec<Vec<Lit>>, Vec<Lit>) {
+    fn abstraction(&self, query: Query) -> (Vec<Vec<Lit>>, Vec<Lit>, Vec<usize>) {
         let ts = self.ts;
         let n = self.stride;
         let mut group = vec![0; n];
@@ -65,11 +88,24 @@ impl<'a> Window<'a> {
                 group[i] = g;
             }
         }
-        let bad = self.at(ts.bad[0], 2);
-        let mut cnf = vec![vec![bad], vec![Lit::TRUE]];
-        let mut needed = vec![false; 3 * n];
+        let mut needed = vec![false; (query.depth() + 1) * n];
+        let mut cnf = vec![vec![Lit::TRUE]];
+        let target = match query {
+            Query::TwoSteps => ts.bad[0],
+            Query::Predecessors { target, predicates } => {
+                // Current states already in the backward set need no expansion.
+                cnf.push(vec![!ts.bad[0]]);
+                needed[idx(ts.bad[0])] = true;
+                for &l in predicates {
+                    needed[idx(l)] = true;
+                }
+                target
+            }
+        };
+        let bad = self.at(target, query.depth());
+        cnf.insert(0, vec![bad]);
         needed[idx(bad)] = true;
-        for i in (1..3 * n).rev() {
+        for i in (1..needed.len()).rev() {
             if !needed[i] {
                 continue;
             }
@@ -91,23 +127,41 @@ impl<'a> Window<'a> {
         }
         // Shared predicates that feed mixed-word logic often select
         // program branches. Include one input word to distinguish actions.
-        let mut guards: Vec<_> = ts
-            .rel
-            .var_iter_woc()
-            .filter(|&v| {
-                let j = usize::from(v);
-                refs[j] >= 10 && (5..=160).contains(&size[j])
-            })
-            .map(|v| v.lit())
-            .collect();
+        let mut guards: Vec<_> = match query {
+            Query::Predecessors { predicates, .. } => predicates.to_vec(),
+            Query::TwoSteps => ts
+                .rel
+                .var_iter_woc()
+                .filter(|&v| {
+                    let j = usize::from(v);
+                    refs[j] >= 10 && (5..=160).contains(&size[j])
+                })
+                .map(|v| v.lit())
+                .collect(),
+        };
         guards.extend(ts.input().take(32).map(|v| v.lit()));
-        (cnf, guards)
+        if matches!(query, Query::TwoSteps) {
+            group.clear();
+        } else {
+            for (g, size) in group.iter_mut().zip(size) {
+                if size <= 160 {
+                    *g = 0;
+                }
+            }
+        }
+        (cnf, guards, group)
     }
 
     // Values are either case assumptions or consequences of unit
     // propagation. A clause satisfied by these values needs no further
     // expansion. An omitted clause can only weaken the query.
-    fn excluded(&self, vals: &[i8], stop: &impl Fn() -> bool) -> bool {
+    fn check_case(
+        &self,
+        vals: &[i8],
+        groups: &[usize],
+        sample: Option<&[Lit]>,
+        stop: &impl Fn() -> bool,
+    ) -> Option<Case> {
         let mut solver = CaDiCaL::new();
         solver.new_var_to(Var::CONST);
         solver.add_clause(&[Lit::TRUE]);
@@ -119,52 +173,119 @@ impl<'a> Window<'a> {
             .collect();
         let mut clause = vec![];
         let mut steps = 0;
-        while let Some(i) = stack.pop() {
-            steps += 1;
-            if steps % 4096 == 0 && stop() {
-                return false;
+        // Expand mixed logic first, then one large word cone at a time.
+        // With some gates still free, only UNSAT can settle this case.
+        let n = if groups.is_empty() {
+            1
+        } else {
+            1 + self.ts.latch.len() / 32
+        };
+        let mut queues = vec![Vec::new(); n];
+        let mut open = vec![false; n];
+        open[0] = true;
+        let mut previous = None;
+        loop {
+            while let Some(i) = stack.pop() {
+                let g = groups.get(i).copied().unwrap_or(0);
+                if !open[g] {
+                    queues[g].push(i);
+                    continue;
+                }
+                steps += 1;
+                if steps % 4096 == 0 && stop() {
+                    return None;
+                }
+                let v = Var::new(i % self.stride);
+                'clause: for c in &self.ts.rel[v] {
+                    clause.clear();
+                    for &l in c {
+                        let a = self.at(l, i / self.stride);
+                        match value(vals, a) {
+                            1 => continue 'clause,
+                            0 => clause.push(a),
+                            _ => (),
+                        }
+                    }
+                    for l in &mut clause {
+                        let j = idx(*l);
+                        let x = map[j].get_or_insert_with(|| {
+                            stack.push(j);
+                            solver.new_var().lit()
+                        });
+                        *l = x.not_if(!l.polarity());
+                    }
+                    solver.add_clause(&clause);
+                }
             }
-            let v = Var::new(i % self.stride);
-            'clause: for c in &self.ts.rel[v] {
-                clause.clear();
-                for &l in c {
-                    let a = self.at(l, i / self.stride);
-                    match value(vals, a) {
-                        1 => continue 'clause,
-                        0 => clause.push(a),
-                        _ => (),
+            let Some((_, group)) = queues
+                .iter()
+                .enumerate()
+                .filter(|(_, q)| !q.is_empty())
+                .map(|(g, q)| (q.len(), g))
+                .min()
+            else {
+                break;
+            };
+            if previous.is_some_and(|last| solver.num_var() > last + 500) {
+                if solver.solve_limited(&[], 2000) == Some(false) {
+                    return Some(Case::Excluded);
+                }
+                previous = Some(solver.num_var());
+            }
+            previous.get_or_insert(0);
+            open[group] = true;
+            stack = std::mem::take(&mut queues[group]);
+        }
+        if !solver.solve_limited(&[], 100_000)? {
+            return Some(Case::Excluded);
+        }
+        let Some(sample) = sample else {
+            return Some(Case::Possible(vec![]));
+        };
+        // A sampled state agrees with the control predicates. Test whether
+        // additional data bits can distinguish it from this predecessor.
+        // The bits become new obligations and are never assumed globally.
+        let mut assumptions = vec![];
+        let mut original = vec![];
+        for &l in sample {
+            match value(vals, l) {
+                -1 => return Some(Case::Possible(vec![l])),
+                0 => {
+                    if let Some(x) = map[idx(l)] {
+                        assumptions.push(x.not_if(!l.polarity()));
+                        original.push(l);
                     }
                 }
-                for l in &mut clause {
-                    let j = idx(*l);
-                    let x = map[j].get_or_insert_with(|| {
-                        stack.push(j);
-                        solver.new_var().lit()
-                    });
-                    *l = x.not_if(!l.polarity());
-                }
-                solver.add_clause(&clause);
+                _ => (),
             }
         }
-        solver.solve_limited(&[], 100_000) == Some(false)
+        if solver.solve_limited(&assumptions, 100_000)? {
+            return None;
+        }
+        let core = assumptions
+            .into_iter()
+            .zip(original)
+            .filter_map(|(a, l)| solver.unsat_has(a).then_some(l))
+            .collect::<Vec<_>>();
+        (!core.is_empty()).then_some(Case::Possible(core))
     }
 
-    fn base(&self, stop: &impl Fn() -> bool) -> Option<()> {
-        let mut vals = vec![0; 2 * self.stride];
+    fn base(&self, frames: usize, stop: &impl Fn() -> bool) -> Option<()> {
+        let mut vals = vec![0; frames * self.stride];
         set(&mut vals, Lit::TRUE);
         for v in self.ts.latch() {
             if let Some(init) = self.ts.init(v) {
                 set(&mut vals, v.lit().not_if(!init.try_constant()?));
             }
         }
-        for k in 0..2 {
+        for k in 0..frames {
             let bad = self.at(self.ts.bad[0], k);
             if value(&vals, bad) < 0 {
                 continue;
             }
             let old = vals[idx(bad)];
             set(&mut vals, bad);
-            if !self.excluded(&vals, stop) {
+            if !matches!(self.check_case(&vals, &[], None, stop)?, Case::Excluded) {
                 return None;
             }
             vals[idx(bad)] = old;
@@ -211,12 +332,31 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
         return None;
     }
     let window = Window::new(ts);
-    let (mut cnf, guards) = window.abstraction();
+
+    let n = enumerate(&window, Query::TwoSteps, &stop, |vals, groups| {
+        matches!(
+            window.check_case(vals, groups, None, &stop)?,
+            Case::Excluded
+        )
+        .then_some(usize::MAX)
+    })?;
+    window.base(2, &stop)?;
+    Some(n)
+}
+
+// Each case must be refuted or covered by a new backward obligation.
+// Returning a shorter prefix blocks all assignments sharing that prefix.
+fn enumerate(
+    window: &Window,
+    query: Query,
+    stop: &impl Fn() -> bool,
+    mut cover: impl FnMut(&[i8], &[usize]) -> Option<usize>,
+) -> Option<usize> {
+    let (mut cnf, guards, groups) = window.abstraction(query);
     // Reuse unit consequences common to all branches. Keep the original
     // variables for expanding gates, even when a clause is now satisfied.
-    let mut fixed = vec![0; 3 * window.stride];
+    let mut fixed = vec![0; (query.depth() + 1) * window.stride];
     if propagate(&cnf, &mut fixed).is_none() {
-        window.base(&stop)?;
         return Some(0);
     }
 
@@ -224,7 +364,7 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
     // clause is satisfied, it no longer requires the definitions of its
     // inputs. Keep residual clauses of fixed gates and follow the inputs
     // of guards and retained clauses. Dropping any extra definition only
-    // weakens this query. excluded() still uses the original circuit.
+    // weakens this query. check_case() still uses the original circuit.
     let mut needed = vec![false; fixed.len()];
     for &g in &guards {
         needed[idx(g)] = true;
@@ -244,19 +384,28 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
 
     let mut solver = CaDiCaL::new();
     solver.new_var_to(Var::CONST);
-    let mut map = vec![None; 3 * window.stride];
+    let mut map = vec![None; (query.depth() + 1) * window.stride];
     let mut remap = |l: Lit, s: &mut CaDiCaL| {
         map[idx(l)]
             .get_or_insert_with(|| s.new_var().lit())
             .not_if(!l.polarity())
     };
+    let mut outer = vec![];
     let mut clause = vec![];
     for c in &cnf {
         clause.clear();
         clause.extend(c.iter().map(|&l| remap(l, &mut solver)));
-        solver.add_clause(&clause);
+        if groups.is_empty() {
+            solver.add_clause(&clause);
+        } else {
+            outer.push(clause.clone());
+        }
     }
     let split: Vec<_> = guards.iter().map(|&l| remap(l, &mut solver)).collect();
+    drop(map);
+    if !outer.is_empty() {
+        projection::load(outer, &split, &mut solver);
+    }
     // Satisfied clauses were removed, so pass known guard values explicitly.
     for (&g, &a) in guards.iter().zip(&split) {
         let b = value(&fixed, g);
@@ -264,15 +413,17 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
             solver.add_clause(&[a.not_if(b < 0)]);
         }
     }
-    drop(map);
 
     let mut vals = fixed.clone();
-    for cases in 0..128 {
+    let limit = match query {
+        Query::TwoSteps => 128,
+        Query::Predecessors { .. } => 256,
+    };
+    for cases in 0..limit {
         if stop() {
             return None;
         }
         if !solver.solve_limited(&[], 20_000)? {
-            window.base(&stop)?;
             return Some(cases);
         }
         vals.copy_from_slice(&fixed);
@@ -286,9 +437,7 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
             set(&mut vals, g.not_if(!b));
         }
         propagate(&cnf, &mut vals)?;
-        if !window.excluded(&vals, &stop) {
-            return None;
-        }
+        block.truncate(cover(&vals, &groups)?);
         solver.add_clause(&block);
     }
     None

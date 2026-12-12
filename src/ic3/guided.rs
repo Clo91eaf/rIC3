@@ -231,7 +231,7 @@ fn validate(ts: &Transys, nodes: &[Node], mut id: usize) -> Option<BlCex> {
 }
 
 fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<BlCex> {
-    explore_word(ts, valid, 1, 0, interrupted)
+    explore_word(ts, valid, 1, 0, None, interrupted)
 }
 
 // Some compositions use the first word to enter one of two programs.
@@ -286,7 +286,7 @@ fn dispatch(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<BlCex> 
                 && step(&state, offset, 2).is_some_and(|(_, unknown)| unknown == 0)
             {
                 log::debug!("IC3 selected loop input word {}", offset / 32);
-                return explore_word(ts, valid, start, offset, stop);
+                return explore_word(ts, valid, start, offset, None, stop);
             }
         }
     }
@@ -298,6 +298,7 @@ fn explore_word(
     valid: Lit,
     start_word: u32,
     offset: usize,
+    mut samples: Option<&mut partition::Samples>,
     interrupted: impl Fn() -> bool,
 ) -> Option<BlCex> {
     let mut p = Prop::new(ts);
@@ -339,6 +340,12 @@ fn explore_word(
             batch
                 .get_or_insert_with(|| batch::Batch::new(ts))
                 .seed(&mut p, &nodes, parent);
+        }
+        if depth >= 2
+            && let Some(rows) = samples.as_mut()
+            && !rows.observe(&mut p, &nodes[parent].state)
+        {
+            continue;
         }
         let word = if depth < 2 { 0 } else { offset };
         for v in ts.input().skip(word).take(29) {
@@ -689,6 +696,28 @@ impl Engine for Deferred {
                     let depth = trace.len() - 1;
                     log::info!("IC3 replayed a concrete branch at depth {depth}");
                     return self.finish_trace(trace);
+                }
+            }
+
+            if let Probe::Valid(valid) = probe
+                && !dispatched
+                && !interrupted()
+                && let Some(mut samples) = partition::Samples::new(&ts)
+            {
+                if let Some(trace) = explore_word(&ts, valid, 1, 0, Some(&mut samples), interrupted)
+                {
+                    return self.finish_trace(trace);
+                }
+                if let Some(proof) =
+                    samples.close(&ts, || interrupted() || now.elapsed().as_secs() >= 58)
+                {
+                    log::info!("IC3 proved a backward closure over word predicates");
+                    self.set_result(0, McResult::UNSAT);
+                    if self.tracer.need_cert() {
+                        self.tracer
+                            .trace_cert(&McCertificate::Bl(McBlCertificate::UNSAT(proof)));
+                    }
+                    return self.finish_checking();
                 }
             }
             if matches!(probe, Probe::Valid(_))
