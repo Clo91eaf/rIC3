@@ -2,12 +2,26 @@
 //! A projected search proposes clauses. All original bits, including
 //! the high bits omitted during the search, must pass induction.
 use super::*;
+mod ranked;
+use ranked::Ranked;
+
+enum Observation {
+    Compare(Var),
+    Ranked(Ranked),
+}
+
+struct Prediction {
+    front: Vec<Lit>,
+    any: Lit,
+    data: Vec<(Var, Lit)>,
+    error: Lit,
+}
 
 // A property monitoring two address streams compares two
 // words and a carry. Its other fanin selects a valid observation and
 // refers to a family of three-literal pending-slot tests.
 struct Layout {
-    comparison: Var,
+    observation: Observation,
     front: Vec<Var>,
     back: Vec<Var>,
     carry: Var,
@@ -59,7 +73,7 @@ impl Layout {
                     if (2..=8).contains(&slots.len()) {
                         slots.sort_unstable();
                         return Some(Self {
-                            comparison: gate,
+                            observation: Observation::Compare(gate),
                             front,
                             back,
                             carry,
@@ -70,7 +84,10 @@ impl Layout {
                 }
             }
         }
-        None
+        ts.latch().filter(|v| bad.contains(v)).find_map(|v| {
+            let root = ts.next(v.lit()).var();
+            Self::ranked(ts, root)
+        })
     }
 
     // Consecutive runs of latch indices suggest word boundaries. Choose
@@ -146,73 +163,113 @@ impl Layout {
         3 + (usize::BITS - self.slots.len().leading_zeros()) as usize
     }
 
-    // Let z = back + carry. With an empty queue, front = z.
-    // Otherwise advance the aligned address by one block per pending
-    // entry. The block size here is four address units.
-    fn prediction(&self, w: &mut Transys, view: View) -> (Vec<Lit>, Lit, Lit) {
-        let n = if !matches!(view, View::Original) {
-            self.width()
-        } else {
-            self.front.len()
-        };
-        let read = |x: Lit| {
-            if matches!(view, View::Successor) {
-                w.next(x)
-            } else {
-                x
-            }
-        };
-        let current = |v: &Var| read(v.lit());
-        let valid = current(&self.valid);
-        let mut carry = current(&self.carry);
-        let slots: Vec<_> = self.slots.iter().map(|s| s.map(read)).collect();
-        let back: Vec<_> = self.back.iter().take(n).map(current).collect();
-        let front: Vec<_> = self.front.iter().take(n).map(current).collect();
-        let pending: Vec<_> = slots.into_iter().map(|s| w.rel.new_and(s)).collect();
+    // For a nonempty set, advance to the next aligned block then
+    // add one block per additional pending entry.
+    fn advance(w: &mut Transys, base: &[Lit], pending: &[Lit]) -> (Vec<Lit>, Lit) {
         let any = w.rel.new_or(pending.iter().copied());
-        let mut sum = vec![];
-        for (i, &bit) in back.iter().enumerate() {
-            let b = if matches!(view, View::Projected) && i >= 2 {
-                Lit::FALSE
-            } else {
-                bit
-            };
-            let mut val = w.rel.new_xor(b, carry);
-            carry = w.rel.new_and([b, carry]);
-            if i < 2 {
-                val = w.rel.new_and([val, !any]);
-            }
-            sum.push(val);
+        let mut sum = base.to_vec();
+        for x in &mut sum[..2] {
+            *x = w.rel.new_and([*x, !any]);
         }
-        for mut add in pending {
+        for mut add in pending.iter().copied() {
             for bit in &mut sum[2..] {
                 let val = w.rel.new_xor(*bit, add);
                 add = w.rel.new_and([*bit, add]);
                 *bit = val;
             }
         }
-        let diffs: Vec<_> = sum
-            .iter()
-            .zip(front)
-            .map(|(&x, y)| w.rel.new_xor(x, y))
-            .collect();
-        let different = w.rel.new_or(diffs);
-        let error = w.rel.new_and([valid, different]);
-        (sum, any, error)
+        (sum, any)
     }
 
+    fn prediction(&self, w: &mut Transys, view: View) -> Prediction {
+        let projected = matches!(view, View::Projected);
+        let n = if matches!(view, View::Original) {
+            self.front.len()
+        } else {
+            self.width()
+        };
+        let read = |w: &Transys, x: Lit| {
+            if matches!(view, View::Successor) {
+                w.next(x)
+            } else {
+                x
+            }
+        };
+        let mut pending = vec![];
+        for slot in &self.slots {
+            let terms = slot.map(|x| read(w, x));
+            pending.push(w.rel.new_and(terms));
+        }
+        let mut carry = read(w, self.carry.lit());
+        let mut base = vec![];
+        for (i, v) in self.back.iter().take(n).enumerate() {
+            let b = if projected && i >= 2 {
+                Lit::FALSE
+            } else {
+                read(w, v.lit())
+            };
+            base.push(w.rel.new_xor(b, carry));
+            carry = w.rel.new_and([b, carry]);
+        }
+        let mut errors = vec![];
+        let mut data = vec![];
+        if let Observation::Ranked(r) = &self.observation {
+            // A live slot stores the address shifted right by one.
+            // Its distance from the back counts only older live slots.
+            for (i, row) in r.before.iter().enumerate() {
+                let mut older = vec![];
+                for (&v, &active) in row.iter().zip(&pending) {
+                    let prior = read(w, v.lit());
+                    older.push(w.rel.new_and([active, prior]));
+                }
+                let (word, _) = Self::advance(w, &base, &older);
+                let mut diffs = vec![];
+                for (j, &v) in r.data[i].iter().enumerate() {
+                    if projected && j > 0 {
+                        data.push((v, word.get(j + 1).copied().unwrap_or(Lit::FALSE)));
+                    } else if j + 1 < n {
+                        let bit = read(w, v.lit());
+                        diffs.push(w.rel.new_xor(word[j + 1], bit));
+                    }
+                }
+                let mismatch = w.rel.new_or(diffs);
+                errors.push(w.rel.new_and([pending[i], mismatch]));
+            }
+        }
+        let (front, any) = Self::advance(w, &base, &pending);
+        let mut diffs = vec![];
+        for (&v, &x) in self
+            .front
+            .iter()
+            .zip(&front)
+            .take(if projected { 2 } else { n })
+        {
+            let bit = read(w, v.lit());
+            diffs.push(w.rel.new_xor(x, bit));
+        }
+        errors.push(w.rel.new_or(diffs));
+        let different = w.rel.new_or(errors);
+        let valid = read(w, self.valid.lit());
+        let error = w.rel.new_and([valid, different]);
+        Prediction {
+            front,
+            any,
+            data,
+            error,
+        }
+    }
     // The alignment bits also feed control logic while the monitor
     // is inactive. Keep both pairs of low bits as independent state.
     // Use free inputs for copies of high front bits into other registers.
     fn project(&self, ts: &Transys) -> Option<(Transys, Var)> {
         let mut w = ts.clone();
-        let (pred, any, _) = self.prediction(&mut w, View::Projected);
+        let pred = self.prediction(&mut w, View::Projected);
         let mut map: Vec<_> = (0..ts.rel.num_var()).map(|i| Var::new(i).lit()).collect();
         for &v in &self.back[2..] {
             map[usize::from(v)] = Lit::FALSE;
         }
         for (i, &v) in self.front.iter().enumerate().skip(2) {
-            map[usize::from(v)] = if let Some(&bit) = pred.get(i) {
+            map[usize::from(v)] = if let Some(&bit) = pred.front.get(i) {
                 bit
             } else {
                 let input = w.new_var();
@@ -220,25 +277,28 @@ impl Layout {
                 input.lit()
             };
         }
-        map[usize::from(self.comparison)] = !any;
+        if let Observation::Compare(v) = self.observation {
+            map[usize::from(v)] = !pred.any;
+        }
+        for &(v, bit) in &pred.data {
+            map[usize::from(v)] = bit;
+        }
         rebuild(ts, &mut w, &mut map)?;
         for l in w.next.values_mut().chain(w.constraint.iter_mut()) {
             *l = map[usize::from(l.var())].not_if(!l.polarity());
         }
         // Report a disagreement on the next state through a latch so
         // the environment constraints there are checked as well.
-        let (_, _, diff) = self.prediction(&mut w, View::Successor);
+        let diff = self.prediction(&mut w, View::Successor).error;
         let err = w.new_var();
         w.add_latch(err, Some(Lit::FALSE), diff);
-        let low: Vec<_> = (0..2)
-            .map(|i| w.rel.new_xor(self.front[i].lit(), pred[i]))
-            .collect();
-        let mismatch = w.rel.new_or(low);
-        let extra = w.rel.new_and([self.valid.lit(), mismatch]);
         let original = ts.bad[0];
         let bad = map[usize::from(original.var())].not_if(!original.polarity());
-        w.bad[0] = w.rel.new_or([err.lit(), bad, extra]);
+        w.bad[0] = w.rel.new_or([err.lit(), bad, pred.error]);
         for &v in self.back[2..].iter().chain(&self.front[2..]) {
+            w.next.insert(v, Lit::FALSE);
+        }
+        for (v, _) in pred.data {
             w.next.insert(v, Lit::FALSE);
         }
         Some((w, err))
@@ -252,7 +312,7 @@ impl Layout {
         stop: &impl Fn() -> bool,
     ) -> Option<BlProof> {
         let mut proof = ts.clone();
-        let (_, _, diff) = self.prediction(&mut proof, View::Original);
+        let diff = self.prediction(&mut proof, View::Original).error;
         let mut errors = vec![diff, ts.bad[0]];
         for c in cubes {
             let mut terms = vec![];
@@ -333,7 +393,7 @@ mod tests {
                 carry,
                 valid,
                 slots,
-                comparison,
+                observation: Observation::Compare(comparison),
             },
         )
     }
@@ -341,7 +401,7 @@ mod tests {
     #[test]
     fn address_alignment_carry_and_wraparound() {
         let (mut ts, layout) = circuit();
-        let (pred, _, _) = layout.prediction(&mut ts, View::Original);
+        let pred = layout.prediction(&mut ts, View::Original).front;
         let mut sat = cadical::CaDiCaL::new();
         ts.load_trans(&mut sat, false);
         for n in [0usize, 1, 2, 3, 4, 5, 4089, 4092, 4094, 4095] {
@@ -367,6 +427,55 @@ mod tests {
                         input.pop();
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn shifted_slot_addresses_depend_on_order_and_activity() {
+        let (mut ts, mut layout) = circuit();
+        let mut reg = || {
+            let v = ts.new_var();
+            ts.add_latch(v, None, v.lit());
+            v
+        };
+        let data: Vec<Vec<_>> = (0..2).map(|_| (0..11).map(|_| reg()).collect()).collect();
+        let before: Vec<Vec<_>> = (0..2).map(|_| (0..2).map(|_| reg()).collect()).collect();
+        let slot_high = data[1][10];
+        layout.observation = Observation::Ranked(Ranked { data, before });
+        let Observation::Ranked(r) = &layout.observation else {
+            unreachable!()
+        };
+        let error = layout.prediction(&mut ts, View::Original).error;
+        let mut sat = cadical::CaDiCaL::new();
+        ts.load_trans(&mut sat, false);
+        // With z=7 the first two addresses are 7 and 8. The slot
+        // stores bits 1 and above, while front advances to 12.
+        for mask in 0usize..4 {
+            for first in 0..2 {
+                let mut input = vec![layout.valid.lit(), layout.carry.lit()];
+                for (i, slot) in layout.slots.iter().enumerate() {
+                    input.extend([slot[0].not_if(mask & (1 << i) == 0), slot[1], slot[2]]);
+                    for (j, v) in r.before[i].iter().enumerate() {
+                        input.push(v.lit().not_if(j != first || i == j));
+                    }
+                }
+                let mut assign = |word: &[Var], n: usize| {
+                    input.extend(
+                        word.iter()
+                            .enumerate()
+                            .map(|(i, v)| v.lit().not_if(n & (1 << i) == 0)),
+                    );
+                };
+                assign(&layout.back, 6);
+                assign(&layout.front, [7, 8, 8, 12][mask]);
+                assign(&r.data[first], 3);
+                assign(&r.data[1 - first], if mask == 3 { 4 } else { 3 });
+                input.push(!error);
+                assert!(sat.solve(&input));
+                let high = input.iter_mut().find(|x| x.var() == slot_high).unwrap();
+                *high = !*high;
+                assert_eq!(sat.solve(&input), mask & 2 == 0);
             }
         }
     }
