@@ -22,6 +22,7 @@ pub struct LocalAbs {
     uts: TransysUnroll<Transys>,
     solver: cadical::CaDiCaL,
     probe_at: usize,
+    probe_small: bool,
     kslv: usize,
     opt: GHashMap<Var, Var>,
     opt_rev: GHashMap<Var, Var>,
@@ -61,6 +62,7 @@ impl LocalAbs {
             uts,
             solver,
             kslv: 0,
+            probe_small: cfg.adaptive && cfg.inn,
             probe_at: if !cfg.adaptive
                 || cfg.inn
                 || cfg.abs_cst
@@ -121,6 +123,18 @@ impl IC3 {
     // A failed or interrupted query says nothing about skipped depths. Only a
     // concrete trace can terminate IC3, leaving its frames untouched otherwise.
     pub(super) fn probe_cex(&mut self) -> Option<usize> {
+        // Defer a longer unrolling on small relations until normal
+        // generalization has had a chance to settle easy properties.
+        if self.localabs.probe_small && self.statistic.num_mic >= 512 {
+            self.localabs.probe_small = false;
+            if self.ots.rel.num_var() < 8192
+                && let Some(trace) = self.probe_relational(16)
+            {
+                let depth = trace.len() - 1;
+                self.simulated = Some(trace);
+                return Some(depth);
+            }
+        }
         if self.statistic.num_mic < self.localabs.probe_at {
             return None;
         }
@@ -207,5 +221,67 @@ impl IC3 {
                 Some(true)
             }
         }
+    }
+}
+
+impl IC3 {
+    // In relational encodings most latches take the next input verbatim.
+    // Unroll that relation before lifting cubes through the internal signals.
+    // A negative answer only rules out the sampled witness, never the property.
+    pub(super) fn probe_relational(&self, depth: usize) -> Option<BlCex> {
+        let ts = &self.ots;
+        let size = ts.rel.num_var();
+        let n = ts.latch.len();
+        if !self.cfg.adaptive
+            || !self.cfg.inn
+            || n < 128
+            || ts.init.len() * 8 >= n
+            || size > 1_750_000 / (depth + 1)
+            || self.is_interrupted()
+        {
+            return None;
+        }
+        let inputs: GHashSet<_> = ts.input().collect();
+        let driven: GHashSet<_> = ts
+            .next
+            .values()
+            .map(|l| l.var())
+            .filter(|v| inputs.contains(v))
+            .collect();
+        if driven.len() * 4 < n * 3 {
+            return None;
+        }
+        let mut solver = cadical::CaDiCaL::new();
+        ts.load_init(&mut solver);
+        let mut unroll = TransysUnroll::new(ts);
+        let mut sparse = Vec::new();
+        if inputs.len() > 4 * n {
+            // Bias wide input vectors toward small integers. Do not restrict
+            // any bit that directly selects the next value of a latch.
+            sparse.extend(
+                ts.input()
+                    .enumerate()
+                    .filter_map(|(i, v)| (i % 32 < 28 && !driven.contains(&v)).then_some(!v.lit())),
+            );
+        }
+        for k in 0..=depth {
+            if self.is_interrupted() {
+                break;
+            }
+            unroll.unroll_to(k);
+            for &l in &sparse {
+                solver.add_clause(&[unroll.lit_next(l, k)]);
+            }
+            unroll.load_trans(&mut solver, k, true);
+            if k < 4 {
+                continue;
+            }
+            let bad = unroll.lit_next(ts.bad[0], k);
+            if solver.solve_limited(&[bad], 5000) == Some(true) {
+                let trace = unroll.cex(&solver);
+                return (trace.replay_complete(ts, true) == Some(0)).then_some(trace);
+            }
+        }
+        None
     }
 }

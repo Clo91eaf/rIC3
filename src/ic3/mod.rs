@@ -473,7 +473,17 @@ impl Engine for IC3 {
             }
         }
         self.extend();
-        if let Some(trace) = self.explicit_cex().or_else(|| self.simulate_cex()) {
+        if let Some(trace) = self
+            .explicit_cex()
+            .or_else(|| self.simulate_cex())
+            .or_else(|| {
+                if self.ots.rel.num_var() >= 8192 {
+                    self.probe_relational(6)
+                } else {
+                    None
+                }
+            })
+        {
             let depth = trace.len() - 1;
             info!("IC3 search found a concrete trace at depth {depth}");
             self.simulated = Some(trace);
