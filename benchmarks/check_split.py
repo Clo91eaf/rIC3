@@ -106,6 +106,13 @@ def check(tools, model, proof, work):
             if not any(line.startswith("Networks are equivalent.") for line in output.splitlines()):
                 return 1
             continue
+        if path.stem == "Inductive" and "SPLIT_CONTROLS" in os.environ:
+            import check_factors
+            controls = list(map(int, os.environ["SPLIT_CONTROLS"].split(",")))
+            print("Checking Inductive unit None", flush=True)
+            check_factors.control_cases(tools, path, controls)
+            print("s UNSATISFIABLE", flush=True)
+            continue
         circuit = path
         if path.stem == "Inductive" and os.environ.get("CHECK_PRODUCTS") == "1":
             import check_product

@@ -52,11 +52,11 @@ def mismatch(gate, pairs):
     return equal ^ 1
 
 
-def substitute(work, circuit, hints):
+def substitute(work, circuit, hints, *, assignment=()):
     inputs, original, root = circuit
     limit = 2 * (inputs + len(original)) + 1
     condition = hints['condition']
-    if not 2 <= condition <= 2*inputs:
+    if not 1 <= condition <= 2*inputs:
         raise ValueError("invalid case")
     repl = {}
     for x, y in hints['substitutions']:
@@ -74,6 +74,12 @@ def substitute(work, circuit, hints):
     differs = mismatch(gate, ((2*k, v) for k, v in sorted(repl.items())))
     emit(work/'forced.aag', inputs, gates, gate(case, differs))
 
+    # A control assignment restricts only this reduced case. The forced
+    # query above must hold for every assignment, before specialization.
+    for x, bit in assignment:
+        if x % 2 or x // 2 in repl or not 2 <= x <= 2*inputs or bit not in (0, 1):
+            raise ValueError("invalid control assignment")
+        repl[x//2] = bit
     gates = []
     intern = {}
     mapped = {0: 0}
@@ -101,6 +107,61 @@ def substitute(work, circuit, hints):
 
     reduced = visit(root)
     return inputs, gates, reduced
+
+
+def control_cases(tools, path, controls):
+    """Prove input substitutions, then check every control valuation."""
+    from itertools import product
+    if not 1 <= len(set(controls)) == len(controls) <= 6:
+        raise ValueError("expected one to six distinct control inputs")
+    work = path.parent
+    src = work/'control.aag'
+    subprocess.run([tools/'aigtoaig', path, src], check=True)
+    circuit = read_aag(src)
+    inputs, original, root = circuit
+    # Find pairs of clauses (x or !y) and (!x or y) in the conjunction.
+    # Treat them as hints. The original miter must force every equality.
+    stack = [root]
+    seen = set()
+    clauses = set()
+    while stack:
+        edge = stack.pop()
+        if edge in seen or edge // 2 <= inputs:
+            continue
+        seen.add(edge)
+        args = original[edge//2 - inputs - 1]
+        if edge % 2:
+            clauses.add(args)
+        else:
+            stack.extend(args)
+    replacements = {}
+    for a, b in sorted(clauses):
+        if a % 2 or (a ^ 1, b ^ 1) not in clauses:
+            continue
+        # Opposite inputs of two excluded ANDs force a == !b.
+        # Move the complemented edge to the right of the assignment.
+        x, y = (a, b ^ 1) if a <= 2*inputs else (b, a ^ 1)
+        x, y = x & ~1, y ^ (x & 1)
+        if 2 <= x <= 2*inputs and x not in controls:
+            replacements[x] = y
+    hints = {'condition': 1, 'substitutions': list(replacements.items())}
+
+    def prove(name):
+        binary = work/(name + '.aig')
+        subprocess.run([tools/'aigtoaig', work/(name + '.aag'), binary], check=True)
+        cnf = subprocess.check_output([tools/'aigtocnf', '--no-pg', binary])
+        result = subprocess.run([tools/'kissat', '-q'], input=cnf, stdout=subprocess.PIPE)
+        if result.returncode != 20:
+            raise ValueError(f"unproved {name}, Kissat status {result.returncode}")
+
+    for i, bits in enumerate(product([0, 1], repeat=len(controls))):
+        reduced = substitute(work, circuit, hints, assignment=zip(controls, bits))
+        if i == 0:
+            prove('forced')
+            print('Verified substitutions', len(replacements), flush=True)
+        emit(work/'case.aag', *reduced)
+        prove('case')
+        print('Verified control case', bits, flush=True)
 
 
 def factor(work, circuit, hints):

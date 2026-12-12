@@ -98,8 +98,8 @@ omit `INDUCTION_HINTS`.
 ## Two modular arithmetic proofs
 
 The [geometric sum witness](geo2-ll2.proof.gz) is from the release of
-`042694b`. The [shift-and-add witness](prodbin-ll.proof.gz) is from a
-development build. Both are ordinary AIGER proofs. Checking their
+`042694b`. The [shift-and-add witness](prodbin-ll.proof.gz) matches the release of
+`c40b9b5`. Both are ordinary AIGER proofs. Checking their
 inductive steps by bit blasting alone can be expensive.
 
 With `CHECK_PRODUCTS=1`, [check_product.py](../check_product.py) reads
@@ -140,3 +140,27 @@ As negative controls, changing the geometric sum proof's bad literal
 from 61767 to 712 produced a satisfiable induction obligation. Changing
 the accumulator proof's bad literal from 75189 to 712 failed the base
 case. Neither corrupted proof was accepted.
+
+## Mirrored input registers
+
+The [mul1 witness](mul1.proof.gz) strengthens the property with 64
+register equalities and a condition that excludes a bad successor.
+With two equal banks of input registers, the two copies of the datapath
+can share logic. The proof still has to show equality of the next banks
+and cover the case where one output bank holds its value.
+
+The independent checker extracts potential equalities from pairs of
+clauses in the induction miter. Kissat checks that any satisfying
+assignment would respect all 322 substitutions. The checker then
+substitutes them and enumerates all eight valuations of three inputs
+to that miter. The numbers below are AIGER literals, specific to this
+certificate and Certifaiger version. Other inputs remain unrestricted.
+Changing the output literal 91017 to 138 in the proof makes an
+induction case satisfiable and the check fails.
+
+```sh
+model="$data/bitlevel/safety/2019/goel/industry/mul1/mul1.aig"
+gzip -dc benchmarks/witnesses/mul1.proof.gz > "$tmp/mul1.proof"
+CERTIFAIGER_BIN="$checker/bin" YOSYS_ABC="$(command -v yosys-abc)" \
+    SPLIT_CONTROLS=2,4,134 python3 -B benchmarks/check_split.py "$model" "$tmp/mul1.proof"
+```
