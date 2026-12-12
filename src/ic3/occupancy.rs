@@ -1,6 +1,7 @@
 //! Recover a counter as a sum of small differences. The learned equations
 //! only guide an auxiliary IC3 search. Check its proposed invariant against
 //! the original transition relation before returning a proof.
+mod address;
 mod track;
 
 use super::{
@@ -248,6 +249,10 @@ fn verify(
     }
     errors.push(proof.rel.new_and(rejected));
     let bad = proof.rel.new_or(errors);
+    check_invariant(proof, bad, stop)
+}
+
+fn check_invariant(mut proof: Transys, bad: Lit, stop: &impl Fn() -> bool) -> Option<BlProof> {
     proof.bad[0] = bad;
     let mut base = cadical::CaDiCaL::new();
     proof.load_init(&mut base);
@@ -344,6 +349,9 @@ impl IC3 {
             || self.is_interrupted()
         {
             return None;
+        }
+        if let Some(proof) = address::prove(self) {
+            return Some(proof);
         }
         let word = counter(ts)?;
 
