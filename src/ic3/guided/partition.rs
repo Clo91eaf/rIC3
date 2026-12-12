@@ -212,6 +212,36 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
     }
     let window = Window::new(ts);
     let (mut cnf, guards) = window.abstraction();
+    // Reuse unit consequences common to all branches. Keep the original
+    // variables for expanding gates, even when a clause is now satisfied.
+    let mut fixed = vec![0; 3 * window.stride];
+    if propagate(&cnf, &mut fixed).is_none() {
+        window.base(&stop)?;
+        return Some(0);
+    }
+
+    // The abstraction emits definitions from outputs to inputs. Once a
+    // clause is satisfied, it no longer requires the definitions of its
+    // inputs. Keep residual clauses of fixed gates and follow the inputs
+    // of guards and retained clauses. Dropping any extra definition only
+    // weakens this query. excluded() still uses the original circuit.
+    let mut needed = vec![false; fixed.len()];
+    for &g in &guards {
+        needed[idx(g)] = true;
+    }
+    cnf.retain_mut(|c| {
+        let output = idx(*c.last().unwrap());
+        if (fixed[output] == 0 && !needed[output]) || c.iter().any(|&l| value(&fixed, l) > 0) {
+            return false;
+        }
+        c.retain(|&l| value(&fixed, l) == 0);
+        for &l in c.iter() {
+            needed[idx(l)] = true;
+        }
+        true
+    });
+    drop(needed);
+
     let mut solver = CaDiCaL::new();
     solver.new_var_to(Var::CONST);
     let mut map = vec![None; 3 * window.stride];
@@ -227,22 +257,15 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
         solver.add_clause(&clause);
     }
     let split: Vec<_> = guards.iter().map(|&l| remap(l, &mut solver)).collect();
+    // Satisfied clauses were removed, so pass known guard values explicitly.
+    for (&g, &a) in guards.iter().zip(&split) {
+        let b = value(&fixed, g);
+        if b != 0 {
+            solver.add_clause(&[a.not_if(b < 0)]);
+        }
+    }
     drop(map);
 
-    // Reuse unit consequences common to all branches. Keep the original
-    // variables for expanding gates, even when a clause is now satisfied.
-    let mut fixed = vec![0; 3 * window.stride];
-    if propagate(&cnf, &mut fixed).is_none() {
-        window.base(&stop)?;
-        return Some(0);
-    }
-    cnf.retain_mut(|c| {
-        if c.iter().any(|&l| value(&fixed, l) > 0) {
-            return false;
-        }
-        c.retain(|&l| value(&fixed, l) == 0);
-        true
-    });
     let mut vals = fixed.clone();
     for cases in 0..128 {
         if stop() {
@@ -295,6 +318,23 @@ mod tests {
         ts.init.insert(x, Lit::FALSE);
         ts.next.insert(x, i.lit());
         assert_eq!(prove(&ts, || false), None);
+    }
+
+    #[test]
+    fn fixed_input_guard_does_not_hide_an_error_at_step_two() {
+        for polarity in [false, true] {
+            let mut ts = Transys::new();
+            let i = ts.new_var();
+            ts.add_input(i);
+            let x = ts.new_var();
+            let y = ts.new_var();
+            ts.add_latch(x, Some(Lit::FALSE), i.lit().not_if(polarity));
+            ts.add_latch(y, Some(Lit::FALSE), x.lit());
+            ts.bad.push(y.lit());
+            // All clauses disappear under unit propagation. The guard
+            // still has a feasible assignment yielding bad at step two.
+            assert_eq!(prove(&ts, || false), None);
+        }
     }
 
     #[test]
