@@ -410,3 +410,28 @@ fn simulation_preserves_short_pulses_with_few_controls() {
     assert_eq!(trace.len(), 3);
     assert_eq!(trace.replay_complete(&ts, true), Some(0));
 }
+
+#[test]
+fn broad_preimage_keeps_a_single_concrete_search() {
+    let mut ts = Transys::new();
+    for _ in 0..128 {
+        let i = ts.new_var();
+        ts.add_input(i);
+    }
+    ts.constraint.push(ts.input[0].lit());
+    let data: Vec<_> = (0..4096).map(|_| ts.new_var()).collect();
+    let combined = ts.rel.new_and(data[1..].iter().map(|v| v.lit()));
+    ts.add_latch(data[0], Some(Lit::FALSE), combined);
+    for &v in &data[1..] {
+        ts.add_latch(v, Some(Lit::FALSE), v.lit());
+    }
+    ts.bad.push(data[0].lit());
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    assert!(!cfg.adaptive && !cfg.drop_po && !cfg.preproc.scorr);
+    assert_eq!((cfg.ctg_limit, cfg.ctg_max), (8, 5));
+    ts.bad[0] = data[1].lit();
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    assert!(cfg.adaptive && cfg.drop_po);
+}

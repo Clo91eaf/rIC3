@@ -208,6 +208,31 @@ impl IC3Config {
             self.dynamic = true;
             self.drop_po = false;
         }
+        // When the one-step preimage already touches most registers,
+        // restarting after a few difficult cubes loses much of the same
+        // work. Commit to a single concrete run with deeper CTG blocking.
+        if latches >= 4096
+            && inputs * 4 < latches
+            && inputs * 32 >= latches
+            && constraints > 0
+            && constraints * 16 <= latches
+        {
+            let bad = ts.rel.fanins([ts.bad[0].var()]);
+            let previous = ts.rel.fanins(
+                ts.latch()
+                    .filter(|v| bad.contains(v))
+                    .map(|v| ts.next(v.lit()).var()),
+            );
+            if ts.latch().filter(|v| previous.contains(v)).count() * 2 >= latches {
+                self.ctg_limit = 8;
+                self.ctg_max = 5;
+                self.drop_po = false;
+                self.preproc.scorr = false;
+                self.preproc.frts = false;
+                self.adaptive = false;
+                return;
+            }
+        }
         // Eliminating gates shared by many data paths can turn a small
         // fan-in into very long clauses on wide, sparsely constrained state.
         if latches >= 1024 && inputs * 32 < latches && constraints > 0 && constraints * 64 < latches
