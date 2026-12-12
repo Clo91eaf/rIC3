@@ -46,6 +46,8 @@ def main():
     parser.add_argument("results", type=Path)
     parser.add_argument("--exclude", type=Path, help="skip models flagged in an earlier comparison")
     parser.add_argument("--profiles", type=Path, help="CSV with model,profile for extra variants")
+    parser.add_argument("--all-slower", action="store_true",
+                        help="also repeat slowdowns below 20 percent or half a second")
     parser.add_argument("--concurrent", action="store_true", help="run variants in parallel")
     parser.add_argument("--timeout", type=int, default=60)
     parser.add_argument("--jobs", type=int, default=1)
@@ -60,13 +62,17 @@ def main():
                 if row["profile"] not in {"inn", "abstraction"}:
                     parser.error("unknown profile")
                 profiles[row["model"]] = row["profile"]
+    def include(row):
+        return flagged(row) or (args.all_slower and row["base"] != "TIMEOUT"
+                                and float(row["new_s"]) > float(row["base_s"]))
+
     exclude = set()
     if args.exclude:
         with args.exclude.open() as file:
-            exclude = {row["model"] for row in csv.DictReader(file) if flagged(row)}
+            exclude = {row["model"] for row in csv.DictReader(file) if include(row)}
     with args.results.open() as file:
         selected = [row for row in csv.DictReader(file)
-                    if row["model"] not in exclude and flagged(row)]
+                    if row["model"] not in exclude and include(row)]
     if len({row["model"] for row in selected}) != len(selected):
         parser.error("use single-trial input")
 

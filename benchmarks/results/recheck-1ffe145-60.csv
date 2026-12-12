@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2019/beem/collision.1.prop1-func-interl.aig,0,base,,UNSAT,0.8144522190559655
+2019/beem/collision.1.prop1-func-interl.aig,0,new,,UNSAT,0.5905576340155676
+2019/beem/collision.1.prop1-func-interl.aig,0,off,--adaptive false,UNSAT,0.8071815050207078
+2019/beem/collision.1.prop1-func-interl.aig,1,new,,UNSAT,0.6001160629093647
+2019/beem/collision.1.prop1-func-interl.aig,1,off,--adaptive false,UNSAT,0.8159034450072795
+2019/beem/collision.1.prop1-func-interl.aig,1,base,,UNSAT,0.8337011189432815
+2019/beem/collision.1.prop1-func-interl.aig,2,off,--adaptive false,UNSAT,0.8334072309080511
+2019/beem/collision.1.prop1-func-interl.aig,2,base,,UNSAT,0.8201154159614816
+2019/beem/collision.1.prop1-func-interl.aig,2,new,,UNSAT,0.6242048280546442
+2019/goel/industry/cal86/cal86.aig,0,new,,UNSAT,3.806683317059651
+2019/goel/industry/cal86/cal86.aig,0,off,--adaptive false,UNSAT,4.134129054029472
+2019/goel/industry/cal86/cal86.aig,0,base,,UNSAT,4.085186175070703
+2019/goel/industry/cal86/cal86.aig,1,off,--adaptive false,UNSAT,4.104238406056538
+2019/goel/industry/cal86/cal86.aig,1,base,,UNSAT,4.146025559050031
+2019/goel/industry/cal86/cal86.aig,1,new,,UNSAT,3.7927284380421042
+2019/goel/industry/cal86/cal86.aig,2,base,,UNSAT,4.129668500041589
+2019/goel/industry/cal86/cal86.aig,2,new,,UNSAT,4.250161052914336
+2019/goel/industry/cal86/cal86.aig,2,off,--adaptive false,UNSAT,4.111849278910086

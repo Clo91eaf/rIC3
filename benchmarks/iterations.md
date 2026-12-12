@@ -53,6 +53,8 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [101bc09](results/all-101bc09-60.csv) | 162 | 268 | 106 | 0 | 62 | 11164.41 | 4724.48 | 2.36× |
 | [120d123](results/all-120d123-60.csv) | 161 | 267 | 106 | 0 | 63 | 11257.03 | 4809.11 | 2.34× |
 | [a105175](results/all-a105175-60.csv) | 160 | 269 | 109 | 0 | 61 | 11205.32 | 4674.12 | 2.40× |
+| [1ffe145](results/all-1ffe145-60.csv) | 163 | 272 | 109 | 0 | 58 | 11141.00 | 4558.06 | 2.44× |
+| [eb60923](results/all-eb60923-60.csv) | 161 | 273 | 112 | 0 | 57 | 11106.74 | 4569.62 | 2.43× |
 
 ## Changes after the initial comparison
 
@@ -1015,3 +1017,45 @@ from 2.64 to 2.85 s for a19-p13, from 0.48 to 0.68 s and from
 0.36 to 0.41 s for minepump spec2 products 21 and 25, and from
 0.51 to 0.68 s for spec3 product 38. With adaptation disabled,
 medians for these four were 2.60, 0.48, 0.37 and 0.51 s.
+
+
+## Control partitions and long counter runs
+
+`1ffe145` first looks for two-step predecessors in a relaxed circuit.
+A SAT assignment selects a control case. Unit propagation and a new
+SAT query over restored definitions must exclude that case before it
+can be blocked. The check also rules out depths zero and one from
+initial states. This solved both copies of Problem15_label58 and
+Problem19_label01 in 20, 27 and 39 cases. All previous solves returned.
+The [audit](results/certificates-1ffe145.csv) covers 99 SAT and 173
+UNSAT answers. For the three new induction proofs, all nine Certifaiger
+obligations passed. Transition was reduced by local truth tables, then
+checked with ABC. The [Rust checker](../examples/check_transition.rs)
+independently reproduced the reductions and declined a corrupted miter.
+Inductive passed Kissat under both signs of the split variable.
+
+Twenty-five common solves were slower. In the [rechecks](results/recheck-1ffe145-60.csv)
+both flagged cases improved by median time. Collision went from
+0.82 to 0.60 s and cal86 from 4.13 to 3.81 s. The two hardest groups
+gained 28 and 24 solves. Excluding mann gave 2.10×.
+
+`eb60923` checks affine counter runs at every offset using symbolic
+time. It found a 10,000,003-step counterexample on Mono6_1 in 0.85 s.
+Independent simulation of the 1,320,000,637-byte witness took 148.89 s
+outside the timing run. The [audit](results/certificates-eb60923.csv)
+covers 100 SAT and 173 UNSAT answers. All previous solves returned,
+but aggregate time rose by 11.56 s. The four group ratios were
+16.02×, 5.65×, 1.83× and 1.55×. The two hardest groups gained 28 and
+25 solves. Excluding mann gave 2.08×. The 57 timeouts alone cost 3420 s
+against a total target of 1110.67 s.
+
+The [two flagged models](results/recheck-eb60923-60.csv) recovered
+in three alternating repeats. Medians for butterfly ck1 p428 went from
+0.788 to 0.780 s and qspiflash dualflexpress p133 from 2.540 to 2.357 s.
+A [second set of repeats](results/recheck-all-eb60923-60.csv) with
+`recheck.py --all-slower` covered all 31 slower models. Twenty still
+had higher medians, totaling 1.27 s of positive differences. The
+largest increase was qspiflash qflexpress p39, from 0.459 to 0.710 s.
+Disabling adaptation gave 0.447 s. Minepump spec2 product21 rose from
+0.481 to 0.685 s and spec3 product38 from 0.511 to 0.676 s. These
+post-selected repeats do not replace the single-trial totals.
