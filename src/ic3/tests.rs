@@ -577,3 +577,32 @@ fn proved_first_sample_keeps_the_second_lookahead() {
     assert_eq!(engine.cex().len(), 11);
     assert_eq!(engine.completed_depth, Some(6));
 }
+
+#[test]
+fn sparse_initialization_keeps_ctg_on_compact_input_relations() {
+    let mut ts = Transys::new();
+    for _ in 0..512 {
+        let v = ts.new_var();
+        ts.add_input(v);
+    }
+    for i in 0..128 {
+        let q = ts.new_var();
+        ts.add_latch(q, (i < 2).then_some(Lit::FALSE), ts.input[i].lit());
+    }
+    ts.bad.push(ts.latch[0].lit());
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    assert!(cfg.inn && cfg.ctg);
+    let mut explicit = IC3Config {
+        ctg: false,
+        ..IC3Config::default()
+    };
+    explicit.adapt(&ts);
+    assert!(!explicit.ctg && !explicit.adaptive);
+    for q in ts.latch.clone() {
+        ts.add_init(q, Lit::FALSE);
+    }
+    let mut dense = IC3Config::default();
+    dense.adapt(&ts);
+    assert!(dense.inn && !dense.ctg);
+}

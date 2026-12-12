@@ -147,6 +147,14 @@ impl Default for IC3Config {
     }
 }
 
+fn compact_input_relation(ts: &Transys) -> bool {
+    ts.constraint.is_empty()
+        && ts.rel.num_var() <= 16384
+        && ts.latch.len() >= 128
+        && ts.input.len() >= 4 * ts.latch.len()
+        && ts.init.len() * 8 < ts.latch.len()
+}
+
 impl IC3Config {
     fn adapt(&mut self, ts: &Transys) {
         self.adaptive &= self.end == usize::MAX
@@ -187,7 +195,9 @@ impl IC3Config {
                 self.inn = true;
                 // Keep CTG for substantial state cones. Removing it can
                 // replace a few expensive steps with many weaker lemmas.
-                self.ctg = inputs <= 2 * latches;
+                // Compact relations with few known initial bits can also
+                // afford CTG. It often avoids many subsequent cubes.
+                self.ctg = inputs <= 2 * latches || compact_input_relation(ts);
                 // When a small fully initialized machine has as many
                 // inputs as latches, keep internal-signal cubes cheap.
                 if inputs >= latches && ts.init.len() == latches && ts.rel.num_var() <= 4096 {
@@ -667,26 +677,22 @@ impl Engine for IC3 {
             self.strengthened = Some(proof);
             return self.finish_with_result(McResult::UNSAT);
         }
+        let compact = self.cfg.adaptive && self.cfg.inn && compact_input_relation(&self.ots);
         if let Some(trace) = self
             .explicit_cex()
             .or_else(|| self.cycle_cex())
             .or_else(|| self.simulate_cex())
             .or_else(|| self.search_initial_states())
+            .or_else(|| {
+                // Try every input symbolically before specializing words.
+                compact
+                    .then(|| guided::shallow(&self.ots, || self.is_interrupted()))
+                    .flatten()
+            })
             .or_else(|| self.probe_words())
             .or_else(|| self.probe_wide_inputs())
             .or_else(|| {
-                // For a compact input-heavy relation, search all inputs before
-                // sampling sparse words. Replay guards every proposed witness.
-                if self.cfg.adaptive
-                    && self.cfg.inn
-                    && self.ots.constraint.is_empty()
-                    && self.ots.rel.num_var() <= 16384
-                    && self.ots.latch.len() >= 128
-                    && self.ots.input.len() >= 4 * self.ots.latch.len()
-                    && self.ots.init.len() * 8 < self.ots.latch.len()
-                {
-                    guided::shallow(&self.ots, || self.is_interrupted())
-                } else if self.ots.rel.num_var() >= 8192 {
+                if !compact && self.ots.rel.num_var() >= 8192 {
                     self.probe_relational(6)
                 } else {
                     None
@@ -713,7 +719,7 @@ impl Engine for IC3 {
         let defer_ranges = self.cfg.adaptive
             && self.ots.init.len() == 2
             && self.ots.constraint.is_empty()
-            && self.ots.input.len() > 8 * self.ots.latch.len()
+            && (compact || self.ots.input.len() > 8 * self.ots.latch.len())
             && self.ots.input.len() <= 32 * self.ots.latch.len();
         if let Some(proof) = self
             .explicit_proof()
@@ -795,7 +801,7 @@ impl Engine for IC3 {
                 return self.finish_with_result(McResult::SAT(end));
             }
             if defer_ranges
-                && depth == 5
+                && depth == if compact { 8 } else { 5 }
                 && let Some(proof) = self.bounds_proof()
             {
                 self.strengthened = Some(proof);
