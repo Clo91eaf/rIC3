@@ -79,6 +79,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [212f7e1](results/all-212f7e1-60.csv) | 167 | 290 | 123 | 0 | 40 | 11056.99 | 3544.16 | 3.12× |
 | [72a41af](results/all-72a41af-60.csv) | 164 | 290 | 126 | 0 | 40 | 11081.96 | 3631.72 | 3.05× |
 | [f9e636f](results/all-f9e636f-60.csv) | 165 | 292 | 127 | 0 | 38 | 11104.69 | 3541.79 | 3.14× |
+| [10678a9](results/all-10678a9-60.csv) | 162 | 291 | 129 | 0 | 39 | 11173.41 | 3616.69 | 3.09× |
 
 ## Changes after the initial comparison
 
@@ -1602,3 +1603,42 @@ from 4.51 to 3.43 s and Problem15_label37 from 1.41 to 1.18 s. Both
 Problem15_label58 proofs got slower. The 2024 median rose from 3.86
 to 4.34 s and the 2025 median from 4.39 to 4.79 s. The extra search
 builds state samples even when two-step induction would have sufficed.
+
+## Functional transitions with trailing control bits (10678a9)
+
+The backward search now also handles a functional update with data words
+followed by control bits. It drops the environment constraint during
+predecessor checks and uses whole control rows without simulation hints.
+For Problem15_label35 this proves safety in 27.32 s. Its transition check
+simplified 275,887 local equalities and proved the residual output zero
+using CaDiCaL. All [291 timed answers](results/certificates-10678a9.csv)
+passed verification, including 102 traces and 189 proofs. Three more
+proofs passed outside the timed run. The 39 timeouts cost 2340 s and
+the solved cases cost 1276.69 s. The target for this pair is 1117.34 s.
+
+The 126-model sample sped up 17.29× and the other 204 models sped up
+2.93×. On the 106 hard cases the engine solved 67 and sped up 2.06×.
+All 162 baseline solves were retained. Compared with f9e636f, the gain
+on Problem15_label35 came with two timeouts on previously solved cases.
+
+In [three paired trials](results/control-recheck-10678a9-60.csv) against
+f9e636f, Problem15_label35 went from three timeouts to three solves with
+a 16.65 s median. Problem17_label44 went from one solve to two.
+Problem15_label46 rose from 28.99 to 31.86 s and
+Problem05_label49+token_ring.06 fell from 38.57 to 29.69 s.
+[Repeating the two lost cases](results/history-recheck-10678a9-60.csv)
+also ran the candidate with adaptive search disabled. Both normal
+configurations solved both cases three times. Both changes in median
+reversed direction, to 31.90 → 29.54 s and 29.56 → 36.68 s respectively.
+Disabling adaptive search led to six timeouts. Both original timeouts
+remain charged in full.
+
+Of the [17 cases slower than 036f363](results/recheck-all-10678a9-60.csv),
+eight still had higher medians on repetition. The positive differences
+totaled 0.396 s. A [separate repeat](results/recheck-10678a9-60.csv)
+on qspiflash_dualflexpress_divfive-p133 measured 3.21 s for the baseline,
+4.37 s for the candidate and 4.08 s with adaptive search disabled.
+
+[Alternating the binaries on p133 and cal86 one case at a time](results/isolated-recheck-10678a9-60.csv)
+gave 2.45 → 2.28 s on p133 and 4.07 → 3.75 s on cal86. The slowdown
+on p133 did not persist across repeated runs at different concurrency.

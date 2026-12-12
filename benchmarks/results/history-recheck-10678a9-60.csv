@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,base,,UNSAT,55.21195007197093
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,new,,UNSAT,36.67883981799241
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,new,,UNSAT,51.42377462598961
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,base,,UNSAT,23.697878076927736
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,base,,UNSAT,29.560095970053226
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,new,,UNSAT,23.4902143109357
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,0,new,,UNSAT,56.183441280038096
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,0,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,0,base,,UNSAT,52.47770071506966
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,1,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,1,base,,UNSAT,31.89662194706034
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,1,new,,UNSAT,29.05420850298833
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,2,base,,UNSAT,28.414249563007616
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,2,new,,UNSAT,29.53743949800264
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,2,off,--adaptive false,TIMEOUT,60
