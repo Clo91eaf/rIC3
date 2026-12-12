@@ -8,7 +8,7 @@ use crate::{
     transys::{Transys, TransysIf},
 };
 use giputils::hash::GHashMap;
-use logicrs::{DagCnf, Lit, Var};
+use logicrs::{DagCnf, Lit, Var, satif::Satif};
 
 struct Ring {
     ready: Var,
@@ -117,9 +117,16 @@ impl Ring {
                 break;
             }
             let mut seen: GHashMap<Var, Lit> = GHashMap::default();
-            for &v in &self.data {
+            let mut values: Vec<_> = self
+                .data
+                .iter()
+                .map(|&v| get(&map, ts.next(v.lit())))
+                .collect();
+            if n > 16 {
+                refine(&out, &mut values, &stop)?;
+            }
+            for (&v, expr) in self.data.iter().zip(values) {
                 let x = v.lit();
-                let expr = get(&map, ts.next(x));
                 if expr.var().is_constant() {
                     eqs.push((x, expr));
                 } else if let Some(&y) = seen.get(&expr.var()) {
@@ -135,15 +142,95 @@ impl Ring {
     }
 }
 
+// Substitution alone misses registers computed by different gates.
+// Compare only likely matches, using the joint fan-in of the two images.
+// The solver sees no assumptions about the inputs or free state bits.
+fn equivalent(out: &DagCnf, a: Lit, b: Lit) -> bool {
+    let mut solver = cadical::CaDiCaL::new();
+    let mut map = GHashMap::default();
+    map.insert(Var::CONST, solver.new_var().lit());
+    solver.add_clause(&[Lit::TRUE]);
+    let mut todo = vec![a.var(), b.var()];
+    let mut nodes = vec![];
+    while let Some(v) = todo.pop() {
+        if map.contains_key(&v) {
+            continue;
+        }
+        if nodes.len() >= 8192 {
+            return false;
+        }
+        map.insert(v, solver.new_var().lit());
+        todo.extend_from_slice(out.dep(v));
+        nodes.push(v);
+    }
+    let remap = |x: Lit| map[&x.var()].not_if(!x.polarity());
+    for v in nodes {
+        for c in &out[v] {
+            solver.add_clause(&c.iter().copied().map(remap).collect::<Vec<_>>());
+        }
+    }
+    let (x, y) = (remap(a), remap(b));
+    solver.solve_limited(&[x, !y], 120) == Some(false)
+        && solver.solve_limited(&[!x, y], 120) == Some(false)
+}
+
+fn refine(out: &DagCnf, images: &mut [Lit], stop: &impl Fn() -> bool) -> Option<()> {
+    use rand::{RngExt, SeedableRng, rngs::SmallRng};
+    let mut rng = SmallRng::seed_from_u64(347);
+    let mut values = vec![[0u64; 8]; out.num_var()];
+    for (v, cs) in out.iter().skip(1) {
+        let mut bits = [0u64; 8];
+        if cs.is_empty() {
+            bits = rng.random();
+        }
+        for c in cs {
+            let (&l, args) = c.as_slice().split_last()?;
+            if l.polarity() {
+                let mut mask = [u64::MAX; 8];
+                for &x in args {
+                    for (b, y) in mask.iter_mut().zip(values[usize::from(x.var())]) {
+                        *b &= if x.polarity() { !y } else { y };
+                    }
+                }
+                for (b, y) in bits.iter_mut().zip(mask) {
+                    *b |= y;
+                }
+            }
+        }
+        values[usize::from(v)] = bits;
+    }
+    let mut cand = GHashMap::default();
+    let mut cache = GHashMap::default();
+    let mut calls = 0;
+    for x in images {
+        let bits = values[usize::from(x.var())].map(|a| if x.polarity() { a } else { !a });
+        let y = *cand.entry(bits).or_insert(*x);
+        if y == *x {
+            continue;
+        }
+        if stop() {
+            return None;
+        }
+        let same = cache.entry(*x).or_insert_with(|| {
+            calls += 1;
+            calls <= 256 && equivalent(out, *x, y)
+        });
+        if *same {
+            *x = y;
+        }
+    }
+    Some(())
+}
+
 impl IC3 {
     pub(crate) fn ring_proof(&self) -> Option<BlProof> {
         let ts = &self.ots;
         if !self.cfg.adaptive
             || ts.bad.len() != 1
             || !ts.constraint.is_empty()
-            || !(5..=33).contains(&ts.init.len())
+            || !(5..=97).contains(&ts.init.len())
             || ts.init.len() * 4 > ts.latch.len()
-            || ts.rel.num_var() > 32768
+            || ts.rel.num_var() > 65536
             || self.is_interrupted()
         {
             return None;
@@ -156,6 +243,26 @@ impl IC3 {
 mod tests {
     use super::*;
     use crate::transys::unroll::TransysUnroll;
+
+    #[test]
+    fn compare_images_on_their_combined_fanins() {
+        let mut out = DagCnf::new();
+        let a = out.new_var().lit();
+        let b = out.new_var().lit();
+        let c = out.new_var().lit();
+        let bc = out.new_or([b, c]);
+        let left = out.new_and([a, bc]);
+        let ab = out.new_and([a, b]);
+        let ac = out.new_and([a, c]);
+        let right = out.new_or([ab, ac]);
+        assert!(equivalent(&out, left, right));
+        assert!(!equivalent(&out, left, ab));
+        assert!(!equivalent(&out, ab, left));
+        let mut images = [left, right, ab];
+        refine(&out, &mut images, &|| false).unwrap();
+        assert_eq!(images, [left, left, ab]);
+        assert!(refine(&out, &mut [left, right], &|| true).is_none());
+    }
 
     #[test]
     fn synchronized_registers_and_broken_phases() {
