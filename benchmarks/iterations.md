@@ -80,6 +80,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [72a41af](results/all-72a41af-60.csv) | 164 | 290 | 126 | 0 | 40 | 11081.96 | 3631.72 | 3.05× |
 | [f9e636f](results/all-f9e636f-60.csv) | 165 | 292 | 127 | 0 | 38 | 11104.69 | 3541.79 | 3.14× |
 | [10678a9](results/all-10678a9-60.csv) | 162 | 291 | 129 | 0 | 39 | 11173.41 | 3616.69 | 3.09× |
+| [4ebc070](results/all-4ebc070-60.csv) | 167 | 294 | 127 | 0 | 36 | 11004.46 | 3376.03 | 3.26× |
 
 ## Changes after the initial comparison
 
@@ -1642,3 +1643,27 @@ on qspiflash_dualflexpress_divfive-p133 measured 3.21 s for the baseline,
 [Alternating the binaries on p133 and cal86 one case at a time](results/isolated-recheck-10678a9-60.csv)
 gave 2.45 → 2.28 s on p133 and 4.07 → 3.75 s on cal86. The slowdown
 on p133 did not persist across repeated runs at different concurrency.
+
+## Reusing refutations between predecessor queries (4ebc070)
+
+During case refinement the solver retains gate clauses and supplies
+boundary values as assumptions. A failed subset gives a clause that
+applies to subsequent targets. Each entry records its frame and local
+gate number because the number of gates per frame changes. The cache
+never retains a core conditioned on a simulation sample.
+
+The full run kept all 167 baseline solves and all 291 from 10678a9.
+The [102 counterexamples and 192 proofs](results/certificates-4ebc070.csv)
+passed the audit. The 126-model sample sped up 17.16×, the other 204
+models sped up 3.10×, and the 106 hard cases sped up 2.18× with 70
+solves. Both timeouts (2160 s) and solved cases (1216.03 s) individually
+exceed the target of 1100.45 s. The [13 slower cases](results/recheck-all-4ebc070-60.csv)
+were all in the small sample. Six still had slower medians, totaling
+0.034 s of excess. The largest was loopv3 at 0.015 s.
+
+[Three alternating trials per case](results/control-recheck-4ebc070-60.csv)
+against 10678a9 reproduced gains for Problem15_label46 (29.66 → 17.26 s),
+Problem17_label44 (34.94 → 28.43 s) and Problem15_label35 (15.86 → 10.16 s).
+The two Problem15_label58 medians fell from 4.66 to 4.19 s and from
+5.00 to 4.07 s. Problem05_label49+token_ring.06 also returned to the
+solved set at 32.46 s. Its difference proof does not use the new cache.
