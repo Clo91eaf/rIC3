@@ -184,6 +184,12 @@ impl IC3 {
             || !(4..=64).contains(&ts.init.len())
             || ts.init.len() * 3 > ts.latch.len()
             || ts.rel.num_var() > 8192
+            // If a ready flag permanently exits reset, returning to the
+            // initial state is impossible. Leave these controllers to the
+            // phase-based search without first paying for an unrolling.
+            || ts.init.iter().any(|(&v, &init)| {
+                init.try_constant().is_some() && ts.next(v.lit()) == !init
+            })
             || self.is_interrupted()
         {
             return None;
