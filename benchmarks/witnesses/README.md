@@ -41,3 +41,18 @@ model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_73.aig"
 gzip -dc benchmarks/witnesses/level_73.cex.gz > "$tmp/level_73.cex"
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_73.cex"
 ```
+
+## GCD with two controller schedules
+
+For `2024/hkust/seq/gcd_2_4/gcd_bit_width_large.aig`, the competition
+table has seven `none` results and one `unknown`. The [proof](gcd_2_4.proof.gz)
+certifies that the outputs agree whenever both are valid. SAT established
+a return to a synchronization point within four steps. The invariant
+records up to three earlier states and inputs to justify intermediate
+states. Certifaiger checked all nine obligations.
+
+```sh
+model="$data/bitlevel/safety/2024/hkust/seq/gcd_2_4/gcd_bit_width_large.aig"
+gzip -dc benchmarks/witnesses/gcd_2_4.proof.gz > "$tmp/gcd_2_4.proof"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/gcd_2_4.proof"
+```

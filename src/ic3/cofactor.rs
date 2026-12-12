@@ -1,6 +1,7 @@
 //! Strengthen the property by excluding every one-step predecessor of bad.
 //! When few inputs select a wide datapath, fixing the selectors before
 //! rebuilding the logic exposes common subexpressions across time frames.
+mod cut;
 mod ring;
 use super::IC3;
 use crate::{

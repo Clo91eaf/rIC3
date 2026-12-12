@@ -687,6 +687,7 @@ impl Engine for IC3 {
         if let Some(proof) = self
             .cofactor_proof()
             .or_else(|| self.ternary_proof())
+            .or_else(|| self.cut_proof())
             .or_else(|| self.bounds_proof())
             .or_else(|| self.reset_proof())
             .or_else(|| self.ring_proof())
