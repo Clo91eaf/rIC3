@@ -1,6 +1,7 @@
 //! Synchronized one-hot controllers. SAT checks the cycle and the possible
-//! idle self-loop. For each phase retain just constants and equalities among
-//! data registers. The symbolic image may be wider than the reachable set.
+//! idle self-loop. Try constants and equalities among data registers first.
+//! On long cycles use sampled history if correlations are lost.
+mod history;
 use super::{Builder, functional, get};
 use crate::{
     BlProof,
@@ -75,8 +76,6 @@ impl Ring {
             .skip(1)
             .filter_map(|(v, cs)| (!cs.is_empty()).then_some(v))
             .collect();
-        let mut regions = vec![];
-        let mut eqs: Vec<(Lit, Lit)> = vec![];
         for k in 0..n {
             if stop() {
                 return None;
@@ -93,7 +92,29 @@ impl Ring {
             if sat.solve_limited(&hyp, 2000) != Some(false) {
                 return None;
             }
+        }
+        self.aliases(ts, &gates, &stop).or_else(|| {
+            if n > 16 && !stop() {
+                self.history(ts, &gates, &stop)
+            } else {
+                None
+            }
+        })
+    }
 
+    fn aliases(&self, ts: &Transys, gates: &[Var], stop: &impl Fn() -> bool) -> Option<BlProof> {
+        let n = self.len();
+        let mut proof = ts.clone();
+        let mut regions = vec![];
+        let mut eqs: Vec<(Lit, Lit)> = vec![];
+        for k in 0..n {
+            if stop() {
+                return None;
+            }
+            let mut mode = self.mode(k);
+            if k > 0 {
+                mode.push(self.ready.lit());
+            }
             // Fresh symbols discard correlations other than the explicitly
             // recorded register equalities. Do not constrain the idle data.
             let mut out = DagCnf::new();
@@ -109,7 +130,7 @@ impl Ring {
                 mode.push(proof.rel.new_xnor(x, y));
             }
             regions.push(proof.rel.new_and(mode));
-            Builder::default().eval(&ts.rel, &mut out, &mut map, &gates)?;
+            Builder::default().eval(&ts.rel, &mut out, &mut map, gates)?;
             if get(&map, ts.bad[0]) != Lit::FALSE {
                 return None;
             }
@@ -123,7 +144,7 @@ impl Ring {
                 .map(|&v| get(&map, ts.next(v.lit())))
                 .collect();
             if n > 16 {
-                refine(&out, &mut values, &stop)?;
+                refine(&out, &mut values, stop)?;
             }
             for (&v, expr) in self.data.iter().zip(values) {
                 let x = v.lit();
@@ -202,6 +223,8 @@ fn refine(out: &DagCnf, images: &mut [Lit], stop: &impl Fn() -> bool) -> Option<
     let mut cand = GHashMap::default();
     let mut cache = GHashMap::default();
     let mut calls = 0;
+    // A constant signature can attract many unrelated, rarely enabled gates.
+    let mut flat = 0;
     for x in images {
         let bits = values[usize::from(x.var())].map(|a| if x.polarity() { a } else { !a });
         let y = *cand.entry(bits).or_insert(*x);
@@ -212,6 +235,12 @@ fn refine(out: &DagCnf, images: &mut [Lit], stop: &impl Fn() -> bool) -> Option<
             return None;
         }
         let same = cache.entry(*x).or_insert_with(|| {
+            if bits == [0; 8] || bits == [!0; 8] {
+                flat += 1;
+                if flat > 6 {
+                    return false;
+                }
+            }
             calls += 1;
             calls <= 256 && equivalent(out, *x, y)
         });
