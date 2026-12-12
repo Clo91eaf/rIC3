@@ -42,6 +42,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [1d160e5](results/all-1d160e5-60.csv) | 162 | 260 | 98 | 0 | 70 | 11207.87 | 5228.38 | 2.14× |
 | [fa5d0bb](results/all-fa5d0bb-60.csv) | 160 | 256 | 96 | 0 | 74 | 11437.68 | 5645.46 | 2.03× |
 | [0be24b7](results/all-0be24b7-60.csv) | 162 | 261 | 99 | 0 | 69 | 11363.02 | 5379.91 | 2.11× |
+| [20cc4dd](results/all-20cc4dd-60.csv) | 163 | 263 | 100 | 0 | 67 | 11193.42 | 5034.23 | 2.22× |
 
 ## Changes after the initial comparison
 
@@ -762,3 +763,24 @@ went from 5.67 to 11.73 s. The remaining model, minepump product21,
 took 1.02 vs 1.07 s. The only solve lost relative to `1d160e5` was p568.
 It finished on both versions in all [three pairs](results/history-recheck-0be24b7-60.csv)
 with medians of 38.52 vs 47.55 s.
+
+### Checking compressed reachable sets
+
+`20cc4dd` builds a decision diagram from the state set explored on a
+one-hot controller. It verifies the initial states, safety and closure
+against the original transition relation. Compared with `0be24b7`,
+microban_143_2 now finished in 6.26 s and p568 returned in 47.42 s.
+The latter falls outside this controller search and varied on repeats.
+Microban_141_2 took 0.26 s vs 42.11 s on the paired baseline.
+
+The [audit](results/certificates-20cc4dd.csv) covers 98 SAT and 165 UNSAT
+answers. The four group ratios were 9.15×, 5.22×, 1.76× and 1.36×, with
+25 and 18 extra solves in the two hardest groups. The ratio without mann
+was 1.89×. The 67 timeouts alone cost 4020 s. The 10× target would allow
+1119.34 s for the entire suite in this run.
+
+Of 49 slower common solves, 15 qualified for [rechecks](results/recheck-20cc4dd-60.csv).
+All 12 flagged output miters still had slower medians, including miter 410
+at 5.78 vs 9.46 s. The other three were brp2.3 at 8.49 vs 11.43 s,
+fib_05 at 16.67 vs 19.07 s, and minepump product25 at 0.67 vs 0.87 s.
+With adaptation off the respective medians were 9.86, 13.86 and 0.69 s.
