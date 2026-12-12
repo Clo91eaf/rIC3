@@ -663,14 +663,26 @@ impl Engine for Deferred {
         if let Some((mut cfg, ts, symbols, probe)) = self.pending.take() {
             let now = Instant::now();
             let interrupted = || self.ctrl.is_terminated() || cfg.time_limit_hit(now);
+            // Different exits may belong to different programs. After
+            // trying one loop symbolically, search the other loop using
+            // concrete inputs before building a two-step proof over both.
+            let mut dispatched = false;
             if let Probe::Valid(valid) = probe
-                && let Some(trace) = slice::branch(&ts, valid, || {
-                    interrupted() || now.elapsed().as_secs() >= 12
-                })
+                && let Some(header) = slice::location(&ts)
             {
-                let depth = trace.len() - 1;
-                log::info!("IC3 replayed a branch exit at depth {depth}");
-                return self.finish_trace(trace);
+                if let Some(trace) = slice::branch(&ts, valid, &header, || {
+                    interrupted() || now.elapsed().as_secs() >= 12
+                }) {
+                    let depth = trace.len() - 1;
+                    log::info!("IC3 replayed a branch exit at depth {depth}");
+                    return self.finish_trace(trace);
+                }
+                dispatched = true;
+                if let Some(trace) = dispatch(&ts, valid, interrupted) {
+                    let depth = trace.len() - 1;
+                    log::info!("IC3 replayed a concrete branch at depth {depth}");
+                    return self.finish_trace(trace);
+                }
             }
             if matches!(probe, Probe::Valid(_))
                 && ts.rel.num_var() <= 2_500_000
@@ -688,6 +700,7 @@ impl Engine for Deferred {
                 return self.finish_checking();
             }
             let result = match probe {
+                Probe::Valid(valid) if dispatched => explore(&ts, valid, interrupted),
                 Probe::Valid(valid) => {
                     dispatch(&ts, valid, interrupted).or_else(|| explore(&ts, valid, interrupted))
                 }

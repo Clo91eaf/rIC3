@@ -94,7 +94,7 @@ pub(super) fn search(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Optio
 // these by evaluating the property on a small set of input-driven
 // control bits. Try the first nonzero, non-error location as a loop
 // header. It is only a hint, and we check for an exit before fixing it.
-fn location(ts: &Transys) -> Option<Vec<Lit>> {
+pub(super) fn location(ts: &Transys) -> Option<Vec<Lit>> {
     let deps = ts.rel.fanins([ts.bad[0].var()]);
     let controls: Vec<_> = ts
         .latch()
@@ -138,9 +138,13 @@ fn location(ts: &Transys) -> Option<Vec<Lit>> {
     header
 }
 
-pub(super) fn branch(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<BlCex> {
-    let header = location(ts)?;
-    unroll(ts, valid, &header, 20, 8000, stop)
+pub(super) fn branch(
+    ts: &Transys,
+    valid: Lit,
+    header: &[Lit],
+    stop: impl Fn() -> bool,
+) -> Option<BlCex> {
+    unroll(ts, valid, header, 20, 8000, stop)
 }
 
 fn unroll(
@@ -270,8 +274,9 @@ mod tests {
         let toggle = ts.rel.new_xor(b.lit(), delay);
         let valid = ts.rel.new_and([a.lit(), toggle]);
         ts.bad.push(ts.rel.new_xor(x.lit(), y.lit()));
-        assert!(branch(&ts, valid, || true).is_none());
-        let trace = branch(&ts, valid, || false).unwrap();
+        let header = location(&ts).unwrap();
+        assert!(branch(&ts, valid, &header, || true).is_none());
+        let trace = branch(&ts, valid, &header, || false).unwrap();
         assert_eq!(trace.len(), 12);
         assert_eq!(trace.replay_complete(&ts, true), Some(0));
         ts.bad[0] = ts.rel.new_and([x.lit(), !y.lit()]);
