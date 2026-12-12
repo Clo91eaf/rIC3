@@ -30,6 +30,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [fd250e7](results/all-fd250e7-60.csv) | 161 | 244 | 83 | 0 | 86 | 11311.90 | 6319.87 | 1.79× |
 | [7364c86](results/all-7364c86-60.csv) | 161 | 244 | 83 | 0 | 86 | 11226.35 | 6260.51 | 1.79× |
 | [25f4a85](results/all-25f4a85-60.csv) | 163 | 250 | 87 | 0 | 80 | 11187.16 | 5911.96 | 1.89× |
+| [a5b7276](results/all-a5b7276-60.csv) | 160 | 251 | 91 | 0 | 79 | 11406.53 | 6195.24 | 1.84× |
 
 ## Changes after the initial comparison
 
@@ -507,3 +508,28 @@ The last trial timed out on both candidate configurations. The host was
 also running other experiments. The large variation limits comparisons
 between separate runs. Logging showed that sequential correspondence
 dominated the elevator case despite its one-step counterexample.
+
+### Synchronized controller phases
+
+`a5b7276` uses SAT to check a proposed pair of synchronized one-hot
+controllers, including the idle self-loop. Each phase propagates constants
+and register equalities. The proof is a disjunction of phase predicates
+with the original safety condition. This solved miter 263 and 499.
+All 94 SAT and 157 UNSAT results appear in the [certificate audit](results/certificates-a5b7276.csv).
+
+The 35 miters together fell from 444.61 s to 271.48 s. Total candidate
+time rose by 283.27 s, including a lost solve on p472. The two runs had
+different concurrent loads, and the paired baseline also rose by 219.38 s.
+This run therefore gives no evidence of an overall speedup over `25f4a85`.
+Across the four difficulty groups the ratios against the paired baseline
+were 15.19×, 3.39×, 1.38× and 1.24×. The last two groups gained 20 and
+13 solves over the baseline.
+
+Twenty-six common solves slowed down. The [three flagged cases](results/recheck-a5b7276-60.csv)
+had median baseline and adaptive times of 2.81 and 2.72 s for dualflexpress
+p133, 0.57 and 0.77 s for minepump spec3 product38, and 29.50 and 31.99 s
+for p581. The baseline timed out once on p581. In [additional alternating
+runs of p472](results/history-a5b7276-60.csv), `25f4a85` solved three times
+with median 34.13 s, and `a5b7276` solved twice with median 51.22 s.
+Disabling adaptation timed out three times. The new controller proof
+does not run on this constrained problem. It remains a cutoff risk.
