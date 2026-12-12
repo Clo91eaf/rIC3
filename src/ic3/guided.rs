@@ -167,13 +167,18 @@ impl<'a> Prop<'a> {
         true
     }
     fn reset(&mut self) {
+        self.rewind(0, &[]);
+    }
+
+    fn rewind(&mut self, start: usize, pending: &[Lit]) {
         for i in self.unknown.drain(..) {
             self.val[i] = 0;
         }
-        for i in self.changed.drain(..) {
+        for i in self.changed.drain(start..) {
             self.val[i] = 0;
         }
         self.pending.clear();
+        self.pending.extend_from_slice(pending);
     }
 }
 
@@ -236,6 +241,7 @@ fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<B
         parent: 0,
         input: LitVec::new(),
     }];
+    let mut property = Prop::new(ts);
     let mut queue = VecDeque::from([(0, 0)]);
     let mut seen = GHashSet::new();
     // Spend the first two steps entering the loop, then branch on
@@ -246,19 +252,39 @@ fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<B
         if depth > 24 {
             return None;
         }
-        for x in 1u32..=if depth < 2 { 1 } else { 6 } {
+        if interrupted() || budget == 0 {
+            return None;
+        }
+        // All candidate words share the high 29 bits. Propagate those
+        // and the parent state once. Each child revisits only the pending
+        // clauses and rolls back its own assignments before the next try.
+        p.reset();
+        for &l in nodes[parent].state.iter() {
+            p.set(l);
+        }
+        for v in ts.input().take(29) {
+            p.set(!v.lit());
+        }
+        if !p.force(valid) || !p.propagate() {
+            continue;
+        }
+        let start = p.changed.len();
+        let pending = p.pending.clone();
+        'candidate: for x in 1u32..=if depth < 2 { 1 } else { 6 } {
             if interrupted() || budget == 0 {
                 return None;
             }
             budget -= 1;
-            p.reset();
-            for &l in nodes[parent].state.iter() {
-                p.set(l);
+            p.rewind(start, &pending);
+            for (i, v) in ts.input().take(32).enumerate().skip(29) {
+                let l = v.lit().not_if(x & (1u32 << (31 - i)) == 0);
+                match p.get(l) {
+                    -1 => continue 'candidate,
+                    0 => p.set(l),
+                    _ => (),
+                }
             }
-            for (i, v) in ts.input().take(32).enumerate() {
-                p.set(v.lit().not_if(x & (1u32 << (31 - i)) == 0));
-            }
-            if !p.force(valid) || !p.propagate() {
+            if !p.propagate() {
                 continue;
             }
             let state: LitVec = ts
@@ -272,9 +298,9 @@ fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<B
                 .input()
                 .map(|v| v.lit().not_if(p.get(v.lit()) <= 0))
                 .collect();
-            p.reset();
+            property.reset();
             for &l in state.iter() {
-                p.set(l);
+                property.set(l);
             }
             let id = nodes.len();
             nodes.push(Node {
@@ -282,7 +308,7 @@ fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<B
                 input,
                 parent,
             });
-            if p.eval(ts.bad[0], 0) > 0 && !interrupted() {
+            if property.eval(ts.bad[0], 0) > 0 && !interrupted() {
                 return validate(ts, &nodes, id);
             }
             queue.push_back((id, depth + 1));
@@ -495,6 +521,29 @@ mod tests {
         ts.add_latch(x, Some(Lit::FALSE), choice.lit());
         ts.bad.push(x.lit());
         (ts, valid)
+    }
+
+    #[test]
+    fn sibling_inputs_restore_the_parent_and_its_unresolved_clauses() {
+        let (ts, valid) = circuit();
+        let x = ts.latch[0].lit();
+        let choice = ts.input[32].lit();
+        let mut p = Prop::new(&ts);
+        assert!(p.force(valid));
+        assert!(p.propagate());
+        let start = p.changed.len();
+        let pending = p.pending.clone();
+        for value in [x, !x, x] {
+            p.rewind(start, &pending);
+            assert_eq!(p.get(x), 0);
+            assert_eq!(p.get(choice), 0);
+            assert_eq!(p.get(valid), 1);
+            p.set(value);
+            assert!(p.propagate());
+            assert_eq!(p.get(choice), -p.get(x));
+        }
+        p.reset();
+        assert_eq!(p.get(valid), 0);
     }
 
     #[test]
