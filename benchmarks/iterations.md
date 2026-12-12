@@ -23,6 +23,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [bf3de48](results/all-bf3de48-60.csv) | 164 | 232 | 68 | 0 | 98 | 11106.00 | 6890.43 | 1.61× |
 | [6ef8d39](results/all-6ef8d39-60.csv) | 163 | 234 | 71 | 0 | 96 | 11077.37 | 6716.12 | 1.65× |
 | [12a5954](results/all-12a5954-60.csv) | 165 | 235 | 70 | 0 | 95 | 11072.09 | 6699.44 | 1.65× |
+| [df42786](results/all-df42786-60.csv) | 161 | 238 | 77 | 0 | 92 | 11175.96 | 6408.02 | 1.74× |
 | [d2bb893](results/all-d2bb893-60.csv) | 161 | 240 | 79 | 0 | 90 | 11284.07 | 6429.26 | 1.76× |
 
 ## Changes after the initial comparison
@@ -359,6 +360,17 @@ baseline. For `cv32e40x-p581`, the candidate timed out twice and took
 59.91 s once. All baseline trials solved, with median 31.67 s. A complete
 single run with zero lost solves therefore understates the risk near
 the cutoff. Subsequent full comparisons use a shared file lock.
+
+The serial repeat of `df42786` ran after `d2bb893`. It retained all 161
+baseline solves and added 77, with 15 gains over 60 s and 8 in the
+unsolved group. The [certificate audit](results/certificates-df42786.csv)
+matched all 92 SAT and 146 UNSAT witnesses to previous checks. Compared
+with `12a5954`, it gained the three rast models, `sumt3` and `jm2006`
+and lost `rocket_1937` and `ILA_Piccolo_LUI_sanity`. Both returned in
+`d2bb893`. Of the 37 slower cases, [four met the repeat threshold](results/recheck-df42786-60.csv).
+Median baseline and candidate times were 0.48 and 0.85 s for qflexpress
+p39, 0.54 and 0.54 s for minepump spec3 product38, 34.90 and 52.19 s
+for p581 (one candidate timeout), and 6.92 and 4.71 s for miter 110.
 
 `d2bb893` combines three changes. Simulations propose guarded comparisons
 and alignments on words. Samples of loop transitions suggest conserved
