@@ -9,7 +9,7 @@ use clap::{Args, Parser};
 use derive_more::{Deref, DerefMut};
 use giputils::TerminateCtrl;
 use log::info;
-use logicrs::{Lit, LitVec, Var, VarRange, satif::Satif};
+use logicrs::{Lit, LitVec, LitVvec, Var, VarRange, satif::Satif};
 use serde::{Deserialize, Serialize};
 use std::{
     ops::Deref,
@@ -231,8 +231,16 @@ impl Kind {
             !self.cfg.simple_path,
             "k-induction with simple path constraint not support certifaiger"
         );
-        let mut ts = self.ots.clone();
-        let eqi = self.rst.eq_invariant();
+        Self::induction_proof(
+            self.ots.clone(),
+            self.uts.num_unroll,
+            self.rst.eq_invariant(),
+            self.cfg.prop.unwrap_or(0),
+        )
+    }
+
+    pub(crate) fn induction_proof(mut ts: Transys, k: usize, eqi: LitVvec, prop: usize) -> BlProof {
+        assert!(k > 0);
         let mut certifaiger_dnf = vec![];
         for cube in eqi {
             certifaiger_dnf.push(ts.rel.new_and(cube));
@@ -246,7 +254,6 @@ impl Kind {
         let mut proof = ts.clone();
         let ni = proof.input.len();
         let nl = proof.latch.len();
-        let k = self.uts.num_unroll;
         let mut inputs = proof.input.clone();
         let mut latchs = proof.latch.clone();
         let mut next = proof.next.clone();
@@ -343,10 +350,7 @@ impl Kind {
         bads.push(!aux_latchs[0]);
         proof.bad = LitVec::from(proof.rel.new_or(bads));
         assert_eq!(proof.input.len() + proof.latch.len(), sum + k);
-        BlProof {
-            proof,
-            prop: self.cfg.prop.unwrap_or(0),
-        }
+        BlProof { proof, prop }
     }
 
     fn cex(&mut self) -> BlCex {

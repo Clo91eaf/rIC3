@@ -123,6 +123,26 @@ impl<'a> Simulation<'a> {
     }
 }
 
+// Each of the 64 lanes encodes a different six-bit value. The low
+// bits give the first control word and the remaining bits the second.
+fn control_mask(bit: usize) -> u64 {
+    debug_assert!(bit < 6);
+    u64::MAX / ((1u64 << (1 << bit)) + 1)
+}
+
+#[cfg(test)]
+#[test]
+fn cover_all_control_pairs() {
+    let mut seen = [false; 64];
+    for lane in 0..64 {
+        let pair = (0..6).fold(0, |x, bit| {
+            x | (((control_mask(bit) >> lane) as usize & 1) << bit)
+        });
+        seen[pair] = true;
+    }
+    assert!(seen.into_iter().all(|present| present));
+}
+
 impl IC3 {
     pub(super) fn simulate_cex(&self) -> Option<BlCex> {
         let ts = &self.ots;
@@ -137,6 +157,10 @@ impl IC3 {
         let deep = sim.control_inputs.len() <= 16
             && sim.control.len() <= 128
             && ts.input.len() * 4 < ts.latch.len();
+        // Up to three control inputs give at most 64 ordered pairs of
+        // valuations. Cover each pair once across the lanes, switching
+        // controls immediately after the data pulse.
+        let paired = deep && sim.control_inputs.len() <= 3;
         let mut rng = SmallRng::seed_from_u64(self.cfg.rseed);
         let mut values = vec![0; ts.rel.num_var()];
         let initial: Vec<_> = ts
@@ -167,7 +191,7 @@ impl IC3 {
                 } else {
                     !0u64 << 56
                 };
-                for i in ts.input() {
+                for (index, i) in ts.input().enumerate() {
                     let word = &mut values[usize::from(i)];
                     let burst = 1 << trial;
                     *word = if sim.cone[usize::from(i)] {
@@ -175,10 +199,23 @@ impl IC3 {
                     } else if trial == 0 || k > burst {
                         rng.random()
                     } else if k == burst {
-                        !0
+                        // Distinguish aligned input buses at every power-of-two
+                        // spacing. A uniform pulse can hide a data mismatch.
+                        if paired && index.count_ones().is_multiple_of(2) {
+                            0
+                        } else {
+                            !0
+                        }
                     } else {
                         0
                     };
+                }
+                if paired && trial > 0 && k > 0 {
+                    let burst = 1 << trial;
+                    for (j, &v) in sim.control_inputs.iter().enumerate() {
+                        let bit = j + usize::from(k > burst) * sim.control_inputs.len();
+                        values[usize::from(v)] = control_mask(bit);
+                    }
                 }
                 let retries = if deep { 64 } else { 2 };
                 for attempt in 1..=retries {

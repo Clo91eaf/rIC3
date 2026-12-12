@@ -27,6 +27,7 @@ mod auxv;
 mod block;
 mod explicit;
 mod frame;
+mod induction;
 mod localabs;
 mod mab;
 mod mic;
@@ -176,7 +177,8 @@ impl IC3Config {
                 // Keep CTG for substantial state cones. Removing it can
                 // replace a few expensive steps with many weaker lemmas.
                 self.ctg = inputs <= 2 * latches;
-            } else if ts.init.len() * 8 < latches {
+            } else if ts.init.len() * 8 < latches || (latches <= 128 && ts.init.len() * 2 < latches)
+            {
                 // With a weak initial condition we have fewer literals to keep
                 // cubes disjoint from init. Spend more work blocking CTGs.
                 self.ctg_limit = 15;
@@ -198,7 +200,7 @@ impl IC3Config {
         if self.inn
             || self.abs_cst
             || latches >= 4096
-            || (self.ctg_limit > 1 && latches <= 512)
+            || (self.ctg_limit > 1 && ts.init.len() * 8 < latches && latches <= 512)
             || (constraints > 0
                 && inputs * 4 < latches
                 && (latches > 2048 || inputs * 16 < latches || constraints * 64 >= latches))
@@ -267,6 +269,7 @@ pub struct IC3 {
     statistic: Statistic,
     localabs: LocalAbs,
     simulated: Option<BlCex>,
+    induction_depth: Option<usize>,
     retry: Option<(usize, Retry)>,
     ots: Transys,
     rst: Restore,
@@ -466,6 +469,7 @@ impl IC3 {
             frame,
             localabs,
             simulated: None,
+            induction_depth: None,
             retry,
             auxiliary_var: Vec::new(),
             ots,
@@ -572,6 +576,9 @@ impl Engine for IC3 {
             if self.complete_depth(depth).is_some() {
                 return self.finish_checking();
             }
+            if let Some(result) = self.try_induction(depth) {
+                return self.finish_with_result(result);
+            }
             self.extend();
             self.render_progress();
             let start = Instant::now();
@@ -610,6 +617,9 @@ impl Engine for IC3 {
 
 impl IC3 {
     pub fn proof(&mut self) -> BlProof {
+        if let Some(k) = self.induction_depth {
+            return crate::kind::Kind::induction_proof(self.ots.clone(), k, LitVvec::new(), 0);
+        }
         let mut proof = self.ots.clone();
         if let Some(iv) = self.rst.init_var() {
             let piv = proof.add_init_var();

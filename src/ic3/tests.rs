@@ -286,3 +286,22 @@ fn input_sampling_requires_a_concrete_step() {
     ts.constraint.push(!low_bit);
     assert!(ic3(usize::MAX, false, ts).probe_words().is_none());
 }
+
+#[test]
+fn induction_uses_a_proven_prefix_and_checks_every_missing_base_case() {
+    for enabled in [true, false] {
+        let mut engine = ic3(usize::MAX, false, delay_line(enabled));
+        assert_eq!(engine.try_induction(16), None);
+        // A twenty-stage line initialized to zero is safe through step 16.
+        assert_eq!(engine.complete_depth(16), None);
+        if enabled {
+            assert_eq!(engine.try_induction(16), Some(McResult::SAT(20)));
+            assert_eq!(engine.cex().replay_complete(&engine.ots, true), Some(0));
+            assert!(engine.induction_depth.is_none());
+        } else {
+            assert_eq!(engine.try_induction(16), Some(McResult::UNSAT));
+            assert_eq!(engine.induction_depth, Some(20));
+            assert!(engine.proof().proof.latch.len() > engine.ots.latch.len());
+        }
+    }
+}
