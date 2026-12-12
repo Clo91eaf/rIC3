@@ -64,6 +64,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [e61d637](results/all-e61d637-60.csv) | 164 | 275 | 111 | 0 | 55 | 11223.98 | 4388.67 | 2.56× |
 | [37269d9](results/all-37269d9-60.csv) | 162 | 276 | 114 | 0 | 54 | 11311.18 | 4306.82 | 2.63× |
 | [00737e8](results/all-00737e8-60.csv) | 163 | 278 | 115 | 0 | 52 | 11254.48 | 4169.07 | 2.70× |
+| [b31f656](results/all-b31f656-60.csv) | 162 | 278 | 116 | 0 | 52 | 11249.95 | 4175.02 | 2.69× |
 
 ## Changes after the initial comparison
 
@@ -1259,3 +1260,22 @@ at 4.85 vs 5.68 s but did not confirm cal86. In a separate
 [repeat of all 18 slower models](results/recheck-all-00737e8-60.csv)
 five medians remained higher, totaling 0.078 s of positive differences.
 a19-p13 did not regress in that repeat.
+
+
+## Pruning two-step control cases and deferring global reductions
+
+`b31f656` removes clauses outside the remaining cones after unit propagation
+in two-step case enumeration. It includes the wide-input preprocessing
+change from `f0c7e3f`. The same 278 models as in 00737e8 finished, with
+[101 checked counterexamples and 177 checked proofs](results/certificates-b31f656.csv).
+Against 036f363 the two hardest groups gained 30 and 27 solves at 2.04×
+and 1.69×. No model crossed the [regression threshold](results/recheck-b31f656-60.csv).
+Among [18 slower models](results/recheck-all-b31f656-60.csv), six were
+still slower by the median of three runs. Their excess time totaled
+0.065 s. The largest was fib_23, from 0.030 to 0.056 s.
+
+Problem19_label01 went from 43.45 to 14.98 s while p568 increased from
+32.94 to 54.33 s. [Alternating p568 repeats](results/history-recheck-b31f656-60.csv)
+used 00737e8 as base and b31f656 as new. Both solved it three times, with
+medians of 41.22 and 24.70 s. The original slowdown did not repeat.
+Disabling adaptive selection timed out three times.
