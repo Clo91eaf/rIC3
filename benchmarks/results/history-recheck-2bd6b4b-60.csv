@@ -1,0 +1,37 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,base,,UNSAT,14.362780545954593
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,new,,UNSAT,14.59993382601533
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,new,,UNSAT,17.23809016891755
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,base,,UNSAT,19.776777686085552
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,base,,UNSAT,24.461003771983087
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,new,,UNSAT,24.62333526101429
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,0,new,,UNSAT,25.061486076912843
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,0,base,,UNSAT,23.35318814299535
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,1,base,,UNSAT,27.93725324003026
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,1,new,,UNSAT,27.272991045028903
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,2,base,,UNSAT,49.64268843096215
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,2,new,,UNSAT,44.70169979799539
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,0,base,,UNSAT,42.9930960140191
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,0,new,,UNSAT,36.11697152699344
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,1,base,,UNSAT,43.23282506200485
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,1,new,,UNSAT,36.221267728018574
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,2,new,,UNSAT,49.53597827197518
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,2,base,,UNSAT,22.222881966037676
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,0,base,,UNSAT,46.73782206804026
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,0,new,,UNSAT,47.71030680695549
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,1,new,,UNSAT,35.576061108964495
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,1,base,,UNSAT,58.598339280928485
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,2,base,,UNSAT,23.414087624987587
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,2,new,,UNSAT,22.71816572593525

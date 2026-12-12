@@ -70,6 +70,8 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [7cbefc8](results/all-7cbefc8-60.csv) | 162 | 281 | 119 | 0 | 49 | 11259.43 | 4355.92 | 2.58× |
 | [6fb0d71](results/all-6fb0d71-60.csv) | 164 | 284 | 120 | 0 | 46 | 11097.21 | 3763.06 | 2.95× |
 | [3874d11](results/all-3874d11-60.csv) | 161 | 285 | 124 | 0 | 45 | 11247.03 | 3901.00 | 2.88× |
+| [2bd6b4b](results/all-2bd6b4b-60.csv) | 161 | 281 | 120 | 0 | 49 | 11328.60 | 4236.96 | 2.67× |
+| [9c4ad72](results/all-9c4ad72-60.csv) | 159 | 285 | 126 | 0 | 45 | 11342.93 | 4078.51 | 2.78× |
 
 ## Changes after the initial comparison
 
@@ -1375,3 +1377,53 @@ Two remained slower by median, cal188 (15.64 to 18.19 s) and cv32e40x p256
 (29.58 to 38.22 s). The other three were faster, cal206 (23.17 to 19.83 s),
 arbitrated_top_n4_w128_d128_e0 (17.25 to 14.56 s) and p568 (26.04 to
 18.94 s). All five witnesses were byte-identical across versions.
+
+## Evaluating state-only gates in batches
+
+In c6a2655 a complete trace can be replayed 64 frames at a time. The next
+state of the last lane is checked against the first state of the next batch.
+2bd6b4b also evaluates state-only logic for up to 64 queued search nodes
+together, before solving for the next input separately for each node.
+
+For [three development trials](results/batch-development.csv) per case,
+we pinned each model to one core and rotated binary order. v451 preceded
+the word candidate selection refactor in 3874d11. v461 includes replay and
+v462 includes both changes. These development builds used a different
+compiler and no LTO. All emitted SAT. Median seconds were as follows.
+
+| Model | v451 | v461 | v462 |
+| --- | ---: | ---: | ---: |
+| Problem11_label08 | 4.75 | 4.90 | 4.51 |
+| Problem13_label23 | 19.42 | 18.36 | 6.93 |
+| Problem15_label37 | 3.05 | 2.82 | 2.21 |
+
+In the full release runs from 3874d11 to 2bd6b4b, the same three times
+changed from 4.55 to 8.86, 12.45 to 11.64 and 3.12 to 2.19 s respectively.
+[All 101 counterexamples and 180 proofs](results/certificates-2bd6b4b.csv)
+were checked. No paired baseline solve was lost. [No regression](results/recheck-2bd6b4b-60.csv)
+reached both 20% and 0.5 s. In [three repeats of all 11 slower cases](results/recheck-all-2bd6b4b-60.csv),
+six median times were higher, with a combined positive difference of 0.066 s.
+The workspace tests passed 253 cases with four ignored.
+
+Relative to 3874d11, four previously solved models timed out. All four
+produced byte-identical proofs outside the timing run. [Alternating
+three-trial repeats](results/history-recheck-2bd6b4b-60.csv) comparing
+3874d11 to 2bd6b4b solved every case on every trial for both versions.
+Median times in seconds were 19.78 vs 17.24 for fastfir p10, 27.94 vs
+27.27 for cv32e40x p144, 42.99 vs 36.22 for p743 and 46.74 vs 35.58 for
+veer_axi p71. The four original timeouts still count as 240 seconds.
+
+## Earlier clock search and generalization on wide pairs
+
+9c4ad72 tries paired IC3 after reaching frame 12 and 256 generalizations
+on the first concrete retry path. When simplifying a pair leaves more
+independent inputs than in one original step, the inner search tries
+a fixed CTG budget in place of the bandit. This recovered all four
+previous timeouts and matched the set of 285 solved in 3874d11.
+The extra p131 proof passed independent validation outside the deadline
+and is excluded from the score. The [285 timed answers](results/certificates-9c4ad72.csv)
+all passed witness checking. No model crossed the [regression
+threshold](results/recheck-9c4ad72-60.csv). In the [repeats of all 19
+slower cases](results/recheck-all-9c4ad72-60.csv) seven median times
+increased, totaling 0.071 s. The largest increase was 0.027 s on fib_23.
+Workspace tests passed 255 cases with four ignored.
