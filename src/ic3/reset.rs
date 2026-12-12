@@ -5,8 +5,11 @@
 //! safety property in all three phases and proves E on entry to the last
 //! phase. When g & E does not imply E', cover the offending states with
 //! cubes C. A separate IC3 proof of !(g & C) on the unmodified transition
-//! relation closes the induction. Failure of any subgoal is inconclusive.
+//! relation closes the induction. For many pairs we instead learn cubes
+//! disjoint from the entry image and check their closure alongside E.
+//! Failure of any subgoal is inconclusive.
 
+mod closure;
 use super::{
     IC3, IC3Config,
     sim::{evaluate, read},
@@ -117,7 +120,7 @@ impl Reset {
         let mut cubes = vec![];
         for active in [true, false] {
             let mut phase = Phase::new(ts, self, active);
-            phase.sweep(ts, &needed, &stop)?;
+            phase.sweep(ts, Some(&needed), &stop)?;
             let bad = phase.map(ts.bad[0]);
             if phase.sat.solve_limited(&[bad], 12000) != Some(false) {
                 return None;
@@ -140,7 +143,7 @@ impl Reset {
                         if !active || cubes.len() >= 256 {
                             return None;
                         }
-                        let cube = phase.lift(ts, mismatch)?;
+                        let cube = phase.lift(ts, &mismatch, true)?;
                         if cube.is_empty() || cube.len() > 64 {
                             return None;
                         }
@@ -178,31 +181,38 @@ impl IC3 {
         {
             return None;
         }
-        let reset = Reset::propose(ts)?;
-        if !(16..=512).contains(&reset.pairs.len()) {
+        let mut reset = Reset::propose(ts)?;
+        if !(16..=2048).contains(&reset.pairs.len()) {
             return None;
         }
-        let cubes = reset.project(ts, || self.is_interrupted())?;
+        let direct = reset.pairs.len() > 512;
+        let cubes = if direct {
+            reset.close(ts, || self.is_interrupted())?
+        } else {
+            reset.project(ts, || self.is_interrupted())?
+        };
         let mut proof = ts.clone();
         let original = ts.bad[0];
         if !cubes.is_empty() {
             let terms: Vec<_> = cubes.into_iter().map(|c| proof.rel.new_and(c)).collect();
             let forbidden = proof.rel.new_or(terms);
             proof.bad[0] = proof.rel.new_and([reset.guard, forbidden]);
-            let mut cfg = IC3Config::default();
-            cfg.adaptive = false;
-            cfg.preproc.scorr = false;
-            cfg.preproc.frts = false;
-            cfg.time_limit = Some(self.cfg.time_limit.map_or(20, |n| {
-                n.saturating_sub(self.statistic.time.time().as_secs())
-                    .min(20)
-            }));
-            let mut sub = IC3::new(cfg, proof, Default::default());
-            sub.ctrl = self.ctrl.clone();
-            if sub.check()[0] != McResult::UNSAT || self.is_interrupted() {
-                return None;
+            if !direct {
+                let mut cfg = IC3Config::default();
+                cfg.adaptive = false;
+                cfg.preproc.scorr = false;
+                cfg.preproc.frts = false;
+                cfg.time_limit = Some(self.cfg.time_limit.map_or(20, |n| {
+                    n.saturating_sub(self.statistic.time.time().as_secs())
+                        .min(20)
+                }));
+                let mut sub = IC3::new(cfg, proof, Default::default());
+                sub.ctrl = self.ctrl.clone();
+                if sub.check()[0] != McResult::UNSAT || self.is_interrupted() {
+                    return None;
+                }
+                proof = sub.proof().proof;
             }
-            proof = sub.proof().proof;
         }
         let mut violations = vec![!reset.ready];
         for (x, y) in reset.pairs {
@@ -242,7 +252,7 @@ impl Phase {
     // Cover a mismatch by an input-fixed sufficient cube. Even a weak
     // generalization is safe since all cubes must subsequently be excluded
     // from reachable states by IC3.
-    fn lift(&mut self, ts: &Transys, [x, y]: [Lit; 2]) -> Option<Vec<Lit>> {
+    fn lift(&mut self, ts: &Transys, query: &[Lit], minimize: bool) -> Option<Vec<Lit>> {
         let model = |v: logicrs::Var| {
             let l = v.lit();
             (self.map(l) == l)
@@ -252,7 +262,9 @@ impl Phase {
         let mut ass: Vec<_> = ts.input().filter_map(model).collect();
         let mut cube: Vec<_> = ts.latch().filter_map(model).collect();
         let en = self.sat.new_var().lit();
-        self.sat.add_clause(&[!en, !x, !y]);
+        let mut clause = vec![!en];
+        clause.extend(query.iter().map(|&l| !l));
+        self.sat.add_clause(&clause);
         ass.push(en);
         let fixed = ass.len();
         ass.extend_from_slice(&cube);
@@ -261,7 +273,7 @@ impl Phase {
         }
         cube.retain(|&l| self.sat.unsat_has(l));
         let mut k = 0;
-        while k < cube.len() {
+        while minimize && k < cube.len() {
             let a = cube.swap_remove(k);
             ass.truncate(fixed);
             ass.extend_from_slice(&cube);
@@ -315,7 +327,12 @@ fn forced(clauses: &[Vec<Lit>], trail: &mut Vec<Lit>, budget: &mut usize) -> boo
 impl Phase {
     // Structural hashing followed by simulation-guided SAT sweeping.
     // Neither signatures nor failed or interrupted queries justify a merge.
-    fn sweep(&mut self, ts: &Transys, needed: &[bool], stop: &impl Fn() -> bool) -> Option<()> {
+    fn sweep(
+        &mut self,
+        ts: &Transys,
+        needed: Option<&[bool]>,
+        stop: &impl Fn() -> bool,
+    ) -> Option<()> {
         let mut rng = SmallRng::seed_from_u64(327);
         let mut values = vec![[0u64; 16]; ts.rel.num_var()];
         let mut signatures = HashMap::new();
@@ -323,7 +340,7 @@ impl Phase {
         signatures.insert([0; 16], Lit::FALSE);
         for (v, cs) in ts.rel.iter().skip(1) {
             let idx = usize::from(v);
-            if !needed[idx] {
+            if needed.is_some_and(|mask| !mask[idx]) {
                 continue;
             }
             let l = v.lit();
@@ -384,6 +401,14 @@ impl Phase {
                 let mut row: Vec<_> = args.iter().map(|&x| self.map(x)).collect();
                 row.push(out);
                 self.sat.add_clause(&row);
+            }
+            // Full closure needs every next-state cone. Avoid thousands
+            // of speculative SAT calls over gates unrelated to the proof.
+            if needed.is_none() {
+                if functional {
+                    functions.insert(positive, l);
+                }
+                continue;
             }
             let mut sig = [0u64; 16];
             for row in &positive {
