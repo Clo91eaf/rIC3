@@ -435,3 +435,32 @@ fn broad_preimage_keeps_a_single_concrete_search() {
     cfg.adapt(&ts);
     assert!(cfg.adaptive && cfg.drop_po);
 }
+
+#[test]
+fn weak_initialization_on_wide_machines_selects_literal_deletion() {
+    let mut ts = Transys::new();
+    for _ in 0..1024 {
+        let i = ts.new_var();
+        ts.add_input(i);
+    }
+    ts.constraint.push(ts.input[0].lit());
+    for _ in 0..4096 {
+        let v = ts.new_var();
+        ts.add_latch(v, None, v.lit());
+    }
+    ts.bad.push(ts.latch[0].lit());
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    assert!(!cfg.ctg && !cfg.adaptive && !cfg.preproc.scorr && !cfg.preproc.frts);
+    let mut manual = IC3Config::default();
+    manual.adaptive = false;
+    manual.adapt(&ts);
+    assert!(manual.ctg && manual.preproc.scorr && manual.preproc.frts);
+    for _ in 1024..4096 {
+        let i = ts.new_var();
+        ts.add_input(i);
+    }
+    let mut wide = IC3Config::default();
+    wide.adapt(&ts);
+    assert!(wide.adaptive && wide.ctg);
+}

@@ -208,6 +208,23 @@ impl IC3Config {
             self.dynamic = true;
             self.drop_po = false;
         }
+        // On weakly initialized states with wide input vectors, lifting
+        // CTGs through the full transition relation can cost more than
+        // ordinary literal deletion. Start with the concrete strategy
+        // directly instead of rebuilding the same circuit after a retry.
+        if latches >= 4096
+            && inputs * 4 >= latches
+            && inputs < 4096 // Keep the wide-input reachability probe.
+            && ts.init.len() * 16 < latches
+            && constraints > 0
+            && constraints * 16 <= latches
+        {
+            self.ctg = false;
+            self.preproc.scorr = false;
+            self.preproc.frts = false;
+            self.adaptive = false;
+            return;
+        }
         // When the one-step preimage already touches most registers,
         // restarting after a few difficult cubes loses much of the same
         // work. Commit to a single concrete run with deeper CTG blocking.
