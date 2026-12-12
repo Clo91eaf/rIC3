@@ -1595,3 +1595,10 @@ Problem15_label58 rose from 4.75 to 5.50 s. [cal86](results/recheck-f9e636f-60.c
 rose from 5.07 to 6.59 s against 036f363 but the median fell from 4.99
 to 4.21 s. Of the [10 slower cases](results/recheck-all-f9e636f-60.csv)
 against 036f363, seven had slower medians, totaling 0.041 s of excess.
+
+[A separate four-model run](results/branch-recheck-f9e636f-60.csv)
+repeated three pairs at lower concurrency. Problem13_label23 improved
+from 4.51 to 3.43 s and Problem15_label37 from 1.41 to 1.18 s. Both
+Problem15_label58 proofs got slower. The 2024 median rose from 3.86
+to 4.34 s and the 2025 median from 4.39 to 4.79 s. The extra search
+builds state samples even when two-step induction would have sufficed.
