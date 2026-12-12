@@ -1,0 +1,28 @@
+model,trial,variant,flags,result,seconds
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,0,base,,SAT,9.924549277988262
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,0,new,,SAT,12.20311775105074
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,0,off,--adaptive false,SAT,18.700011432985775
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,1,new,,SAT,15.066379062016495
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,1,off,--adaptive false,SAT,13.127950588008389
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,1,base,,SAT,15.195519806002267
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,2,off,--adaptive false,SAT,21.74950976402033
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,2,base,,SAT,27.27461877197493
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig,2,new,,SAT,21.68075654900167
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,new,,UNSAT,28.92756299104076
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,off,--adaptive false,UNSAT,24.020397861022502
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,base,,UNSAT,36.55170115502551
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,off,--adaptive false,UNSAT,35.51593030907679
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,base,,UNSAT,39.4381813070504
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,new,,UNSAT,51.32455256697722
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,base,,UNSAT,30.03697412798647
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,new,,UNSAT,42.44772788300179
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,off,--adaptive false,UNSAT,33.30528739502188
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,0,off,--adaptive false,SAT,8.99991952907294
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,0,base,,SAT,8.310674401000142
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,0,new,,SAT,16.823963155038655
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,1,base,,SAT,37.440145966014825
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,1,new,,SAT,26.30576127790846
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,1,off,--adaptive false,SAT,21.620671676006168
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,2,new,,SAT,34.66094274597708
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,2,off,--adaptive false,SAT,37.051050565904006
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,2,base,,SAT,32.90763688203879

@@ -18,6 +18,8 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [5c6c436](results/all-5c6c436-60.csv) | 162 | 221 | 60 | 1 | 108 | 11152.09 | 7283.60 | 1.53× |
 | [1c892f6](results/all-1c892f6-60.csv) | 163 | 226 | 64 | 1 | 103 | 11169.81 | 7082.59 | 1.58× |
 | [a55135a](results/all-a55135a-60.csv) | 166 | 228 | 63 | 1 | 101 | 11018.90 | 6893.47 | 1.60× |
+| [c7efa62](results/all-c7efa62-60.csv) | 168 | 230 | 62 | 0 | 100 | 10969.36 | 6776.90 | 1.62× |
+| [ceb2bf1](results/all-ceb2bf1-60.csv) | 163 | 231 | 68 | 0 | 99 | 11050.54 | 6800.29 | 1.63× |
 
 ## Changes after the initial comparison
 
@@ -264,3 +266,35 @@ Each candidate timed out once in the three repeats. Disabling adaptation
 brought the medians back to 34.96 and 25.85 s. No other flagged model met
 both slowdown thresholds on the medians. Smaller regressions remain,
 including `qflexpress_divfive-p39` at 0.45 to 0.77 s on the latter run.
+
+## Reset and data projection
+
+`3578f6f` enumerates the small input support of the one-step preimage
+of bad, then checks initiation and inductiveness of the strengthened
+property. This solved `stack-p0` in 1.44 s in the `c7efa62` comparison.
+That build also limits literal deletion attempts in a single frame
+of an internal-signal retry. All 168 baseline solves were preserved.
+The [three repeats](results/recheck-c7efa62-60.csv) still show a
+slowdown for `p581` from 36.55 to 42.45 s, with all trials solving.
+Medians for `p567` and `elevator_spec3_product19` improved slightly
+and by 6.60 s respectively. The [certificate table](results/certificates-c7efa62.csv)
+covers 88 SAT and 142 UNSAT answers. Of those, 229 matched earlier
+verified witnesses on the same models.
+
+`ceb2bf1` identifies reset candidates by propagating a single input bit
+from an unknown state. It drops data bits based on a short lookahead,
+then checks safety and closure of all resulting cubes, including every
+valuation of the dropped bits. A factored disjunction of the cubes
+serves as an invariant. This solved `gcd_2_3` in 0.28 s. The other
+230 [certificates](results/certificates-ceb2bf1.csv) were byte-identical
+to previously checked witnesses. On the 50 models where the published
+rIC3 time exceeded 60 s, 13 were solved, a 1.27× aggregate speedup.
+Four of the 56 without a published rIC3 solve were solved, at 1.08×.
+On common solves 29 times increased. The only case meeting both
+slowdown thresholds was `qflexpress_divfive-p65`. Its [repeat medians](results/recheck-ceb2bf1-60.csv)
+were 2.23 s on the baseline, 2.78 s with adaptive search and 2.42 s
+with adaptation disabled. This warrants further investigation.
+
+The candidate's total rose by 23.39 s between these runs, while the
+paired baseline rose by 81.18 s. The change in the rounded speedup
+alone does not establish an improvement between the two candidates.
