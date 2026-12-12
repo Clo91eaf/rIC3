@@ -413,7 +413,7 @@ impl IC3 {
 // the cone saved before introducing internal signals, then try an unrestricted input sequence
 // several frames past the current frontier. Skip inconclusive queries.
 impl IC3 {
-    fn wide_lookahead(&self, ts: Transys, depth: usize) -> Option<BlCex> {
+    pub(super) fn wide_lookahead(&self, ts: Transys, depth: usize) -> Option<BlCex> {
         use super::sim::Simulation;
         use rand::{RngExt, SeedableRng, rngs::StdRng};
         let mut ts = ts.remove_dep();

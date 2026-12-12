@@ -309,6 +309,34 @@ pub struct IC3 {
 }
 
 impl IC3 {
+    // A stall on a single deep frame is unlikely to improve by adding
+    // internal gates. Move straight to sequential correspondence there.
+    // For less concentrated work, try a short concrete lookahead before
+    // discarding the prepared cone. All failed probes leave the retry intact.
+    fn retry_probe(&mut self) -> Option<usize> {
+        let (budget, Retry::InternalThenScorr) = self.retry? else {
+            return None;
+        };
+        let recent = self.statistic.num_down - self.down_at_extend;
+        if recent < 4096 || self.level() < 8 {
+            return None;
+        }
+        if recent >= self.statistic.num_down.div_ceil(2) {
+            if self.level() >= 12 {
+                self.retry = Some((budget, Retry::Scorr));
+            }
+            return None;
+        }
+        let depth = self.level() + 6;
+        if depth > 32 || self.ts.rel.num_var() > 500_000 / depth {
+            return None;
+        }
+        let trace = self.wide_lookahead((*self.ts).clone(), depth)?;
+        self.simulated = Some(trace);
+        info!("IC3 replayed a counterexample before restart at depth {depth}");
+        Some(depth)
+    }
+
     // Rebuild all search state when changing the variable mapping. Keep the
     // original deadline, result, termination control and certificate tracers.
     fn restart_concrete(&mut self) {
@@ -602,6 +630,9 @@ impl Engine for IC3 {
                 let terminal = match self.block(None) {
                     BlockResult::Restart => {
                         self.statistic.block.overall_time += start.elapsed();
+                        if let Some(depth) = self.retry_probe() {
+                            return self.finish_with_result(McResult::SAT(depth));
+                        }
                         self.restart_concrete();
                         self.extend();
                         continue 'frames;
