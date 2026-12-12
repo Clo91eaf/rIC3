@@ -96,15 +96,66 @@ A model counts as solved only if the binary finishes every repetition.
 
 ## Engine changes
 
-The default unbounded, single-property IC3 strategy selects preprocessing,
-generalization and abstraction from input, latch, constraint and initialization
-counts. On sparsely constrained systems it can also use the incremental
-CaDiCaL instance to look for witnesses at depths 5, 10, 20 and 40. The search
-has a conflict budget and may restrict inputs to stay constant for several
-steps. Only a satisfying trace can end the search early. All other outcomes
-leave proof frames and completed depths unchanged. To disable strategy
-selection and these probes, pass `ic3 --adaptive false`. This keeps the
-SAT allocation improvements and AIGER witness fixes.
+The default unbounded single-property run uses one solver thread. It chooses
+strategies from the circuit structure and progress of the search. The engine
+never reads the benchmark names, the results table or the stored witnesses.
+The [full comparisons](iterations.md) measure the combined effect of the
+changes. They do not isolate the contribution of each algorithm.
+
+### IC3 search
+
+* [Strategy selection](../src/ic3/mod.rs) uses the fraction of initialized
+  registers, the number of constraints, the input width and the register
+  support of the property before and after a backward step. These affect
+  preprocessing, internal signals, abstraction and how much effort goes
+  into blocking counterexamples to generalization (CTGs). On selected large
+  circuits the existing contextual bandit chooses the generalization effort
+  online. An expensive attempt can trigger a concrete retry.
+* [Blocking](../src/ic3/block.rs) and [literal deletion](../src/ic3/solver.rs)
+  use SAT restart budgets. An interrupted attempt to drop a literal keeps
+  that literal. An interrupted attempt to move a lemma leaves the lemma in
+  its frame.
+* [Propagation](../src/ic3/propagate.rs) caches the predecessor that stopped
+  a push on small circuits. A new clause invalidates the cache unless a
+  known value in the predecessor satisfies it. Only a successful induction
+  check advances a lemma.
+
+### Finding counterexamples
+
+* [Simulation](../src/ic3/sim.rs) evaluates 64 trajectories in a machine
+  word. It resamples illegal inputs and tries pulses and stable periods.
+  For a long shift register feeding the property, it mutates free initial
+  bits to extend a run of high values at the driver.
+* [Bounded search](../src/ic3/localabs.rs) can build a different backward
+  cone for each time frame. [Relational search](../src/ic3/guided.rs)
+  propagates partial input words or finds a legal continuation in a
+  rolling two-frame window.
+* [Explicit search](../src/ic3/explicit.rs) infers one-hot control and
+  candidate data moves. It prioritizes forward and backward frontiers by
+  minimum-cost matching, then reconstructs individual transitions.
+  Inferred moves and sampled inputs can miss paths. Every proposed trace
+  must pass a concrete check, and a miss establishes no safe depth.
+
+### Proving safety
+
+* [Register correspondence](../src/ic3/group.rs) refines simulated equality
+  classes with SAT counterexamples. [Reset analysis](../src/ic3/reset.rs)
+  checks guarded equalities after initialization. [Bounds](../src/ic3/bounds.rs)
+  adds candidate comparisons and conserved sums to the induction hypothesis.
+* [Synchronized controllers](../src/ic3/cofactor/ring.rs) use phase-specific
+  register relations and sampled inputs. [Bounded return](../src/ic3/cofactor/cut.rs)
+  allows different schedules between synchronization points and checks
+  safety on every intermediate step. A permanent exit from reset disables
+  the latter heuristic.
+* [Explicit closure](../src/ic3/explicit/closure.rs) converts an explored
+  state set into shared Boolean decisions. It verifies inclusion of the
+  initial states, exclusion of bad states and closure under the original
+  transition relation. A missing transition can invalidate the candidate.
+
+For a diagnostic run use `ic3 --adaptive false`. This turns off strategy
+selection and the optional probes. It retains the SAT allocation changes
+and AIGER witness fixes. Use the separate `036f363` binary for baseline
+measurements.
 
 ## Certificate validation
 
