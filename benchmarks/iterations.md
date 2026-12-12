@@ -27,6 +27,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [d2bb893](results/all-d2bb893-60.csv) | 161 | 240 | 79 | 0 | 90 | 11284.07 | 6429.26 | 1.76× |
 | [9e426b2](results/all-9e426b2-60.csv) | 163 | 243 | 80 | 0 | 87 | 11158.93 | 6279.41 | 1.78× |
 | [fd250e7](results/all-fd250e7-60.csv) | 161 | 244 | 83 | 0 | 86 | 11311.90 | 6319.87 | 1.79× |
+| [7364c86](results/all-7364c86-60.csv) | 161 | 244 | 83 | 0 | 86 | 11226.35 | 6260.51 | 1.79× |
 
 ## Changes after the initial comparison
 
@@ -446,3 +447,28 @@ threshold at 42.92 and 54.48 s. Its [repeat medians](results/recheck-fd250e7-60.
 were 49.42, 47.57 and 57.07 s for baseline, adaptive and adaptation off.
 The last configuration timed out once. The observed spread and the
 previous repeats warrant continuing to track p581.
+
+### Probing deeper pipelines
+
+`7364c86` probes depth 41 after reaching depth 32 on large constrained
+machines and limits concentrated generalization work before retrying IC3.
+It gained `veer_axi-p62` at depth 41 and lost `Problem13_label23` relative
+to `fd250e7`. In [alternating repeats](results/history-7364c86-60.csv)
+the earlier build solved the latter twice and the new build three times
+(medians 39.39 and 37.02 s). The timeout did not repeat. The
+[certificate audit](results/certificates-7364c86.csv) covers all 94 SAT
+and 150 UNSAT answers. Speedups across the four groups were 12.31×, 3.67×,
+1.41× and 1.13×. The last two gained 19 and 6 solves.
+
+Twenty-nine common solves slowed down. The [six flagged repeats](results/recheck-7364c86-60.csv)
+show a persistent slowdown on minepump spec3 product38. The baseline
+timed out once on elevator spec3 product19. Times are medians in seconds.
+
+| Model | Baseline | Adaptive | Adaptation off |
+| --- | ---: | ---: | ---: |
+| cal135 | 13.46 | 13.38 | 12.39 |
+| cal86 | 5.89 | 5.32 | 8.74 |
+| a19-p13 | 5.70 | 4.51 | 5.49 |
+| minepump spec2 product21 | 3.61 | 3.21 | 2.97 |
+| minepump spec3 product38 | 1.72 | 3.78 | 1.95 |
+| elevator spec3 product19 | 25.84 | 28.39 | 31.66 |

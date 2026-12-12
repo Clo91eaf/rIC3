@@ -1,0 +1,55 @@
+model,trial,variant,flags,result,seconds
+2019/goel/industry/cal135/cal135.aig,0,base,,UNSAT,17.06688695703633
+2019/goel/industry/cal135/cal135.aig,0,new,,UNSAT,19.38676087697968
+2019/goel/industry/cal135/cal135.aig,0,off,--adaptive false,UNSAT,14.329551800037734
+2019/goel/industry/cal135/cal135.aig,1,new,,UNSAT,10.791827991954051
+2019/goel/industry/cal135/cal135.aig,1,off,--adaptive false,UNSAT,12.38999482896179
+2019/goel/industry/cal135/cal135.aig,1,base,,UNSAT,11.304682358982973
+2019/goel/industry/cal135/cal135.aig,2,off,--adaptive false,UNSAT,12.027219370938838
+2019/goel/industry/cal135/cal135.aig,2,base,,UNSAT,13.4598848070018
+2019/goel/industry/cal135/cal135.aig,2,new,,UNSAT,13.38335638702847
+2019/goel/industry/cal86/cal86.aig,0,new,,UNSAT,6.957854619948193
+2019/goel/industry/cal86/cal86.aig,0,off,--adaptive false,UNSAT,8.740279791993089
+2019/goel/industry/cal86/cal86.aig,0,base,,UNSAT,10.159839850035496
+2019/goel/industry/cal86/cal86.aig,1,off,--adaptive false,UNSAT,8.760877104010433
+2019/goel/industry/cal86/cal86.aig,1,base,,UNSAT,5.214149079984054
+2019/goel/industry/cal86/cal86.aig,1,new,,UNSAT,5.015569159993902
+2019/goel/industry/cal86/cal86.aig,2,base,,UNSAT,5.892414535977878
+2019/goel/industry/cal86/cal86.aig,2,new,,UNSAT,5.3219592669047415
+2019/goel/industry/cal86/cal86.aig,2,off,--adaptive false,UNSAT,6.014908017008565
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,12.761042542988434
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,13.015323769999668
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,10.633829873986542
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,4.561073984950781
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,3.752487419056706
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,5.250986032071523
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,4.511024676030502
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,5.4894615289522335
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,5.7008641510037705
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,base,,UNSAT,2.0071197639917955
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,new,,UNSAT,3.537368880934082
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,off,--adaptive false,UNSAT,2.914497308898717
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,new,,UNSAT,2.5148290359647945
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,off,--adaptive false,UNSAT,2.966931711998768
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,base,,UNSAT,3.7221337979426607
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,off,--adaptive false,UNSAT,3.3545859550358728
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,base,,UNSAT,3.6107080719666556
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,new,,UNSAT,3.2122736809542403
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,0,new,,UNSAT,1.852333348011598
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,0,off,--adaptive false,UNSAT,1.790745226899162
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,0,base,,UNSAT,1.9826432970585302
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,1,off,--adaptive false,UNSAT,1.9493105959845707
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,1,base,,UNSAT,1.2569032750325277
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,1,new,,UNSAT,3.8922056109877303
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,2,base,,UNSAT,1.7165956579847261
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,2,new,,UNSAT,3.7765796390594915
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,2,off,--adaptive false,UNSAT,2.580584777984768
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,0,off,--adaptive false,SAT,47.17621983401477
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,0,base,,TIMEOUT,60
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,0,new,,SAT,26.241507614031434
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,1,base,,SAT,25.843282754998654
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,1,new,,SAT,28.393879694049247
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,1,off,--adaptive false,SAT,28.993192943977192
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,2,new,,SAT,31.35087733005639
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,2,off,--adaptive false,SAT,31.66147535701748
+2025/sosylab/safety-func/product-lines/elevator_spec3_product19.cil.aig,2,base,,SAT,23.489147117943503
