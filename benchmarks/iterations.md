@@ -76,6 +76,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [3c5910f](results/all-3c5910f-60.csv) | 164 | 286 | 122 | 0 | 44 | 11070.23 | 3705.29 | 2.99× |
 | [9a8fdcf](results/all-9a8fdcf-60.csv) | 163 | 288 | 125 | 0 | 42 | 11159.17 | 3770.81 | 2.96× |
 | [5c41f77](results/all-5c41f77-60.csv) | 166 | 290 | 124 | 0 | 40 | 11045.33 | 3477.76 | 3.18× |
+| [212f7e1](results/all-212f7e1-60.csv) | 167 | 290 | 123 | 0 | 40 | 11056.99 | 3544.16 | 3.12× |
 
 ## Changes after the initial comparison
 
@@ -1528,3 +1529,23 @@ gave five slower medians, totaling 0.041 s. Excluding the fastest source
 group, mann, leaves 2.70×. The 40 timeouts cost 2400 s, over twice the
 1104.53 s budget for 10×.
 The workspace suite passed 263 tests with four ignored.
+
+### Learning a bounded difference between two words
+
+212f7e1 samples comparisons of two data words and runs auxiliary IC3
+on their difference. It rebuilds the full subtraction and checks the lifted
+clauses on the original model. The [102 traces and 188 proofs](results/certificates-212f7e1.csv)
+are byte-identical to those from 5c41f77. Both versions solved the same
+290 models. This run cost 66.40 s more overall. Speedups over 036f363
+were 17.33× on the sample, 2.96× on the other 204 models and 2.07× on
+the hard group, where 66 of 106 finished in time. The 40 timeouts alone
+cost 2400 s against the 1105.70 s target.
+
+[Alternating runs with 5c41f77](results/offset-recheck-212f7e1-60.csv)
+on Problem05_label49+token_ring.06 gave three timeouts on 5c41f77 and
+51.27, 43.61 and 39.84 s on 212f7e1. Its separate proof matched the
+one checked by Certifaiger. The initial 60 s timeout still counts.
+On Problem05_label47+token_ring.13 the median rose from 6.89 to 7.53 s.
+[No slower case](results/recheck-212f7e1-60.csv) against 036f363 met both
+thresholds. [Repeating all 15](results/recheck-all-212f7e1-60.csv) gave
+seven slower medians, totaling 0.046 s, with loopv3 the largest at 0.017 s.
