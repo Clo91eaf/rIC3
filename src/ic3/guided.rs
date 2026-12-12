@@ -2,6 +2,7 @@
 //! A guessed validity bit drives backward unit propagation. Forward
 //! evaluation visits only the gates needed by those clauses. Incomplete
 //! assignments are guesses and must pass a full independent replay.
+mod partition;
 mod slice;
 use super::{IC3, IC3Config};
 use crate::{
@@ -651,6 +652,21 @@ impl Engine for Deferred {
         if let Some((mut cfg, ts, symbols, probe)) = self.pending.take() {
             let now = Instant::now();
             let interrupted = || self.ctrl.is_terminated() || cfg.time_limit_hit(now);
+            if matches!(probe, Probe::Valid(_))
+                && ts.rel.num_var() <= 2_500_000
+                && ts.input.len() >= ts.latch.len()
+                && let Some(cases) =
+                    partition::prove(&ts, || interrupted() || now.elapsed().as_secs() >= 48)
+            {
+                log::info!("IC3 ruled out all two-step predecessors in {cases} cases");
+                self.set_result(0, McResult::UNSAT);
+                if self.tracer.need_cert() {
+                    let proof = crate::kind::Kind::induction_proof(ts, 2, Default::default(), 0);
+                    self.tracer
+                        .trace_cert(&McCertificate::Bl(McBlCertificate::UNSAT(proof)));
+                }
+                return self.finish_checking();
+            }
             let result = match probe {
                 Probe::Valid(valid) => {
                     dispatch(&ts, valid, interrupted).or_else(|| explore(&ts, valid, interrupted))
