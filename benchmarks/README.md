@@ -124,3 +124,21 @@ For `cal78`, the default Kissat check of the transition relation was stopped
 because it was slow. We regenerated the nine Certifaiger obligations and
 proved eight UNSAT with Kissat and the remaining one with
 `yosys-abc -c 'read_aiger Transition.aig; fraig; sat'`.
+
+## Comparing successive candidates
+
+Full runs on Linux take an advisory lock on the published results CSV
+before opening the output file. Keep the same data directory to serialize
+full runs on a shared machine. Individual diagnostic runs can still add
+load. Compare two single-trial runs with the same timeout and model list
+to find losses hidden by a paired baseline timeout.
+
+```sh
+python3 benchmarks/hwmcc25.py report benchmarks/results/all-d2bb893-60.csv \
+  --previous benchmarks/results/all-12a5954-60.csv
+```
+
+This comparison reports six gains and one loss. Both binaries timed out
+on `exit.3.prop1-back-serstep` in the later run, so the baseline-only
+column misses it. Repeat flagged models before attributing a change to
+the search strategy.

@@ -9,6 +9,7 @@ import statistics
 import subprocess
 import time
 from collections import defaultdict
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -91,7 +92,40 @@ def difficulty_report(data, models):
               f"{neither:8} {slower:12} {speedup:7.2f}x")
 
 
-def report(path, data=None):
+@contextmanager
+def full_run_lock(data, enabled):
+    """Serialize full measurements using the same local results index."""
+    if not enabled:
+        yield
+        return
+    import fcntl
+    with (data / "hwmcc25-bitlevel-safety.csv").open() as index:
+        fcntl.flock(index, fcntl.LOCK_EX)
+        yield
+
+
+def candidate_changes(models, previous):
+    """Track regressions even when both paired binaries timed out."""
+    with previous.open(newline="") as file:
+        rows = list(csv.DictReader(file))
+    old = {row["model"]: row["new"] for row in rows}
+    if (len(old) != len(rows) or old.keys() != models.keys()
+            or any(len(current) != 1 for current in models.values())):
+        raise ValueError("candidate comparison requires one trial on identical model sets")
+    changes = {"lost": [], "gained": []}
+    for name, before in old.items():
+        after = models[name][0]["new"]
+        if not {before, after} <= {"SAT", "UNSAT", "TIMEOUT"}:
+            raise ValueError(f"unexpected verdict for {name}")
+        if before == after:
+            continue
+        if "TIMEOUT" not in (before, after):
+            raise ValueError(f"candidate verdicts disagree for {name}")
+        changes["lost" if after == "TIMEOUT" else "gained"].append(name)
+    return changes
+
+
+def report(path, data=None, previous=None):
     models = defaultdict(list)
     with path.open(newline="") as file:
         for row in csv.DictReader(file):
@@ -122,6 +156,11 @@ def report(path, data=None):
         print(f"Speedup on {len(common)} consistently solved by both: {base/new:.2f}x")
     if data:
         difficulty_report(data, models)
+    if previous:
+        for kind, names in candidate_changes(models, previous).items():
+            print(f"Models {kind} since {previous.name}  {len(names)}")
+            for name in sorted(names):
+                print(f"  {name}")
 
 
 def main():
@@ -130,6 +169,7 @@ def main():
     summary = commands.add_parser("report", help="summarize saved measurements")
     summary.add_argument("results", type=Path)
     summary.add_argument("--data", type=Path, help="group a single full run by official ric3 time")
+    summary.add_argument("--previous", type=Path, help="list candidate changes from another single run")
     parser = commands.add_parser("run", help="compare two binaries")
     parser.add_argument("data", type=Path)
     parser.add_argument("baseline", type=Path)
@@ -143,7 +183,7 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("times.csv"))
     args = cli.parse_args()
     if args.command == "report":
-        return report(args.results, args.data)
+        return report(args.results, args.data, args.previous)
     if not math.isfinite(args.timeout) or args.timeout <= 0 or args.jobs < 1 or args.repeat < 1:
         parser.error("timeout, jobs and repeat must be positive")
     if args.lost_from:
@@ -175,13 +215,17 @@ def main():
             rows.append([name, expected, trial, *samples[0], *samples[1]])
         return rows
 
-    with args.output.open("w", newline="") as file, ThreadPoolExecutor(args.jobs) as pool:
+    with (
+        full_run_lock(args.data, args.suite == "all"),
+        args.output.open("w", newline="") as file,
+        ThreadPoolExecutor(args.jobs) as pool,
+    ):
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["model", "expected", "trial", "base", "base_s", "new", "new_s"])
         for rows in pool.map(compare, enumerate(selected)):
             writer.writerows(rows)
             file.flush()
-    report(args.output)
+        report(args.output)
 
 
 if __name__ == "__main__":
