@@ -62,6 +62,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [6151a96](results/all-6151a96-60.csv) | 163 | 274 | 111 | 0 | 56 | 11134.90 | 4289.27 | 2.60× |
 | [50060f3](results/all-50060f3-60.csv) | 161 | 278 | 117 | 0 | 52 | 11270.06 | 4348.35 | 2.59× |
 | [e61d637](results/all-e61d637-60.csv) | 164 | 275 | 111 | 0 | 55 | 11223.98 | 4388.67 | 2.56× |
+| [37269d9](results/all-37269d9-60.csv) | 162 | 276 | 114 | 0 | 54 | 11311.18 | 4306.82 | 2.63× |
 
 ## Changes after the initial comparison
 
@@ -1216,3 +1217,20 @@ against 036f363 did not confirm a slowdown on qspiflash p133.
 Of [all 17 slower models](results/recheck-all-e61d637-60.csv),
 ten retained a higher median. The positive differences totaled 0.294 s,
 including a19-p13 at 2.675 versus 2.879 s.
+
+## Verified phase splitting in sampled induction
+
+`37269d9` recovered fastfir p10 and p45 in 27.46 and 19.01 s after
+splitting the sampled suffix by its final phase. Both were already
+solvable in some runs with e61d637. The [audit](results/certificates-37269d9.csv)
+covers 101 SAT and 175 UNSAT answers. The two hardest groups gained 30
+and 26 solves at 2.02× and 1.66×. p568 still timed out.
+Problem19_label01 was the only new timeout relative to e61d637.
+It returned in all [three repeats](results/history-recheck-37269d9-60.csv),
+at a median of 20.05 s with e61d637 and 19.52 s with 37269d9.
+
+Among the [flagged slowdowns](results/recheck-37269d9-60.csv) against
+036f363, bakery.3 and minepump spec2 product21 did not repeat.
+In [three repeats for all 26 slower models](results/recheck-all-37269d9-60.csv),
+eight medians stayed higher. The positive differences totaled 0.320 s,
+of which a19-p13 accounted for 0.241 s.
