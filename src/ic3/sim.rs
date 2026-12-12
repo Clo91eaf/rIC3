@@ -217,6 +217,15 @@ impl IC3 {
                         0
                     };
                 }
+                // With few control bits there is no second trial. Reserve
+                // eight lanes for an all-zero prefix and a one-cycle data
+                // pulse at each of the first eight time steps.
+                if deep && trial == 0 && sim.control_inputs.len() < 2 && k < 8 {
+                    for i in ts.input().filter(|&v| !sim.cone[usize::from(v)]) {
+                        let word = &mut values[usize::from(i)];
+                        *word = (*word & !0xff) | (1 << k);
+                    }
+                }
                 if paired && trial > 0 && k > 0 {
                     let burst = 1 << trial;
                     for (j, &v) in sim.control_inputs.iter().enumerate() {

@@ -353,3 +353,60 @@ fn closed_set_falls_back_on_budget_exhaustion() {
     ts.bad.push(Lit::FALSE);
     assert!(ic3(usize::MAX, false, ts).reachable_states().is_none());
 }
+
+#[test]
+fn relational_path_can_cross_the_unrolling_limit() {
+    let mut ts = Transys::new();
+    let reset = ts.new_var();
+    ts.add_latch(reset, Some(Lit::FALSE), Lit::TRUE);
+    let valid = ts.new_var();
+    let next = ts.rel.new_or([!reset.lit(), valid.lit()]);
+    ts.add_latch(valid, Some(Lit::FALSE), next);
+    let mut previous = valid.lit();
+    for _ in 0..9 {
+        let q = ts.new_var();
+        ts.add_latch(q, Some(Lit::FALSE), previous);
+        previous = q.lit();
+    }
+    for _ in 0..128 {
+        let v = ts.new_var();
+        ts.add_input(v);
+        let q = ts.new_var();
+        ts.add_latch(q, None, v.lit());
+    }
+    ts.bad.push(previous);
+    let engine = ic3(usize::MAX, false, ts.clone());
+    let trace = engine.probe_relational(6).unwrap();
+    assert_eq!(trace.len(), 11);
+    assert_eq!(trace.replay_complete(&ts, true), Some(0));
+    ts.constraint.push(!previous);
+    assert!(ic3(usize::MAX, false, ts).probe_relational(6).is_none());
+}
+
+#[test]
+fn simulation_preserves_short_pulses_with_few_controls() {
+    let mut ts = Transys::new();
+    let mut data = Vec::new();
+    for _ in 0..24 {
+        let v = ts.new_var();
+        ts.add_input(v);
+        data.push(v.lit());
+    }
+    let low = ts.rel.new_and(data.iter().copied().map(|l| !l));
+    let high = ts.rel.new_and(data);
+    let first = ts.new_var();
+    ts.add_latch(first, Some(Lit::FALSE), low);
+    let second = ts.new_var();
+    ts.add_latch(second, Some(Lit::FALSE), first.lit());
+    for _ in 0..100 {
+        let q = ts.new_var();
+        ts.add_latch(q, Some(Lit::FALSE), q.lit());
+    }
+    ts.constraint.push(!ts.latch[2].lit());
+    ts.bad
+        .push(ts.rel.new_and([high, first.lit(), second.lit()]));
+    let engine = ic3(usize::MAX, false, ts.clone());
+    let trace = engine.simulate_cex().unwrap();
+    assert_eq!(trace.len(), 3);
+    assert_eq!(trace.replay_complete(&ts, true), Some(0));
+}

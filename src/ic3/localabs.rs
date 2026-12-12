@@ -6,7 +6,7 @@ use crate::{
 };
 use giputils::hash::{GHashMap, GHashSet};
 use log::{debug, info};
-use logicrs::{LitVec, Var, satif::Satif};
+use logicrs::{Lit, LitVec, Var, satif::Satif};
 use rand::seq::SliceRandom;
 
 // Schedule one query per batch of generalizations. The variable budget
@@ -281,6 +281,65 @@ impl IC3 {
         None
     }
 
+    // Some encodings track path validity with a bit updated from its
+    // previous value and a reset latch. Following one SAT-selected path
+    // only needs one copy of the transition relation. The validity bit
+    // is a guess and is never asserted in the proof search.
+    fn sample_valid_path(&self) -> Option<BlCex> {
+        let ts = &self.ots;
+        let reset = ts
+            .latch()
+            .find(|&v| ts.init(v) == Some(Lit::FALSE) && ts.next(v.lit()) == Lit::TRUE)?;
+        let valid = ts.latch().find(|&v| {
+            let deps = ts.rel.dep(ts.next(v.lit()).var());
+            ts.init(v) == Some(Lit::FALSE) && deps.contains(&v) && deps.contains(&reset)
+        })?;
+        let mut solver = cadical::CaDiCaL::new();
+        ts.load_trans(&mut solver, true);
+        let mut state = LitVec::new();
+        for v in ts.latch() {
+            if let Some(init) = ts.init(v) {
+                state.push(v.lit().not_if(!init.try_constant()?));
+            }
+        }
+        let mut trace = BlCex::new();
+        for _ in 0..=MAX_DEPTH {
+            if self.is_interrupted() {
+                return None;
+            }
+            state.push(ts.bad[0]);
+            let hit = solver.solve_limited(&state, CONFLICT_BUDGET)?;
+            if !hit {
+                state.pop();
+                state.push(ts.next(valid.lit()));
+                if !solver.solve_limited(&state, CONFLICT_BUDGET)? {
+                    return None;
+                }
+            }
+            trace.state.push(
+                ts.latch()
+                    .map(|v| solver.sat_value_lit(v))
+                    .collect::<Option<_>>()?,
+            );
+            trace.input.push(
+                ts.input()
+                    .map(|v| solver.sat_value_lit(v))
+                    .collect::<Option<_>>()?,
+            );
+            if hit {
+                return (trace.replay_complete(ts, true) == Some(0)).then_some(trace);
+            }
+            state = ts
+                .latch()
+                .map(|v| Some(v.lit().not_if(!solver.sat_value(ts.next(v.lit()))?)))
+                .collect::<Option<_>>()?;
+            if trace.state.iter().any(|s| s == &state) {
+                break;
+            }
+        }
+        None
+    }
+
     // In relational encodings most latches take the next input verbatim.
     // Unroll that relation before lifting cubes through the internal signals.
     // A negative answer only rules out the sampled witness, never the property.
@@ -306,6 +365,11 @@ impl IC3 {
             .collect();
         if driven.len() * 4 < n * 3 {
             return None;
+        }
+        if depth == 6
+            && let Some(trace) = self.sample_valid_path()
+        {
+            return Some(trace);
         }
         let mut solver = cadical::CaDiCaL::new();
         ts.load_init(&mut solver);
