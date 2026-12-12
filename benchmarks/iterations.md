@@ -45,6 +45,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [20cc4dd](results/all-20cc4dd-60.csv) | 163 | 263 | 100 | 0 | 67 | 11193.42 | 5034.23 | 2.22× |
 | [1bed30a](results/all-1bed30a-60.csv) | 161 | 263 | 102 | 0 | 67 | 11198.28 | 5025.08 | 2.23× |
 | [fbde732](results/all-fbde732-60.csv) | 161 | 263 | 102 | 0 | 67 | 11241.84 | 5016.80 | 2.24× |
+| [4d251b1](results/all-4d251b1-60.csv) | 161 | 264 | 103 | 0 | 66 | 11276.71 | 4998.92 | 2.26× |
 
 ## Changes after the initial comparison
 
@@ -822,3 +823,28 @@ Median times rose on brp2.3 (9.94 to 12.23 s) and minepump products
 gave 8.31, 0.59 and 0.76 s respectively. Product24 improved on repeat.
 On p581 the median rose from 40.15 to 41.02 s and the candidate timed
 out once in three trials. That solve remains sensitive to load.
+
+### Proving shared selection logic with decision diagrams
+
+`4d251b1` ignores inputs of products disabled in a control phase.
+For two selectors that share a large data bus, the equivalence sweep can
+use bounded decision diagrams when SAT runs out of conflicts. The one
+new solve was initial output miter 95 at 36.02 s. See the
+[proof](witnesses/) and [audit](results/certificates-4d251b1.csv) for
+99 SAT and 165 UNSAT answers. All previous solves were retained.
+
+The four ratios were 13.80×, 5.00×, 1.79× and 1.38×. The last two groups
+gained 26 and 19 solves. Without mann the speedup was 1.93×. Common
+solves sped up 5.08× in aggregate. Of 27 slower common solves, three
+triggered [rechecks](results/recheck-4d251b1-60.csv). Their medians
+in seconds were as follows.
+
+| Model | Baseline | Candidate | Adaptation disabled |
+| --- | ---: | ---: | ---: |
+| qspiflash dualflexpress divfive p130 | 0.076 | 0.299 | 0.076 |
+| fib_05 | 13.05 | 14.83 | 12.98 |
+| a19-p13 | 2.70 | 3.08 | 2.68 |
+
+The 66 timeouts alone cost 3960 s against a 10× budget of 1127.67 s.
+Even with zero cost on all solved models, at least 48 more timeouts
+would need to become solves in this comparison.

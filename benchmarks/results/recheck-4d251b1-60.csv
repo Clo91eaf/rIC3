@@ -1,0 +1,28 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,0,base,,UNSAT,0.0761613140348345
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,0,new,,UNSAT,0.29876965598668903
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,0,off,--adaptive false,UNSAT,0.07603936595842242
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,1,new,,UNSAT,0.2993942539906129
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,1,off,--adaptive false,UNSAT,0.07655199198052287
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,1,base,,UNSAT,0.07762937794905156
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,2,off,--adaptive false,UNSAT,0.07622836506925523
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,2,base,,UNSAT,0.07612991495989263
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,2,new,,UNSAT,0.30033933697268367
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,0,new,,UNSAT,14.829770645010285
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,0,off,--adaptive false,UNSAT,15.607488082023337
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,0,base,,UNSAT,13.050504926010035
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,1,off,--adaptive false,UNSAT,12.97746734903194
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,1,base,,UNSAT,13.555554891936481
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,1,new,,UNSAT,16.12150578398723
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,2,base,,UNSAT,13.016800239100121
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,2,new,,UNSAT,14.779346431954764
+2024/hkust/arithmetic_circuits/fib_05/fib_05.aig,2,off,--adaptive false,UNSAT,12.921182438964024
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,2.6617763690883294
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,2.702740357024595
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,3.011257398989983
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,2.7415639579994604
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,3.1440084100468084
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,2.7752089659916237
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,3.08082185103558
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,2.683491567033343
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,2.702164556016214
