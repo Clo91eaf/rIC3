@@ -17,6 +17,7 @@ use std::collections::{BTreeSet, BinaryHeap, hash_map::Entry};
 mod closure;
 mod matching;
 mod regions;
+pub(super) mod words;
 use matching::Costs;
 
 type State = (usize, u128);

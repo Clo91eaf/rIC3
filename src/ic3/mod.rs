@@ -310,6 +310,7 @@ impl IC3Config {
                 && (512..latches).contains(&inputs)
                 && constraints > 0
                 && constraints * 64 < latches)
+            || explicit::words::candidate(ts)
             || cofactor::mirror_candidate(ts)
             || reachable::eligible(ts)
             || (constraints > 0 && ts.rel.num_var() > 128 * latches && latches >= 128)
@@ -757,6 +758,7 @@ impl Engine for IC3 {
             && self.ots.input.len() <= 32 * self.ots.latch.len();
         if let Some(proof) = self
             .explicit_proof()
+            .or_else(|| self.word_partition_proof())
             .or_else(|| self.cofactor_proof())
             .or_else(|| self.ternary_proof())
             .or_else(|| self.cut_proof())

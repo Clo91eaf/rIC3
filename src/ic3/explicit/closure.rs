@@ -80,7 +80,12 @@ fn candidate(
     Some(ts.rel.new_or(cases))
 }
 
-fn verify(ts: &Transys, inv: Lit, control: &[usize], stop: &impl Fn() -> bool) -> Option<()> {
+pub(super) fn verify(
+    ts: &Transys,
+    inv: Lit,
+    control: &[usize],
+    stop: &impl Fn() -> bool,
+) -> Option<()> {
     let mut base = CaDiCaL::new();
     ts.load_init(&mut base);
     ts.load_trans(&mut base, true);
