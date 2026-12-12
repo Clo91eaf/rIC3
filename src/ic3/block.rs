@@ -99,8 +99,14 @@ impl IC3 {
             if let Some(depth) = self.probe_cex() {
                 return BlockResult::Failure(depth);
             }
-            if self.clock_due() && self.try_clock().is_some() {
-                return BlockResult::Proved;
+            if self.clock_due()
+                && let Some(result) = self.try_clock()
+            {
+                match result {
+                    crate::McResult::UNSAT => return BlockResult::Proved,
+                    crate::McResult::SAT(depth) => return BlockResult::Failure(depth),
+                    crate::McResult::Unknown(_) => (),
+                }
             }
             let Some(mut po) = self.obligations.pop(self.level()) else {
                 return BlockResult::Success;

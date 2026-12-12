@@ -271,6 +271,30 @@ fn early_clock_attempt_waits_for_depth_and_pending_lookahead() {
 }
 
 #[test]
+fn wide_clock_attempt_leaves_cheap_pipeline_prefixes_alone() {
+    let mut ts = counter(3);
+    for _ in 0..1024 {
+        let input = ts.new_var();
+        ts.add_input(input);
+    }
+    let mut engine = ic3(usize::MAX, false, ts);
+    engine.clock_search = clock::Schedule::AtStall;
+    engine.retry = Some((1280, Retry::InternalThenScorr));
+    for _ in 0..8 {
+        engine.extend();
+    }
+    engine.statistic.num_mic = 192;
+    assert!(!engine.clock_due());
+    engine.extend();
+    engine.statistic.num_mic = 191;
+    assert!(!engine.clock_due());
+    engine.statistic.num_mic = 192;
+    assert!(engine.clock_due());
+    engine.clock_search = clock::Schedule::Disabled;
+    assert!(!engine.clock_due());
+}
+
+#[test]
 fn concentrated_stall_changes_generalization_after_correspondence() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     for _ in 0..=12 {

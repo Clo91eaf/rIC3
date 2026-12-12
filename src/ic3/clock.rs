@@ -57,7 +57,7 @@ fn phase(ts: &Transys) -> Option<Lit> {
     None
 }
 
-fn paired(ts: &Transys, phase: Lit) -> Option<Transys> {
+fn paired(ts: &Transys, phase: Lit) -> Option<(Transys, VarLMap)> {
     let mut u = TransysUnroll::new(ts);
     u.unroll_to(1);
     let mut w = u.compile();
@@ -102,7 +102,78 @@ fn paired(ts: &Transys, phase: Lit) -> Option<Transys> {
     map.insert(phase.var(), Lit::constant(phase.polarity()));
     let mut restore = Restore::new(&w);
     w.replace(&map, &mut restore);
-    Some(w)
+    Some((w, map))
+}
+
+// Given two time steps per SAT frame, restore the original inputs with
+// their phase-specific constant values. An omitted latch or input is a
+// guess until the entire path has replayed on the original system.
+fn replay_pairs(ts: &Transys, fixed: &VarLMap, trace: &crate::BlCex) -> Option<crate::BlCex> {
+    let mut u = TransysUnroll::new(ts);
+    u.unroll_to(1);
+    let mut bits = vec![0; usize::from(u.max_var) + 1];
+    for &l in trace.state.first()?.iter() {
+        bits[idx(l)] = u64::from(l.polarity());
+    }
+    let initial = ts
+        .latch()
+        .map(|v| match ts.init(v) {
+            Some(l) => l.try_constant().map(u64::from),
+            None => Some(bits[usize::from(v)]),
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let mut inputs = vec![];
+    for frame in &trace.input {
+        for &l in frame.iter() {
+            bits[idx(l)] = u64::from(l.polarity());
+        }
+        for k in 0..=1 {
+            let word = ts
+                .input()
+                .map(|v| {
+                    let l = u.lit_next(v.lit(), k);
+                    let x = fixed
+                        .get(&l.var())
+                        .and_then(|b| b.try_constant())
+                        .map(u64::from)
+                        .unwrap_or(bits[idx(l)]);
+                    x ^ u64::from(!l.polarity())
+                })
+                .collect();
+            inputs.push(word);
+        }
+    }
+    super::sim::Simulation::new(ts).replay(&initial, &inputs, 1)
+}
+
+fn paired_trace(
+    ts: &Transys,
+    w: &Transys,
+    fixed: &VarLMap,
+    depth: usize,
+    stop: impl Fn() -> bool,
+) -> Option<crate::BlCex> {
+    let mut pre = crate::config::PreprocConfig::default();
+    pre.scorr = false;
+    pre.frts = false;
+    let (reduced, restore) = w.clone().preproc(&pre, Restore::new(w));
+    if reduced.rel.num_var() > 1_500_000 / (depth + 1)
+        || reduced.init.values().any(|l| l.try_constant().is_none())
+        || stop()
+    {
+        return None;
+    }
+    let mut u = TransysUnroll::new(&reduced);
+    u.unroll_to(depth);
+    let mut solver = kissat::Kissat::new();
+    reduced.load_init(&mut solver);
+    IC3::load_temporal_cone(&u, &mut solver, &stop)?;
+    if !solver.solve_bounded(200_000, &stop)? {
+        return None;
+    }
+    let trace = restore.restore_cex(&u.cex(&solver));
+    drop(solver);
+    replay_pairs(ts, fixed, &trace)
 }
 
 // A signal can become state-only after substituting the clock inputs.
@@ -262,17 +333,30 @@ impl IC3 {
         // spending the full first retry budget. Keep shallow path probes.
         (self.cfg.inn && self.statistic.num_mic >= 512)
             || (matches!(self.retry, Some((_, super::Retry::InternalThenScorr)))
-                && self.statistic.num_mic >= 256
-                && self.level() >= 12)
+                && ((self.statistic.num_mic >= 256 && self.level() >= 12)
+                    || (self.ots.input.len() >= 1024
+                        && self.statistic.num_mic >= 192
+                        && self.level() >= 8)))
     }
 
-    pub(super) fn try_clock(&mut self) -> Option<()> {
+    pub(super) fn try_clock(&mut self) -> Option<McResult> {
         if std::mem::take(&mut self.clock_search) == Schedule::Disabled || self.is_interrupted() {
             return None;
         }
         let ts = &self.ots;
         let phase = phase(ts)?;
-        let w = paired(ts, phase)?;
+        let (w, fixed) = paired(ts, phase)?;
+        if self.cfg.adaptive
+            && !self.cfg.inn
+            && self.level() >= 8
+            && ts.input.len() >= 1024
+            && let Some(trace) = paired_trace(ts, &w, &fixed, 15, || self.is_interrupted())
+        {
+            let depth = trace.len() - 1;
+            self.simulated = Some(trace);
+            log::info!("IC3 replayed a paired clock path at depth {depth}");
+            return Some(McResult::SAT(depth));
+        }
         let mut cfg = IC3Config::default();
         cfg.adaptive = false;
         cfg.preproc.scorr = false;
@@ -334,13 +418,49 @@ impl IC3 {
             q.push(phase);
             q
         })));
-        Some(())
+        Some(McResult::UNSAT)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replay_expands_fixed_and_free_inputs_and_checks_both_phases() {
+        let mut ts = Transys::new();
+        let i = ts.new_var();
+        ts.add_input(i);
+        let data = ts.new_var();
+        ts.add_input(data);
+        let c = ts.new_var();
+        ts.add_latch(c, Some(Lit::FALSE), !c.lit());
+        let q = ts.new_var();
+        ts.add_latch(q, Some(Lit::FALSE), data.lit());
+        ts.constraint.push(ts.rel.new_xnor(c.lit(), i.lit()));
+        ts.bad.push(ts.rel.new_and([q.lit(), !data.lit()]));
+        let (w, fixed) = paired(&ts, phase(&ts).unwrap()).unwrap();
+        let mut u = TransysUnroll::new(&ts);
+        u.unroll_to(1);
+        let second = u.lit_next(data.lit(), 1);
+        let mut trace = crate::BlCex::new();
+        trace.state = vec![LitVec::new(); 2];
+        trace.input = vec![
+            LitVec::from([data.lit(), !second]),
+            LitVec::from([!data.lit(), !second]),
+        ];
+        let odd = replay_pairs(&ts, &fixed, &trace).unwrap();
+        assert_eq!(odd.len(), 2);
+        assert!(odd.input[0].contains(&!i.lit()));
+        assert!(odd.input[1].contains(&i.lit()));
+        trace.input[0] = LitVec::from([!data.lit(), second]);
+        let even = replay_pairs(&ts, &fixed, &trace).unwrap();
+        assert_eq!(even.len(), 3);
+        assert_eq!(even.replay_complete(&ts, true), Some(0));
+        assert!(replay_pairs(&ts, &VarLMap::new(), &trace).is_none());
+        assert!(paired_trace(&ts, &w, &fixed, 1, || true).is_none());
+        assert!(paired_trace(&ts, &w, &fixed, 1, || false).is_some());
+    }
 
     #[test]
     fn early_search_is_reserved_for_broad_predecessors_in_automatic_mode() {
@@ -442,7 +562,7 @@ mod tests {
             ts.init.insert(c, Lit::constant(b));
             let p = phase(&ts).unwrap();
             assert_eq!(p.polarity(), b);
-            let w = paired(&ts, p).unwrap();
+            let (w, _) = paired(&ts, p).unwrap();
             assert!(w.input.is_empty() && w.latch.is_empty());
         }
         ts.next.insert(c, c.lit());

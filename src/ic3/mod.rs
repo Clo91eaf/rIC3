@@ -696,8 +696,10 @@ impl Engine for IC3 {
             }
         }
         self.extend();
-        if self.clock_search == clock::Schedule::BeforeBlocking && self.try_clock().is_some() {
-            return self.finish_with_result(McResult::UNSAT);
+        if self.clock_search == clock::Schedule::BeforeBlocking
+            && let Some(result) = self.try_clock()
+        {
+            return self.finish_with_result(result);
         }
         if let Some((depth, path)) = self.affine_trace() {
             info!("IC3 verified a counterexample with affine segments at depth {depth}");
@@ -792,8 +794,8 @@ impl Engine for IC3 {
                         if let Some(depth) = self.retry_probe() {
                             return self.finish_with_result(McResult::SAT(depth));
                         }
-                        if self.try_clock().is_some() {
-                            return self.finish_with_result(McResult::UNSAT);
+                        if let Some(result) = self.try_clock() {
+                            return self.finish_with_result(result);
                         }
                         self.restart_concrete();
                         self.extend();
