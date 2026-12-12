@@ -626,6 +626,7 @@ impl Engine for IC3 {
             .or_else(|| self.ternary_proof())
             .or_else(|| self.bounds_proof())
             .or_else(|| self.reset_proof())
+            .or_else(|| self.ring_proof())
             .or_else(|| self.projected_proof())
         {
             info!("IC3 proved a strengthened invariant");
