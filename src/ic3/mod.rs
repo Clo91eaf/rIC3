@@ -25,6 +25,7 @@ use utils::Statistic;
 mod activity;
 mod auxv;
 mod block;
+mod explicit;
 mod frame;
 mod localabs;
 mod mab;
@@ -472,9 +473,9 @@ impl Engine for IC3 {
             }
         }
         self.extend();
-        if let Some(trace) = self.simulate_cex() {
+        if let Some(trace) = self.explicit_cex().or_else(|| self.simulate_cex()) {
             let depth = trace.len() - 1;
-            info!("IC3 simulation found a concrete trace at depth {depth}");
+            info!("IC3 search found a concrete trace at depth {depth}");
             self.simulated = Some(trace);
             return self.finish_with_result(McResult::SAT(depth));
         }

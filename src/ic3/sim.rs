@@ -7,20 +7,24 @@ use crate::{
 };
 use logicrs::{Lit, Var};
 use rand::{RngExt, SeedableRng, rngs::SmallRng};
+use std::ops::{BitOrAssign, Not};
 
-type Gate<'a> = (Var, &'a [Lit]);
+pub(super) type Gate<'a> = (Var, &'a [Lit]);
 
-fn read(values: &[u64], lit: Lit) -> u64 {
+pub(super) fn read<T: Copy + Not<Output = T>>(values: &[T], lit: Lit) -> T {
     let bits = values[usize::from(lit.var())];
     if lit.polarity() { bits } else { !bits }
 }
 
 // The last literal defines the output. Positive clauses force a one when
 // their other literals are all false. Leave unconstrained values at zero.
-fn evaluate(gates: &[Gate<'_>], values: &mut [u64]) {
+pub(super) fn evaluate<T: Copy + Default + BitOrAssign + Not<Output = T>>(
+    gates: &[Gate<'_>],
+    values: &mut [T],
+) {
     let mut prev = Var::CONST;
     for &(var, clause) in gates {
-        let mut inputs = 0;
+        let mut inputs = T::default();
         for &lit in clause {
             inputs |= read(values, lit);
         }
