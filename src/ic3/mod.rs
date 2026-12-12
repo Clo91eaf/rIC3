@@ -690,7 +690,8 @@ impl Engine for IC3 {
             return self.finish_with_result(McResult::UNSAT);
         }
         if let Some(proof) = self
-            .cofactor_proof()
+            .explicit_proof()
+            .or_else(|| self.cofactor_proof())
             .or_else(|| self.ternary_proof())
             .or_else(|| self.cut_proof())
             .or_else(|| self.bounds_proof())

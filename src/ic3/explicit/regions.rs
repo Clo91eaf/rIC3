@@ -5,22 +5,22 @@ use giputils::hash::GHashMap;
 use std::collections::{BinaryHeap, VecDeque};
 
 #[derive(Clone, Copy, Default)]
-struct Region([u64; 6]); // Encoding::infer accepts up to 384 latches.
+pub(super) struct Region([u64; 6]); // Encoding::infer accepts up to 384 latches.
 impl Region {
-    fn has(&self, i: usize) -> bool {
+    pub(super) fn has(&self, i: usize) -> bool {
         self.0[i / 64] >> (i % 64) & 1 == 1
     }
     fn add(&mut self, i: usize) {
         self.0[i / 64] |= 1 << (i % 64);
     }
-    fn merge(&mut self, other: Self) {
+    pub(super) fn merge(&mut self, other: Self) {
         for (x, y) in self.0.iter_mut().zip(other.0) {
             *x |= y;
         }
     }
 }
 
-fn flood((i, z): State, actions: &[Vec<Move>], next: &mut Vec<State>) -> Region {
+pub(super) fn flood((i, z): State, actions: &[Vec<Move>], next: &mut Vec<State>) -> Region {
     let mut seen = Region::default();
     seen.add(i);
     let mut stack = [0usize; 384];

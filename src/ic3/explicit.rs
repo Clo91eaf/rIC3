@@ -14,6 +14,7 @@ use giputils::hash::GHashMap;
 use logicrs::{LitVec, satif::Satif};
 use std::collections::{BTreeSet, BinaryHeap, hash_map::Entry};
 
+mod closure;
 mod regions;
 
 type State = (usize, u128);
