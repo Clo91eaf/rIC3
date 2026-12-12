@@ -35,6 +35,8 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [865185f](results/all-865185f-60.csv) | 161 | 254 | 93 | 0 | 76 | 11309.73 | 5828.78 | 1.94× |
 | [5947ee3](results/all-5947ee3-60.csv) | 160 | 255 | 95 | 0 | 75 | 11303.03 | 5746.82 | 1.97× |
 | [71d7ff9](results/all-71d7ff9-60.csv) | 160 | 255 | 95 | 0 | 75 | 11310.44 | 5661.97 | 2.00× |
+| [1ecf050](results/all-1ecf050-60.csv) | 162 | 254 | 92 | 0 | 76 | 11226.75 | 5549.74 | 2.02× |
+| [cd9fa3c](results/all-cd9fa3c-60.csv) | 163 | 258 | 95 | 0 | 72 | 11102.32 | 5281.34 | 2.10× |
 
 ## Changes after the initial comparison
 
@@ -609,3 +611,44 @@ total. Of the 29 slowdowns, three qualified for [alternating repeats](results/re
 Median times for cal86 were 6.27 and 5.09 s, and for xepic a17-p6
 5.99 and 5.86 s. Minepump spec2 product21 again took longer with
 adaptation, at 1.85 vs 1.45 s. Disabling adaptation took 1.12 s.
+
+### Backward cones and shallow search
+
+`1ecf050` builds a separate cone at each frame of the bounded SAT query
+and keeps constraints at every frame. Ridecore SLL fell from 47.15 to
+26.62 s, while BNE rose from 20.50 to 23.73 s. The [audit](results/certificates-1ecf050.csv)
+covers 95 SAT and 159 UNSAT answers. The four difficulty groups sped up
+by 15.65×, 4.53×, 1.46× and 1.32×. The last two gained 19 and 17 solves.
+
+The candidate was slower on 27 common solves. In [alternating repeats](results/recheck-1ecf050-60.csv)
+a19-p13 took 4.27 vs 4.78 s and minepump spec3 product38 still took
+1.21 vs 0.73 s. The latter took 0.68 s with adaptation disabled. The
+single loss relative to `71d7ff9` was rocket_1937. In [three extra
+repeats](results/history-recheck-1ecf050-60.csv) both solved it every
+time, with medians of 42.09 s for `71d7ff9` (base column) and 38.49 s
+for `1ecf050`. Disabling adaptation timed out in all three trials.
+
+### Relational input selection
+
+`cd9fa3c` propagates partial input words before constructing the SAT
+problem and leaves inputs driving state bits free. If that search fails,
+the solver tries both entry branches and looks for another word that
+determines a successor for multiple values. It then explores that input
+by breadth first search. Every trace must replay on the source circuit.
+
+Problem05 labels 42 and 43 fell from about 20 s each to 1.24 and 1.05 s.
+Problem05 label47 and Problem12 label00 were new solves at 11.39 and
+22.85 s. Rocket_1937 and Piccolo LUI returned under the deadline at
+45.46 and 39.51 s. Neither uses this input selection.
+The [audit](results/certificates-cd9fa3c.csv) covers 97 SAT and 161 UNSAT
+answers. The four speedups were 15.39×, 5.15×, 1.56× and 1.33×, with
+22 and 17 extra solves in the hardest two groups. All eight sources
+improved in aggregate. The ratio excluding mann was 1.79×. With 72
+timeouts, the timeout charge alone was 4320 s against a 1110.23 s
+budget for 10×.
+
+Of 29 slower common solves, two met the [recheck threshold](results/recheck-cd9fa3c-60.csv).
+Minepump spec3 product38 remained slower at 2.58 vs 1.46 s. On p581,
+two of three candidate runs timed out, compared with one timeout each
+for the baseline and adaptation disabled. The capped medians were
+60.00, 36.71 and 38.03 s respectively.

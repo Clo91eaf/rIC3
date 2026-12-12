@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,0,base,,UNSAT,2.056985200033523
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,0,new,,UNSAT,4.106160248978995
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,0,off,--adaptive false,UNSAT,1.1804358820663765
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,1,new,,UNSAT,2.5688508530147374
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,1,off,--adaptive false,UNSAT,1.036962318001315
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,1,base,,UNSAT,1.389903343981132
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,2,off,--adaptive false,UNSAT,0.8160595429362729
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,2,base,,UNSAT,1.4651544010266662
+2024/sosylab/product-lines/minepump_spec3_product38.cil.aig,2,new,,UNSAT,2.5799897459801286
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,off,--adaptive false,UNSAT,31.68942214397248
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,base,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,base,,UNSAT,36.705083493026905
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,new,,UNSAT,52.17991093499586
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,base,,UNSAT,25.884365098085254
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,off,--adaptive false,UNSAT,38.027224336983636

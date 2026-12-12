@@ -1,0 +1,10 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/branch_coverage/bv/rocket_1937.aig,0,base,,UNSAT,48.24870536592789
+2024/hkust/branch_coverage/bv/rocket_1937.aig,0,new,,UNSAT,46.265297865029424
+2024/hkust/branch_coverage/bv/rocket_1937.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/branch_coverage/bv/rocket_1937.aig,1,new,,UNSAT,38.48759195499588
+2024/hkust/branch_coverage/bv/rocket_1937.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/branch_coverage/bv/rocket_1937.aig,1,base,,UNSAT,37.901387660065666
+2024/hkust/branch_coverage/bv/rocket_1937.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/branch_coverage/bv/rocket_1937.aig,2,base,,UNSAT,42.09260680398438
+2024/hkust/branch_coverage/bv/rocket_1937.aig,2,new,,UNSAT,32.32424232503399
