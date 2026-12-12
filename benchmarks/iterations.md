@@ -83,6 +83,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [4ebc070](results/all-4ebc070-60.csv) | 167 | 294 | 127 | 0 | 36 | 11004.46 | 3376.03 | 3.26× |
 | [71dc724](results/all-71dc724-60.csv) | 164 | 294 | 130 | 0 | 36 | 11135.04 | 3494.89 | 3.19× |
 | [eb74706](results/all-eb74706-60.csv) | 165 | 295 | 130 | 0 | 35 | 11067.12 | 3340.62 | 3.31× |
+| [9ff1cb2](results/all-9ff1cb2-60.csv) | 162 | 297 | 135 | 0 | 33 | 11130.21 | 3347.51 | 3.32× |
 
 ## Changes after the initial comparison
 
@@ -1726,3 +1727,28 @@ Of [12 cases slower than the baseline](results/recheck-all-eb74706-60.csv),
 seven retained higher medians and their positive differences summed to
 0.037 s. [cal86](results/recheck-eb74706-60.csv) went from 4.71 versus 5.80 s
 in the full run to 4.12 versus 3.80 s in the repeats.
+
+### 9ff1cb2
+
+[All 330 paired runs](results/all-9ff1cb2-60.csv) retained all 162 baseline
+solves and all 295 solves from eb74706. The candidate solved 297 with
+[103 checked traces and 194 proofs](results/certificates-9ff1cb2.csv).
+296 witnesses matched previously verified files byte for byte.
+The 126 development cases improved by 16.38× and the other 204 by 3.15×.
+On the 106 hard cases the candidate solved 73 and achieved 2.25×.
+The 33 timeouts alone cost 1980 s, and the solves cost 1367.51 s.
+The combined budget at 10× would be 1113.02 s.
+
+The interleaved action search proved pgm_protocol in 10.12 s. Its
+[three paired repeats against eb74706](results/interleave-recheck-9ff1cb2-60.csv)
+went from three timeouts to a median of 6.63 s. The independent checker
+enumerated 7,125,121 live transitions. Problem05_label49+token_ring.06
+finished in 53.96 s after timing out in the preceding full run.
+It follows the difference projection path. Both versions solved all three
+repeats with medians of 23.40 and 22.77 s.
+
+Of [17 cases slower than 036f363](results/recheck-all-9ff1cb2-60.csv),
+five retained higher medians, adding 0.045 s. The largest was loopv3
+at 0.016 s. For [cal86 and p133](results/recheck-9ff1cb2-60.csv) the
+full runs took 4.41 vs 5.51 s and 3.15 vs 4.01 s. The repeat medians
+were 4.11 vs 3.75 s and 2.52 vs 2.30 s. The table keeps the original runs.
