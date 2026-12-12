@@ -1,0 +1,46 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,base,,UNSAT,1.0545089070219547
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,new,,UNSAT,1.1410923160146922
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,off,--adaptive false,UNSAT,1.0623906890396029
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,new,,UNSAT,1.149538996978663
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,off,--adaptive false,UNSAT,1.1241830920334905
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,base,,UNSAT,1.0734283300116658
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,off,--adaptive false,UNSAT,0.8843296320410445
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,base,,UNSAT,1.4649862049845979
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,new,,UNSAT,1.1203760160133243
+2020/mann/rast-p0.aig,0,new,,UNSAT,34.84036232507788
+2020/mann/rast-p0.aig,0,off,--adaptive false,UNSAT,24.967233536066487
+2020/mann/rast-p0.aig,0,base,,UNSAT,30.442336174077354
+2020/mann/rast-p0.aig,1,off,--adaptive false,UNSAT,24.01766008499544
+2020/mann/rast-p0.aig,1,base,,UNSAT,25.868583407020196
+2020/mann/rast-p0.aig,1,new,,UNSAT,25.806384055060335
+2020/mann/rast-p0.aig,2,base,,UNSAT,21.781172755989246
+2020/mann/rast-p0.aig,2,new,,UNSAT,24.64140901097562
+2020/mann/rast-p0.aig,2,off,--adaptive false,UNSAT,21.313232577056624
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,off,--adaptive false,UNSAT,28.475753083941527
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,base,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,new,,UNSAT,47.332247265963815
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,base,,UNSAT,30.705024866038002
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,new,,UNSAT,32.17095964308828
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,off,--adaptive false,UNSAT,25.06706171494443
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,new,,UNSAT,29.137623323942535
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,off,--adaptive false,UNSAT,20.162272430956364
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,base,,UNSAT,21.06799658294767
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,0,base,,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,0,new,,UNSAT,1.2752809260273352
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,0,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,1,new,,UNSAT,0.9206691150320694
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,1,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,1,base,,UNSAT,53.16172021301463
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,2,off,--adaptive false,UNSAT,42.206257035024464
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,2,base,,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,2,new,,UNSAT,0.9819947930518538
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,0,new,,UNSAT,1.6229296369710937
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,0,off,--adaptive false,UNSAT,1.5320156229427084
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,0,base,,UNSAT,1.1965596079826355
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,1,off,--adaptive false,UNSAT,1.130957933026366
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,1,base,,UNSAT,1.5194757079007104
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,1,new,,UNSAT,1.468350462964736
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,2,base,,UNSAT,2.0771797630004585
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,2,new,,UNSAT,1.3681407140102237
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,2,off,--adaptive false,UNSAT,1.4699877899838611

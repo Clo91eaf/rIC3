@@ -1,0 +1,28 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,base,,UNSAT,0.5065246761078015
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,new,,UNSAT,0.8644144950667396
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,off,--adaptive false,UNSAT,0.486547208041884
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,new,,UNSAT,0.8515608069719747
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,off,--adaptive false,UNSAT,0.4994485180359334
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,base,,UNSAT,0.5050781279569492
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,off,--adaptive false,UNSAT,0.4908688520081341
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,base,,UNSAT,0.48255013197194785
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,new,,UNSAT,0.8361912090331316
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,3.427565222955309
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,3.103470009053126
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,3.1456811879761517
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,3.1659006889676675
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,3.1559413849608973
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,3.178582548047416
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,2.8796429220819846
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,3.728698485996574
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,2.844699693028815
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,0,off,--adaptive false,UNSAT,43.78616531100124
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,0,base,,UNSAT,37.273834965075366
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,0,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,1,base,,UNSAT,46.07347334700171
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,1,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,1,off,--adaptive false,UNSAT,38.48462489794474
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,2,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,2,off,--adaptive false,UNSAT,36.789742585038766
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p608.aig,2,base,,UNSAT,40.97871178598143

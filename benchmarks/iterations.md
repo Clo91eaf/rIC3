@@ -15,6 +15,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [799ad7d](results/all-799ad7d-60.csv) | 163 | 211 | 48 | 0 | 119 | 11164.84 | 7791.71 | 1.43× |
 | [3851c61](results/all-3851c61-60.csv) | 162 | 214 | 53 | 1 | 115 | 11192.11 | 7625.07 | 1.47× |
 | [f5087bc](results/all-f5087bc-60.csv) | 159 | 217 | 58 | 0 | 113 | 11367.40 | 7561.26 | 1.50× |
+| [5c6c436](results/all-5c6c436-60.csv) | 162 | 221 | 60 | 1 | 108 | 11152.09 | 7283.60 | 1.53× |
 
 ## Changes after the initial comparison
 
@@ -42,6 +43,44 @@ in-suite comparisons. They cannot establish performance on unseen designs.
   before accepting an inductive step. This solved the two butterfly ck3
   properties. New simulation patterns vary control signals independently
   and tag data by cycle. The long shift register failed at depth 256.
+* `5c6c436` explores small reachable sets from fully specified initial
+  states. It propagates known bits, then uses SAT to enumerate distinct
+  assignments to the remaining successor bits. A safety proof requires
+  exhausting all successors and excluding bad on every reachable state.
+  The state and query limits return control to IC3. The release also
+  adjusts retry budgets and attempts short induction on large logic cones.
+
+## Breakdown for 5c6c436
+
+| Published time | Models | Both solved | New only | Baseline only | Neither | Slower on common solves | Speedup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ≤1 s | 126 | 120 | 6 | 0 | 0 | 21 | 13.04× |
+| >1 to 60 s | 98 | 41 | 44 | 1 | 12 | 4 | 2.97× |
+| >60 s | 50 | 0 | 8 | 0 | 42 | 0 | 1.15× |
+| Unsolved | 56 | 0 | 2 | 0 | 54 | 0 | 1.04× |
+
+The median speedup was 1.25× across all 330 models. The 161 common solves
+sped up 2.99× in aggregate, with 25 slowdowns. The candidate spent 6540 s
+on 109 timeouts alone. The 10× target for this run is 1115.21 s.
+
+Three fresh trials per configuration cover the [current flags](results/recheck-5c6c436-60.csv)
+and [five previously flagged cases](results/former-5c6c436-60.csv).
+The table reports medians in seconds. On p608 the baseline finished in all
+three trials and the candidate in none. The adaptive policy retried twice
+within 12 s in a separate diagnostic and did not finish within 150 s.
+The p581 gap is smaller than before but remains sensitive to load.
+One of its baseline trials timed out.
+
+| Model | Baseline | Candidate | Adaptive off |
+| --- | ---: | ---: | ---: |
+| qflexpress p39 | 0.505 | 0.852 | 0.491 |
+| a19-p13 | 3.146 | 3.428 | 3.103 |
+| cv32e40x-p608 | 40.979 | 60 | 38.485 |
+| ck1-p160 | 1.073 | 1.141 | 1.062 |
+| ck2-p229 | 1.519 | 1.468 | 1.470 |
+| rast-p0 | 25.869 | 25.806 | 24.018 |
+| cv32e40x-p581 | 30.705 | 32.171 | 25.067 |
+| sqrt1-ll_valuebound100 | 60 | 0.982 | 60 |
 
 ## Breakdown for f5087bc
 
@@ -170,3 +209,24 @@ obligations were discharged by ABC, including the updated proof for
 | --- | ---: | ---: | ---: | ---: |
 | [3851c61](results/certificates-3851c61.csv) | 82 | 132 | 170 | 214 |
 | [f5087bc](results/certificates-f5087bc.csv) | 83 | 134 | 216 | 217 |
+
+## Independent validation of 5c6c436
+
+The [manifest](results/certificates-5c6c436.csv) covers all 82 SAT and
+139 UNSAT answers. Of these, 220 regenerated certificates were identical
+to previously verified certificates on the same models. The remaining
+answer, `Problem10_label21`, is marked `direct_induction_4`. Certifaiger
+discharged eight obligations. The Transition check was still pending when
+these results were recorded, so the hash for this row identifies the
+generated witness only. We confirmed the answer separately by translating
+the original AIGER circuit directly into five SAT queries. Kissat found
+no first violation at depths 0 through 3 and no violation at depth 4
+from an arbitrary starting state with four safe frames. All queries
+include the original constraints. The checker is independent of rIC3's
+transition system, proof and unrolling code.
+
+```sh
+model="$data/bitlevel/safety/2025/sosylab/safety-func/eca-rers2012/Problem10_label21.aig"
+"$certifaiger/bin/aigtoaig" "$model" original.aag
+python3 -B benchmarks/check_induction.py original.aag "$certifaiger/bin/kissat" 4
+```
