@@ -60,6 +60,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [26129c8](results/all-26129c8-60.csv) | 162 | 274 | 112 | 0 | 56 | 11198.89 | 4464.81 | 2.51× |
 | [60dcd3c](results/all-60dcd3c-60.csv) | 164 | 275 | 111 | 0 | 55 | 11144.09 | 4301.48 | 2.59× |
 | [6151a96](results/all-6151a96-60.csv) | 163 | 274 | 111 | 0 | 56 | 11134.90 | 4289.27 | 2.60× |
+| [50060f3](results/all-50060f3-60.csv) | 161 | 278 | 117 | 0 | 52 | 11270.06 | 4348.35 | 2.59× |
 
 ## Changes after the initial comparison
 
@@ -1162,3 +1163,27 @@ reproduce the slowdowns on cal86 or p567. Among
 [all 25 slower cases](results/recheck-all-6151a96-60.csv), twelve
 had higher medians, totaling 0.378 s of positive differences.
 minepump spec2 product25 accounted for 0.273 s.
+
+
+## Stored words and backward history construction
+
+`50060f3` includes the word predicate abstraction introduced by
+`221ffad`. It solved fifo-p0 in 2.97 s. The independent
+[audit](results/certificates-50060f3.csv) covers 101 SAT and 177 UNSAT
+answers, including fifo-p0 which has no reference answer. It also
+covers fastfir p10 (54.88 s) and p45 (41.14 s). When the MIC count
+reaches 1024 by depth 7, the engine can try sampled induction earlier.
+The formula now starts at the bad output and builds history backwards.
+The certificate separates preservation of history from the safety check.
+
+Problem19_label01 and p568 returned at 35.38 and 43.36 s. All solves
+from 6151a96 returned. The total rose by 59.08 s despite four more
+solutions. The two hardest groups gained 30 and 27 solves with 1.92×
+and 1.63× speedups. Excluding mann gave 2.19×.
+
+The [flagged repeats](results/recheck-50060f3-60.csv) did not confirm
+the slowdown on cal90. a19-p13 took 2.67 versus 2.86 s. In the
+[repeat of all 21 slower cases](results/recheck-all-50060f3-60.csv)
+nine medians remained higher. Their positive differences totaled 0.582 s.
+The largest were minepump spec2 product25 (0.359 to 0.622 s) and a19-p13
+(2.669 to 2.894 s). Disabling adaptation gave 0.359 and 2.624 s.
