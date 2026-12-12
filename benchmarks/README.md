@@ -142,3 +142,25 @@ This comparison reports six gains and one loss. Both binaries timed out
 on `exit.3.prop1-back-serstep` in the later run, so the baseline-only
 column misses it. Repeat flagged models before attributing a change to
 the search strategy.
+
+## Checking large safety witnesses
+
+`check_split.py` is an alternative checker for slow combinational queries.
+It runs Certifaiger and requires its complete set of nine safety obligations.
+Kissat checks the CNF from `aigtocnf --no-pg`. If the proof contains a
+two-stage reset, the script looks up a split variable for Inductive and
+Transition. It requires UNSAT with each polarity of that variable. The
+choice of variable affects only runtime. Without a mapping it checks the
+whole formula. If `YOSYS_ABC` is set, ABC checks the entire Transition
+output against zero with `&cec -m`. SAT witnesses use Certifaiger's
+regular replay path.
+
+```sh
+export CERTIFAIGER_BIN="$(dirname "$(command -v certifaiger)")"
+export YOSYS_ABC="$(command -v yosys-abc)"
+benchmarks/check_split.py "$model" "$work/witness"
+```
+
+The checker is also accepted as the third positional argument of
+`check_results.py`. The label `valid_split_9` in certificate audits
+records successful checks of all nine obligations with this procedure.

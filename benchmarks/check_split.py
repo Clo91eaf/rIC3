@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Check Certifaiger safety obligations with a complete case split on one variable."""
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+OBLIGATIONS = {"Base", "Closure", "Decrease", "Inductive", "Liveness",
+               "Reset", "Safety", "Stable", "Transition"}
+
+
+def reset_hint(proof):
+    # The choice affects performance only. Both values must be checked,
+    # even if the variable does not in fact encode a reset.
+    with proof.open("rb") as src:
+        kind, _, inputs, latches, *_ = src.readline().split()
+        if kind != b"aag":
+            return None
+        for _ in range(int(inputs)):
+            next(src)
+        edges = {}
+        for _ in range(int(latches)):
+            x, y, *_ = map(int, next(src).split())
+            edges[x] = y
+    return next((x for x, y in edges.items() if edges.get(y) == 1), None)
+
+
+def cases(dimacs, hint):
+    header, body = dimacs.split(b"p cnf ", 1)
+    sizes, clauses = body.split(b"\n", 1)
+    variables, count = map(int, sizes.split())
+    for line in header.splitlines():
+        parts = line.split()
+        if (len(parts) == 4 and parts[0] == b"c" and parts[2] == b"->"
+                and int(parts[1]) == hint):
+            index = int(parts[3])
+            if 1 <= index <= variables:
+                for unit in (index, -index):
+                    prefix = f"p cnf {variables} {count + 1}\n{unit} 0\n".encode()
+                    yield unit, prefix + clauses
+                return
+    yield None, dimacs
+
+
+def check(tools, model, proof, work):
+    with proof.open("rb") as src:
+        unsafe = src.readline().strip() == b"1"
+    if unsafe:
+        return subprocess.call([tools / "check", model, proof])
+    hint = reset_hint(proof)
+    full = work / "obligations.aig"
+    subprocess.run([tools / "certifaiger", model, proof, full], check=True)
+    subprocess.run([tools / "aigsplit", "-n", full, "split_"], cwd=work, check=True)
+    obligations = set(work.glob("*.aig")) - {full}
+    if {p.stem for p in obligations} != OBLIGATIONS:
+        raise ValueError("unexpected Certifaiger obligation set")
+    for path in sorted(obligations):
+        if path.stem == "Transition" and "YOSYS_ABC" in os.environ:
+            # Check the single-output obligation against constant zero.
+            print("Checking Transition with ABC", flush=True)
+            command = "read_aiger Transition.aig; &get; &cec -m -C 50"
+            output = subprocess.check_output(
+                [os.environ["YOSYS_ABC"], "-c", command], cwd=work, text=True)
+            print(output, end="")
+            if not any(line.startswith("Networks are equivalent.") for line in output.splitlines()):
+                return 1
+            continue
+        cnf = subprocess.check_output([tools / "aigtocnf", "-m", "--no-pg", path])
+        split = hint if path.stem in {"Inductive", "Transition"} else None
+        for unit, data in cases(cnf, split):
+            trial = path.with_suffix(".cnf")
+            trial.write_bytes(data)
+            print("Checking", path.stem, "unit", unit, flush=True)
+            result = subprocess.run([tools / "kissat", "-q", trial])
+            if result.returncode != 20:
+                return 1
+    print("All nine Certifaiger obligations verified")
+    return 0
+
+
+if __name__ == "__main__":
+    tools = Path(os.environ["CERTIFAIGER_BIN"]).resolve()
+    model, proof = map(Path, sys.argv[1:])
+    with tempfile.TemporaryDirectory() as tmp:
+        sys.exit(check(tools, model.resolve(), proof.resolve(), Path(tmp)))
