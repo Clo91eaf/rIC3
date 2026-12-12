@@ -74,6 +74,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [9c4ad72](results/all-9c4ad72-60.csv) | 159 | 285 | 126 | 0 | 45 | 11342.93 | 4078.51 | 2.78× |
 | [df30dc6](results/all-df30dc6-60.csv) | 165 | 286 | 121 | 0 | 44 | 11046.42 | 3758.42 | 2.94× |
 | [3c5910f](results/all-3c5910f-60.csv) | 164 | 286 | 122 | 0 | 44 | 11070.23 | 3705.29 | 2.99× |
+| [9a8fdcf](results/all-9a8fdcf-60.csv) | 163 | 288 | 125 | 0 | 42 | 11159.17 | 3770.81 | 2.96× |
 
 ## Changes after the initial comparison
 
@@ -1476,3 +1477,30 @@ slower on median, totaling 0.046 s. In [five alternating trials against
 29.2 to 26.1 ms, fib_05 from 13.25 s to 65.5 ms and 77.c went from
 27.2 to 27.3 ms. The first two use compact exploration. Preprocessing
 already resolves the third.
+
+9a8fdcf replaces a candidate occupancy counter with a sum of small
+differences during an auxiliary IC3 search. The lifted clauses and the
+equation for the entire original counter must pass initiation and
+consecution. [All 101 traces and 187 proofs](results/certificates-9a8fdcf.csv)
+passed checking, including 283 identical to previously checked files.
+The official rIC3 group over 60 seconds or unsolved had 64 solves out
+of 106, with a 1.98× speedup. The sample improved 13.64× and the other
+204 models improved 2.81× relative to 036f363.
+
+In [three alternating repeats](results/occupancy-recheck-9a8fdcf-60.csv)
+against 3c5910f, a16-p32 and a16-p76 went from three timeouts each to
+medians of 2.49 and 2.21 seconds. Building a second model up front also
+caused [four reproducible slowdowns](results/recheck-9a8fdcf-60.csv)
+against 036f363 on a16-p114, p38, p47 and p89. With adaptive search off
+each median was below 0.20 seconds. Across [all 15 slower models](results/recheck-all-9a8fdcf-60.csv),
+eight remained slower on median, totaling 7.677 seconds of positive
+differences. The original run was 65.53 seconds slower than 3c5910f
+despite solving two more models.
+
+[cv32e40x p743](results/clock-recheck-9a8fdcf-60.csv) finished in
+25.56 s after a timeout in 3c5910f. Its three-run medians were 23.92
+and 21.94 s. [veer_axi p73](results/history-recheck-9a8fdcf-60.csv)
+went from 29.22 s to a timeout. Both default configurations solved
+all repeats with medians of 27.80 and 24.92 s. All three runs with
+adaptive search disabled timed out. The later successful trace for
+p73 is outside the timed result.

@@ -1,0 +1,37 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/x-epic/a16-p114.aig,0,base,,UNSAT,0.21208745904732496
+2024/hkust/x-epic/a16-p114.aig,0,new,,UNSAT,2.17762039299123
+2024/hkust/x-epic/a16-p114.aig,0,off,--adaptive false,UNSAT,0.18751971796154976
+2024/hkust/x-epic/a16-p114.aig,1,new,,UNSAT,2.2370565389283
+2024/hkust/x-epic/a16-p114.aig,1,off,--adaptive false,UNSAT,0.19730687304399908
+2024/hkust/x-epic/a16-p114.aig,1,base,,UNSAT,0.2242904189042747
+2024/hkust/x-epic/a16-p114.aig,2,off,--adaptive false,UNSAT,0.21168805996421725
+2024/hkust/x-epic/a16-p114.aig,2,base,,UNSAT,0.2126859569689259
+2024/hkust/x-epic/a16-p114.aig,2,new,,UNSAT,2.3407518439926207
+2024/hkust/x-epic/a16-p38.aig,0,new,,UNSAT,1.9419860830530524
+2024/hkust/x-epic/a16-p38.aig,0,off,--adaptive false,UNSAT,0.15695250895805657
+2024/hkust/x-epic/a16-p38.aig,0,base,,UNSAT,0.1704428830416873
+2024/hkust/x-epic/a16-p38.aig,1,off,--adaptive false,UNSAT,0.15785105293616652
+2024/hkust/x-epic/a16-p38.aig,1,base,,UNSAT,0.16956469300203025
+2024/hkust/x-epic/a16-p38.aig,1,new,,UNSAT,1.9964907630346715
+2024/hkust/x-epic/a16-p38.aig,2,base,,UNSAT,0.18529480800498277
+2024/hkust/x-epic/a16-p38.aig,2,new,,UNSAT,2.013977318070829
+2024/hkust/x-epic/a16-p38.aig,2,off,--adaptive false,UNSAT,0.1685956500004977
+2024/hkust/x-epic/a16-p47.aig,0,off,--adaptive false,UNSAT,0.16048905404750258
+2024/hkust/x-epic/a16-p47.aig,0,base,,UNSAT,0.17502439103554934
+2024/hkust/x-epic/a16-p47.aig,0,new,,UNSAT,1.9614003089955077
+2024/hkust/x-epic/a16-p47.aig,1,base,,UNSAT,0.17467786103952676
+2024/hkust/x-epic/a16-p47.aig,1,new,,UNSAT,1.9872038350440562
+2024/hkust/x-epic/a16-p47.aig,1,off,--adaptive false,UNSAT,0.16753326694015414
+2024/hkust/x-epic/a16-p47.aig,2,new,,UNSAT,2.019365253043361
+2024/hkust/x-epic/a16-p47.aig,2,off,--adaptive false,UNSAT,0.17588187591172755
+2024/hkust/x-epic/a16-p47.aig,2,base,,UNSAT,0.18514184700325131
+2024/hkust/x-epic/a16-p89.aig,0,base,,UNSAT,0.1620436900993809
+2024/hkust/x-epic/a16-p89.aig,0,new,,UNSAT,1.9404067350551486
+2024/hkust/x-epic/a16-p89.aig,0,off,--adaptive false,UNSAT,0.14748614106792957
+2024/hkust/x-epic/a16-p89.aig,1,new,,UNSAT,1.9870355570456013
+2024/hkust/x-epic/a16-p89.aig,1,off,--adaptive false,UNSAT,0.1603586319833994
+2024/hkust/x-epic/a16-p89.aig,1,base,,UNSAT,0.17100968305021524
+2024/hkust/x-epic/a16-p89.aig,2,off,--adaptive false,UNSAT,0.1627297819359228
+2024/hkust/x-epic/a16-p89.aig,2,base,,UNSAT,0.1703685139073059
+2024/hkust/x-epic/a16-p89.aig,2,new,,UNSAT,2.0345189929939806
