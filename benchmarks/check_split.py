@@ -96,6 +96,13 @@ def check(tools, model, proof, work):
     if {p.stem for p in obligations} != OBLIGATIONS:
         raise ValueError("unexpected Certifaiger obligation set")
     for path in sorted(obligations):
+        if path.stem == "Transition" and "TRANSITION_CHECK" in os.environ:
+            result = subprocess.run(
+                [os.environ["TRANSITION_CHECK"], model, proof, path])
+            if result.returncode == 0:
+                continue
+            if result.returncode != 2:
+                return 1
         if path.stem == "Transition" and "YOSYS_ABC" in os.environ:
             # Check the single-output obligation against constant zero.
             print("Checking Transition with ABC", flush=True)

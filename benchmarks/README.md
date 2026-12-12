@@ -212,6 +212,16 @@ whole formula. If `YOSYS_ABC` is set, ABC checks the entire Transition
 output against zero with `&cec -m`. SAT witnesses use Certifaiger's
 regular replay path.
 
+For large AIGER witnesses such as the two-step RERS proofs, build
+`cargo build --release --locked --example check_transition` and export
+`TRANSITION_CHECK="$PWD/target/release/examples/check_transition"`.
+This optional checker uses the model and witness to suggest matching gates.
+It checks local truth tables over at most six independent inputs, simplifies
+repeated XOR operands and rebuilds the gate table using verified equalities.
+Only a constant zero output of the actual Certifaiger Transition obligation
+passes. An inconclusive reduction exits with code 2 and falls back to the
+usual ABC or SAT check. No other obligation is skipped.
+
 For two banks of initialized controller bits, set `SPLIT_PHASES=1` to
 partition Inductive using the first bank. The checker requires UNSAT for
 each selected bit set individually and for all selected bits clear. These
