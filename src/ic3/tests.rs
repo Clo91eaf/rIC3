@@ -526,3 +526,16 @@ fn compact_enumeration_checks_both_input_values_and_falls_back_on_bad() {
     assert!(engine.reachable_states().is_none());
     assert_eq!(run(engine).0, McResult::SAT(9));
 }
+
+#[test]
+fn proved_first_sample_keeps_the_second_lookahead() {
+    let mut ts = delay_line(true);
+    ts.bad[0] = ts.rel.new_or([ts.latch[9].lit(), ts.bad[0]]);
+    let mut engine = ic3(usize::MAX, false, ts);
+    engine.extend();
+    engine.completed_depth = Some(6);
+    engine.statistic.num_mic = 32;
+    assert_eq!(engine.probe_cex(), Some(10));
+    assert_eq!(engine.cex().len(), 11);
+    assert_eq!(engine.completed_depth, Some(6));
+}

@@ -151,7 +151,12 @@ impl IC3 {
         }
         let level = self.level();
         let abs = &mut self.localabs;
-        let depth = (abs.kslv * 2).max(FIRST_DEPTH);
+        let mut depth = (abs.kslv * 2).max(FIRST_DEPTH);
+        // A proved prefix can cover the first sample but leave the
+        // second one open. Do not disable both when skipping the first.
+        if depth == FIRST_DEPTH && self.completed_depth.is_some_and(|d| d >= depth) {
+            depth *= 2;
+        }
         abs.probe_at = usize::MAX;
         // Keep shallow probes even if IC3 advances quickly. Deeper probes
         // are useful mainly when blocking stalls near the initial states.
