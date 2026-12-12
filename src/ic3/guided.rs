@@ -513,6 +513,7 @@ impl IC3 {
 // A shallow counterexample on a wide constrained machine may cost less
 // than sequential correspondence even when it eliminates most latches.
 enum Probe {
+    Functional,
     Valid(Lit),
     Slice(Lit),
     Shallow,
@@ -610,7 +611,9 @@ struct Deferred {
 }
 
 pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn Engine> {
-    let probe = if cfg.adaptive
+    let probe = if cfg.adaptive && partition::Samples::functional(&ts) {
+        Some(Probe::Functional)
+    } else if cfg.adaptive
         && ts.rel.num_var() >= 250_000
         && ts.init.len() * 8 < ts.latch.len()
         && (32..=4096).contains(&ts.input.len())
@@ -699,12 +702,17 @@ impl Engine for Deferred {
                 }
             }
 
-            if let Probe::Valid(valid) = probe
+            if matches!(probe, Probe::Valid(_) | Probe::Functional)
                 && !dispatched
                 && !interrupted()
                 && let Some(mut samples) = partition::Samples::new(&ts)
             {
-                if let Some(trace) = explore_word(&ts, valid, 1, 0, Some(&mut samples), interrupted)
+                // Only relational encodings use a validity bit to
+                // generate concrete representatives. Functional inputs
+                // leave the sample table empty and use whole control rows.
+                if let Probe::Valid(valid) = probe
+                    && let Some(trace) =
+                        explore_word(&ts, valid, 1, 0, Some(&mut samples), interrupted)
                 {
                     return self.finish_trace(trace);
                 }
@@ -736,6 +744,7 @@ impl Engine for Deferred {
                 return self.finish_checking();
             }
             let result = match probe {
+                Probe::Functional => None,
                 Probe::Valid(valid) if dispatched => explore(&ts, valid, interrupted),
                 Probe::Valid(valid) => {
                     dispatch(&ts, valid, interrupted).or_else(|| explore(&ts, valid, interrupted))

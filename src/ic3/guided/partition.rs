@@ -10,6 +10,19 @@ pub(super) use backward::Samples;
 use cadical::CaDiCaL;
 use logicrs::{Lit, Var, satif::Satif};
 
+// Relational encodings put their control bits first. In a functional
+// encoding the data words may precede the control bits instead. Either
+// grouping is sound: it affects only where the abstraction is cut.
+fn word_latches(ts: &Transys) -> &[Var] {
+    let n = ts.latch.len();
+    let extra = n % 32;
+    if ts.constraint.is_empty() {
+        &ts.latch[extra..]
+    } else {
+        &ts.latch[..n - extra]
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Query<'a> {
     TwoSteps,
@@ -71,8 +84,7 @@ impl<'a> Window<'a> {
         let mut group = vec![0; n];
         let mut size = vec![0usize; n];
         let mut refs = vec![0usize; n];
-        let prefix = ts.latch.len() % 32;
-        for (j, v) in ts.latch().skip(prefix).enumerate() {
+        for (j, &v) in word_latches(ts).iter().enumerate() {
             group[usize::from(v)] = 1 + j / 32;
         }
         for (v, _) in ts.rel.iter().skip(1) {

@@ -17,11 +17,20 @@ pub(in crate::ic3::guided) struct Samples {
 }
 
 impl Samples {
+    pub(in crate::ic3::guided) fn functional(ts: &Transys) -> bool {
+        ts.constraint.len() == 1
+            && ts.init.len() == ts.latch.len()
+            && (128..=1024).contains(&ts.latch.len())
+            && (3..=8).contains(&(ts.latch.len() % 32))
+            && (ts.latch.len()..=4096).contains(&ts.input.len())
+            && ts.input.len().is_multiple_of(32)
+            && (250_000..=1_500_000).contains(&ts.rel.num_var())
+    }
+
     pub(in crate::ic3::guided) fn new(ts: &Transys) -> Option<Self> {
         let prefix = ts.latch.len() % 32;
         if ts.bad.len() != 1
-            || ts.init.len() != 2
-            || !ts.constraint.is_empty()
+            || (!Self::functional(ts) && (ts.init.len() != 2 || !ts.constraint.is_empty()))
             || !(3..=8).contains(&prefix)
             || ts.latch.len() < 128
             || ts.input.len() < ts.latch.len()
@@ -34,7 +43,7 @@ impl Samples {
         let mut group = vec![0usize; ts.rel.num_var()];
         let mut size = vec![0usize; group.len()];
         let mut refs = vec![0usize; group.len()];
-        for (j, v) in ts.latch().skip(prefix).enumerate() {
+        for (j, &v) in super::word_latches(ts).iter().enumerate() {
             group[usize::from(v)] = 1 + j / 32;
         }
         for (v, _) in ts.rel.iter().skip(1) {
@@ -65,7 +74,23 @@ impl Samples {
         if !(4..=32).contains(&predicates.len()) {
             return None;
         }
-        predicates.extend(ts.latch().take(prefix).map(|v| v.lit()));
+        if ts.constraint.is_empty() {
+            predicates.extend(ts.latch().take(prefix).map(|v| v.lit()));
+        } else {
+            let control = &ts.latch[ts.latch.len() - prefix..];
+            // Look for a control bit updated from the first input word.
+            // We omit the constraint in the proof, so even an illegal
+            // transition must preserve the returned invariant.
+            if !control.iter().any(|&v| {
+                let cone = ts.rel.fanins([ts.next(v.lit()).var()]);
+                ts.input()
+                    .filter(|i| cone.contains(i))
+                    .eq(ts.input().take(32))
+            }) {
+                return None;
+            }
+            predicates.extend(control.iter().rev().map(|v| v.lit()));
+        }
         Some(Self {
             predicates,
             prefix,
@@ -159,6 +184,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn control_suffix_does_not_assume_environment_constraints() {
+        let mut ts = Transys::new();
+        let input = ts.new_var();
+        ts.add_input(input);
+        for _ in 0..32 {
+            let v = ts.new_var();
+            ts.add_latch(v, Some(Lit::FALSE), v.lit());
+        }
+        let control = ts.new_var();
+        ts.add_latch(control, Some(Lit::FALSE), input.lit());
+        ts.bad.push(control.lit());
+        ts.constraint.push(!input.lit());
+        assert_eq!(super::super::word_latches(&ts), &ts.latch[..32]);
+        let rows = Samples {
+            predicates: vec![control.lit()],
+            prefix: 0,
+            rows: BTreeMap::new(),
+        };
+        // The constraint is sufficient for safety. The stronger search
+        // deliberately includes the otherwise illegal transition to bad.
+        assert!(rows.close(&ts, || false).is_none());
+        ts.next.insert(control, Lit::FALSE);
+        assert!(rows.close(&ts, || false).is_some());
+    }
+
+    #[test]
     fn a_sampled_bit_is_an_obligation_including_at_the_initial_state() {
         let mut ts = Transys::new();
         let i = ts.new_var();
@@ -208,5 +259,76 @@ mod tests {
         assert!(rows.close(&ts, || false).is_some());
         ts.next.insert(phase, !i.lit());
         assert!(rows.close(&ts, || false).is_none());
+    }
+
+    #[test]
+    fn all_transitions_respect_the_returned_invariant_even_with_misleading_samples() {
+        // Truth tables indexed by (input, data, phase). Try both values
+        // of a guessed data bit, even when it disagrees with the reset.
+        let mut seed = 731u32;
+        let mut next_table = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 24) as u8
+        };
+        let mut proved = 0;
+        for trial in 0..256 {
+            let mut ts = Transys::new();
+            let phase = ts.new_var();
+            let data = ts.new_var();
+            let input = ts.new_var();
+            ts.add_input(input);
+            let vars = [phase, data, input];
+            let rows: Vec<_> = (0..8)
+                .map(|k| {
+                    ts.rel.new_and(
+                        vars.iter()
+                            .enumerate()
+                            .map(|(j, v)| v.lit().not_if(k & (1 << j) == 0)),
+                    )
+                })
+                .collect();
+            let tables = [next_table(), next_table(), next_table() & 0xee];
+            let [p, d, bad] = tables.map(|table| {
+                ts.rel.new_or(
+                    rows.iter()
+                        .enumerate()
+                        .filter_map(|(k, &r)| (table & (1 << k) != 0).then_some(r)),
+                )
+            });
+            ts.add_latch(phase, Some(Lit::FALSE), p);
+            ts.add_latch(data, Some(Lit::FALSE), d);
+            ts.bad.push(bad);
+            let hints = Samples {
+                predicates: vec![!phase.lit()],
+                prefix: 1,
+                rows: BTreeMap::from([(vec![true], (1, vec![data.lit().not_if(trial % 2 == 0)]))]),
+            };
+            let Some(proof) = hints.close(&ts, || false) else {
+                continue;
+            };
+            proved += 1;
+            let mut eval = Prop::new(&proof);
+            let excluded: Vec<_> = (0..8)
+                .map(|k| {
+                    eval.reset();
+                    for (j, v) in vars.iter().enumerate() {
+                        eval.set(v.lit().not_if(k & (1 << j) == 0));
+                    }
+                    let b = eval.eval(proof.bad[0], 0);
+                    assert_ne!(b, 0);
+                    b > 0
+                })
+                .collect();
+            assert!(!excluded[0] && !excluded[4]);
+            for k in 0..8 {
+                if excluded[k] {
+                    continue;
+                }
+                assert_eq!(tables[2] & (1 << k), 0);
+                let s = usize::from((tables[0] >> k & 1) | ((tables[1] >> k & 1) << 1));
+                assert!(!excluded[s] && !excluded[s + 4], "trial {trial} row {k}");
+            }
+        }
+        assert!(proved > 0);
     }
 }
