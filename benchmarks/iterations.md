@@ -22,6 +22,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [ceb2bf1](results/all-ceb2bf1-60.csv) | 163 | 231 | 68 | 0 | 99 | 11050.54 | 6800.29 | 1.63× |
 | [bf3de48](results/all-bf3de48-60.csv) | 164 | 232 | 68 | 0 | 98 | 11106.00 | 6890.43 | 1.61× |
 | [6ef8d39](results/all-6ef8d39-60.csv) | 163 | 234 | 71 | 0 | 96 | 11077.37 | 6716.12 | 1.65× |
+| [12a5954](results/all-12a5954-60.csv) | 165 | 235 | 70 | 0 | 95 | 11072.09 | 6699.44 | 1.65× |
 
 ## Changes after the initial comparison
 
@@ -337,3 +338,23 @@ in seconds confirm a substantial slowdown on `p581`.
 | a19-p13 | 3.85 | 3.97 | 3.81 |
 | cv32e40x-p581 | 33.26 | 55.78 | 37.78 |
 | elevator_spec3_product19 | 26.08 | 24.99 | 32.14 |
+
+`12a5954` tries a conflict-limited unrolling on the cone before introducing
+internal signals. It reconstructs omitted inputs and initial values and
+checks the trace on the original model. This recovered `cv32e40x-p767` in
+17.01 s. Enabling sequential correspondence on small input-heavy cones
+also brought `qflexpress_divfive-p65` down to 0.72 s versus 2.31 s on the
+paired baseline. The [certificate log](results/certificates-12a5954.csv)
+covers 92 SAT and 143 UNSAT answers, including 228 exact matches with
+earlier verified certificates. Speedups in the two hardest groups were
+1.29× and 1.10×.
+
+A scheduling error allowed another full comparison to start during the
+last part of this run. The timing is exploratory. Two subsequent overlapping
+comparisons were stopped and excluded. After stopping the overlap we
+[repeated](results/recheck-12a5954-60.csv) both flagged slowdowns. The
+median for `elevator_spec3_product19` was 22.20 s versus 23.53 s on the
+baseline. For `cv32e40x-p581`, the candidate timed out twice and took
+59.91 s once. All baseline trials solved, with median 31.67 s. A complete
+single run with zero lost solves therefore understates the risk near
+the cutoff. Subsequent full comparisons use a shared file lock.
