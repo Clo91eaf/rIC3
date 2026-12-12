@@ -87,9 +87,11 @@ impl Window {
         let mut solver = kissat::Kissat::new();
         solver.new_var_to(Var::new(ts.rel.num_var() * (self.depth + 1)));
         solver.add_clause(&[Lit::TRUE]);
-        let mut prev: Option<Lit> = None;
+        // Build from the bad output backwards, exposing the mandatory
+        // suffix before optional samples and their initial conditions.
+        let mut younger = Lit::TRUE;
         let mut clause = Vec::new();
-        for k in 0..=self.depth {
+        for k in (0..=self.depth).rev() {
             if stop() {
                 return None;
             }
@@ -99,10 +101,10 @@ impl Window {
             } else {
                 solver.new_var().lit()
             };
-            if let Some(p) = prev {
-                solver.add_clause(&[!p, on]);
+            if k < self.depth {
+                solver.add_clause(&[!on, younger]);
             }
-            prev = Some(on);
+            younger = on;
             for l in ts.constraint() {
                 solver.add_clause(&[!on, at(l)]);
             }
@@ -113,7 +115,7 @@ impl Window {
             }
             if k == self.depth {
                 solver.add_clause(&[at(ts.bad[0])]);
-                break;
+                continue;
             }
             solver.add_clause(&[!on, at(self.sample)]);
             for &v in &self.keep {
@@ -137,7 +139,9 @@ impl Window {
         let mut proof = ts.clone();
         proof.new_var_to(self.at(ts.max_var().lit(), self.depth).var());
         let mut younger = Lit::TRUE;
-        let mut good = vec![!ts.bad[0]];
+        // The history alone implies safety. Keep the property in the
+        // safety obligation so induction only needs to prove the shift.
+        let mut good = vec![];
         for k in 1..=self.depth {
             let here = |l| self.at(l, k);
             let after = |l| self.at(l, k - 1);
@@ -179,7 +183,10 @@ impl IC3 {
     pub(super) fn sampled_induction(&mut self, depth: usize) -> Option<()> {
         let ts = &self.ots;
         let n = ts.latch.len();
-        if depth != 9
+        // At a high generalization cost try the history earlier.
+        // The count is monotone, so these two triggers cannot both fire.
+        let trigger = if self.statistic.num_mic >= 1024 { 7 } else { 9 };
+        if depth != trigger
             || !self.cfg.adaptive
             || !(512..=4096).contains(&n)
             || ts.constraint.len() * 4 < n
@@ -192,7 +199,7 @@ impl IC3 {
             return None;
         }
         let stop = || self.is_interrupted();
-        let w = Window::discover(ts.clone(), depth * 2, &stop)?;
+        let w = Window::discover(ts.clone(), 18, &stop)?;
         if !w.excludes_bad(&stop)? {
             return None;
         }
@@ -249,6 +256,7 @@ mod tests {
             u.load_trans(&mut s, k, true);
         }
         let bad = proof.bad[0];
+        assert!(!s.solve(&[!bad, w.ts.bad[0]]));
         assert!(!s.solve(&[!bad, u.lit_next(bad, 1)]));
         proof.load_init(&mut s);
         assert!(!s.solve(&[bad]));
