@@ -6,6 +6,7 @@ use std::mem::take;
 #[derive(Clone)]
 pub struct Eqc {
     eq: LitMap<Lit>,
+    active: bool,
 }
 
 impl Eqc {
@@ -37,6 +38,7 @@ impl Eqc {
         if xp.var() > yp.var() {
             (xp, yp) = (yp, xp);
         }
+        self.active = true;
         self.eq[yp] = xp;
         self.eq[!yp] = !xp;
     }
@@ -48,7 +50,7 @@ impl Default for Eqc {
         eq.extend_to(Var::CONST);
         eq[Lit::TRUE] = Lit::TRUE;
         eq[Lit::FALSE] = Lit::FALSE;
-        Self { eq }
+        Self { eq, active: false }
     }
 }
 
@@ -77,6 +79,11 @@ impl DagCnfSolver {
     }
 
     pub fn clean_eq(&mut self) {
+        // Most frame solvers never register an equivalence. Only in that
+        // case can we also skip checking clauses added since the last pass.
+        if !self.eqc.active {
+            return;
+        }
         let lemmas = take(&mut self.cdb.lemmas);
         let lemmas = self.clean_eq_inner(lemmas, ClauseKind::Lemma);
         self.cdb.lemmas.extend(lemmas);
@@ -86,5 +93,29 @@ impl DagCnfSolver {
         let trans = take(&mut self.cdb.trans);
         let trans = self.clean_eq_inner(trans, ClauseKind::Trans);
         self.cdb.trans.extend(trans);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use logicrs::{DagCnf, satif::Satif};
+
+    #[test]
+    fn newly_added_clauses_still_use_old_equivalences() {
+        let mut dc = DagCnf::default();
+        let x = dc.new_var().lit();
+        let y = dc.new_var().lit();
+        let z = dc.new_var().lit();
+        let mut solver = DagCnfSolver::new(&dc);
+        solver.clean_eq();
+        assert!(!solver.eqc.active);
+        solver.add_eq(x, x);
+        assert!(!solver.eqc.active);
+        solver.add_eq(x, y);
+        solver.clean_eq();
+        solver.add_clause(&[y, z]);
+        solver.clean_eq();
+        assert!(!solver.solve(&[!x, !z]));
     }
 }
