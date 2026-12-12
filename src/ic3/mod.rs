@@ -719,6 +719,9 @@ impl Engine for IC3 {
             self.strengthened = Some(proof);
             return self.finish_with_result(McResult::UNSAT);
         }
+        if let Some(result) = self.guarded_induction() {
+            return self.finish_with_result(result);
+        }
         let compact = self.cfg.adaptive && self.cfg.inn && compact_input_relation(&self.ots);
         if let Some(trace) = self
             .explicit_cex()

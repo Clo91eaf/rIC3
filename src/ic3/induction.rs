@@ -1,3 +1,5 @@
+mod guarded;
+
 use super::IC3;
 use crate::{
     McResult,
@@ -6,6 +8,16 @@ use crate::{
 use logicrs::{Lit, LitVec, satif::Satif};
 
 impl IC3 {
+    pub(super) fn guarded_induction(&mut self) -> Option<McResult> {
+        if !self.cfg.adaptive || self.is_interrupted() {
+            return None;
+        }
+        let k = guarded::prove(&self.ots, || self.is_interrupted())?;
+        log::info!("IC3 proved a guarded comparison by {k}-step induction");
+        self.induction_depth = Some(k);
+        Some(McResult::UNSAT)
+    }
+
     // Pipelines can reach a long safe prefix with few lemmas, then spend
     // most of the search rediscovering long-range data dependencies.
     // Reuse that prefix as the base for a bounded k-induction attempt.
