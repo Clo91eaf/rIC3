@@ -39,6 +39,7 @@ mod propagate;
 mod reachable;
 mod sim;
 mod solver;
+mod ternary;
 mod ui;
 mod utils;
 
@@ -283,7 +284,7 @@ pub struct IC3 {
     localabs: LocalAbs,
     simulated: Option<BlCex>,
     induction_depth: Option<usize>,
-    cofactor: Option<BlProof>,
+    strengthened: Option<BlProof>,
     reachable: Option<Vec<Vec<Lit>>>,
     retry: Option<(usize, Retry)>,
     down_at_extend: usize,
@@ -497,7 +498,7 @@ impl IC3 {
             localabs,
             simulated: None,
             induction_depth: None,
-            cofactor: None,
+            strengthened: None,
             reachable: None,
             retry,
             down_at_extend: 0,
@@ -565,9 +566,9 @@ impl Engine for IC3 {
             self.reachable = Some(states);
             return self.finish_with_result(McResult::UNSAT);
         }
-        if let Some(proof) = self.cofactor_proof() {
-            info!("IC3 proved the one-step preimage inductive");
-            self.cofactor = Some(proof);
+        if let Some(proof) = self.cofactor_proof().or_else(|| self.ternary_proof()) {
+            info!("IC3 proved a strengthened invariant");
+            self.strengthened = Some(proof);
             return self.finish_with_result(McResult::UNSAT);
         }
         self.render_progress();
@@ -661,7 +662,7 @@ impl Engine for IC3 {
 
 impl IC3 {
     pub fn proof(&mut self) -> BlProof {
-        if let Some(proof) = &self.cofactor {
+        if let Some(proof) = &self.strengthened {
             return proof.clone();
         }
         if let Some(states) = &self.reachable {
