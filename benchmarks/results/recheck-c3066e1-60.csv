@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2019/beem/brp2.3.prop3-func-interl.aig,0,base,,UNSAT,7.07727333100047
+2019/beem/brp2.3.prop3-func-interl.aig,0,new,,UNSAT,9.188486241968349
+2019/beem/brp2.3.prop3-func-interl.aig,0,off,--adaptive false,UNSAT,6.974948861985467
+2019/beem/brp2.3.prop3-func-interl.aig,1,new,,UNSAT,9.18498397897929
+2019/beem/brp2.3.prop3-func-interl.aig,1,off,--adaptive false,UNSAT,6.994100127951242
+2019/beem/brp2.3.prop3-func-interl.aig,1,base,,UNSAT,7.108725461061113
+2019/beem/brp2.3.prop3-func-interl.aig,2,off,--adaptive false,UNSAT,6.901977651985362
+2019/beem/brp2.3.prop3-func-interl.aig,2,base,,UNSAT,7.014225814025849
+2019/beem/brp2.3.prop3-func-interl.aig,2,new,,UNSAT,9.05227540107444
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,2.878475371049717
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,2.6922120290109888
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,2.7936034629819915
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,2.6326812480110675
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,2.7178509349469095
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,2.991630054078996
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,2.7532966969301924
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,3.0391834600595757
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,2.8003452350385487

@@ -47,6 +47,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [fbde732](results/all-fbde732-60.csv) | 161 | 263 | 102 | 0 | 67 | 11241.84 | 5016.80 | 2.24× |
 | [4d251b1](results/all-4d251b1-60.csv) | 161 | 264 | 103 | 0 | 66 | 11276.71 | 4998.92 | 2.26× |
 | [ad294a7](results/all-ad294a7-60.csv) | 161 | 263 | 102 | 0 | 67 | 11246.73 | 5073.09 | 2.22× |
+| [c3066e1](results/all-c3066e1-60.csv) | 162 | 265 | 103 | 0 | 65 | 11108.70 | 4797.50 | 2.32× |
 
 ## Changes after the initial comparison
 
@@ -871,3 +872,19 @@ Medians rose from 7.16 to 9.22 s on brp2.3 and from 0.53 to 0.70 s
 on minepump product38. With adaptation off they were 7.09 and 0.52 s.
 The other two flags reversed on repeat, from 1.04 to 1.01 s on
 dblclockfft p229 and from 10.08 to 6.82 s on p567.
+
+### Recovering both lost solves
+
+With the two probe fixes, a16-p1 returned SAT in 0.45 s and gcd_2_3
+returned UNSAT in 0.28 s. All 162 baseline solves were retained and
+the [witness audit](results/certificates-c3066e1.csv) covers all 99 SAT
+and 166 UNSAT answers. Common solves took 6.03× less time in aggregate.
+The four group speedups were 16.03×, 5.54×, 1.82× and 1.41×. The two
+hardest groups gained 26 and 19 solves. Excluding mann gives 1.98×.
+
+Of 35 slower solves, two exceeded both regression thresholds. In the
+[three repeats](results/recheck-c3066e1-60.csv), brp2.3 rose from a
+median of 7.08 to 9.18 s and a19-p13 rose from 2.75 to 2.99 s.
+Disabling adaptation gave 6.97 s and 2.69 s respectively. The 65
+remaining timeouts account for 3900 s of the total, already more than
+three times the 1110.87 s budget.
