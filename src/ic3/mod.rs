@@ -225,9 +225,10 @@ impl IC3Config {
             self.adaptive = false;
             return;
         }
-        // When the one-step preimage already touches most registers,
+        // When a narrow property expands to most registers in one step,
         // restarting after a few difficult cubes loses much of the same
-        // work. Commit to a single concrete run with deeper CTG blocking.
+        // work. Keep the path probes for properties that already read a
+        // large part of the state, e.g. data integrity checks on arrays.
         if latches >= 4096
             && inputs * 4 < latches
             && inputs * 32 >= latches
@@ -235,19 +236,18 @@ impl IC3Config {
             && constraints * 16 <= latches
         {
             let bad = ts.rel.fanins([ts.bad[0].var()]);
-            let previous = ts.rel.fanins(
-                ts.latch()
-                    .filter(|v| bad.contains(v))
-                    .map(|v| ts.next(v.lit()).var()),
-            );
-            if ts.latch().filter(|v| previous.contains(v)).count() * 2 >= latches {
-                self.ctg_limit = 8;
-                self.ctg_max = 5;
-                self.drop_po = false;
-                self.preproc.scorr = false;
-                self.preproc.frts = false;
-                self.adaptive = false;
-                return;
+            let roots: Vec<_> = ts.latch().filter(|v| bad.contains(v)).collect();
+            if roots.len() * 4 < latches {
+                let previous = ts.rel.fanins(roots.iter().map(|v| ts.next(v.lit()).var()));
+                if ts.latch().filter(|v| previous.contains(v)).count() * 2 >= latches {
+                    self.ctg_limit = 8;
+                    self.ctg_max = 5;
+                    self.drop_po = false;
+                    self.preproc.scorr = false;
+                    self.preproc.frts = false;
+                    self.adaptive = false;
+                    return;
+                }
             }
         }
         // Eliminating gates shared by many data paths can turn a small

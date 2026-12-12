@@ -430,6 +430,10 @@ fn broad_preimage_keeps_a_single_concrete_search() {
     cfg.adapt(&ts);
     assert!(!cfg.adaptive && !cfg.drop_po && !cfg.preproc.scorr);
     assert_eq!((cfg.ctg_limit, cfg.ctg_max), (8, 5));
+    ts.bad[0] = combined;
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    assert!(cfg.adaptive && cfg.drop_po);
     ts.bad[0] = data[1].lit();
     let mut cfg = IC3Config::default();
     cfg.adapt(&ts);
