@@ -18,7 +18,9 @@ impl IC3 {
         let ts = &self.ots;
         if !self.cfg.adaptive
             || !(32..=1024).contains(&ts.latch.len())
-            || ts.rel.num_var() > 15000
+            || ts.rel.num_var() > 65_536
+            || (ts.rel.num_var() > 15_000
+                && (ts.init.len() != 2 || ts.input.len() <= 8 * ts.latch.len()))
             || ts.input.len() < 8
             || !ts.constraint.is_empty()
             || ts.bad.len() != 1
@@ -234,14 +236,8 @@ fn propose(ts: &mut Transys, mode: &[usize], samples: &[Vec<u64>]) -> Option<Vec
                     continue;
                 }
                 let gt = *pred.get_or_insert_with(|| {
-                    let mut gt = Lit::FALSE;
-                    for k in (0..width - suffix).rev() {
-                        let t = ts.rel.new_and([la[i + k], !la[j + k]]);
-                        let g = ts.rel.new_or([la[i + k], !la[j + k]]);
-                        let h = ts.rel.new_and([g, gt]);
-                        gt = ts.rel.new_or([t, h]);
-                    }
-                    gt
+                    let end = width - suffix;
+                    greater(ts, &la[i..i + end], &la[j..j + end])
                 });
                 inv.push(ts.rel.new_or([!la[c], !gt]));
                 if inv.len() > 2048 {
@@ -251,6 +247,17 @@ fn propose(ts: &mut Transys, mode: &[usize], samples: &[Vec<u64>]) -> Option<Vec
         }
     }
     Some(inv)
+}
+
+fn greater(ts: &mut Transys, a: &[Lit], b: &[Lit]) -> Lit {
+    let mut r = Lit::FALSE;
+    for (&x, &y) in a.iter().zip(b).rev() {
+        let higher = ts.rel.new_and([x, !y]);
+        let no_lower = ts.rel.new_or([x, !y]);
+        let prior = ts.rel.new_and([r, no_lower]);
+        r = ts.rel.new_or([higher, prior]);
+    }
+    r
 }
 
 // Each cached core proves one next-state predicate from a subset of
@@ -302,9 +309,23 @@ fn inductive_subset(ts: &Transys, mut inv: Vec<Lit>, stop: impl Fn() -> bool) ->
                 if stop() || calls > 1024 {
                     return None;
                 }
-                if s.solve_limited(&assumptions, conflicts) != Some(false) {
+                let result = s.solve_limited(&assumptions, conflicts);
+                if result != Some(false) {
                     if i == 0 {
                         return None;
+                    }
+                    // One step can falsify many proposed bounds. It remains
+                    // feasible under every weaker set of assumptions. Never
+                    // inspect a model when the solver ran out of conflicts.
+                    if result == Some(true) {
+                        for (j, &p) in inv.iter().enumerate() {
+                            if live[j] && s.sat_value(u.lit_next(p, 1)) == Some(false) {
+                                if j == 0 {
+                                    return None;
+                                }
+                                live[j] = false;
+                            }
+                        }
                     }
                     live[i] = false;
                     changed = true;
@@ -335,6 +356,27 @@ fn inductive_subset(ts: &Transys, mut inv: Vec<Lit>, stop: impl Fn() -> bool) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unsigned_bounds_include_zero_and_all_ones() {
+        let mut ts = Transys::new();
+        let bits: Vec<_> = (0..8).map(|_| ts.new_var().lit()).collect();
+        let gt = greater(&mut ts, &bits[..4], &bits[4..]);
+        let mut solver = cadical::CaDiCaL::new();
+        ts.load_trans(&mut solver, false);
+        for n in 0..256 {
+            let mut cube: Vec<_> = bits
+                .iter()
+                .enumerate()
+                .map(|(k, &l)| l.not_if(n & (128 >> k) == 0))
+                .collect();
+            let larger = (n >> 4) > (n & 15);
+            cube.push(gt.not_if(larger));
+            assert!(!solver.solve(&cube));
+            *cube.last_mut().unwrap() = gt.not_if(!larger);
+            assert!(solver.solve(&cube));
+        }
+    }
 
     #[test]
     fn discard_failed_dependencies_even_after_proving_the_root() {

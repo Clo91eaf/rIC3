@@ -1,6 +1,7 @@
 //! Guess conserved sums and conditional equalities in word-oriented loops.
 //! A failed induction step identifies a control location and a state to
 //! exclude. Sample changes at that location to filter the templates.
+use super::greater;
 use crate::transys::{Transys, TransysIf, unroll::TransysUnroll};
 use logicrs::{Lit, satif::Satif};
 
@@ -46,6 +47,9 @@ pub(super) fn propose(ts: &mut Transys, stop: impl Fn() -> bool) -> Option<Vec<L
         return None;
     }
     let mut inv = vec![!ts.bad[0], ts.rel.new_or([!la[0], la[1]])];
+    if ts.input.len() > 8 * ts.latch.len() {
+        return ranges(ts, &la[..n], &w, inv, stop);
+    }
     let changes: Vec<_> = w
         .iter()
         .map(|a| {
@@ -135,6 +139,81 @@ pub(super) fn propose(ts: &mut Transys, stop: impl Fn() -> bool) -> Option<Vec<L
         inv.push(ts.rel.new_or([!guard, predicate]));
     }
     (inv.len() > 2).then_some(inv)
+}
+
+// On heavily unrolled relations, infer bounds at the failing control
+// location and its immediate predecessors. Do not enumerate all paths.
+fn ranges(
+    ts: &mut Transys,
+    control: &[Lit],
+    words: &[&[Lit]],
+    mut inv: Vec<Lit>,
+    stop: impl Fn() -> bool,
+) -> Option<Vec<Lit>> {
+    let mut u = TransysUnroll::new(&*ts);
+    u.unroll();
+    let mut s = cadical::CaDiCaL::new();
+    u.load_trans(&mut s, 0, true);
+    u.load_trans(&mut s, 1, true);
+    let pc = &control[2..];
+    let valid = control[0];
+    let mut query = vec![
+        valid,
+        control[1],
+        ts.next(valid),
+        !ts.bad[0],
+        u.lit_next(ts.bad[0], 1),
+    ];
+    // The all-zero location is usually the entry, with arbitrary data.
+    s.add_clause(pc);
+    let mut locations = vec![];
+    for _ in 0..8 {
+        if stop() {
+            return None;
+        }
+        if !s.solve_limited(&query, 5000)? {
+            break;
+        }
+        let loc: Vec<_> = pc
+            .iter()
+            .map(|&l| Some(l.not_if(!s.sat_value(l)?)))
+            .collect::<Option<_>>()?;
+        s.add_clause(&loc.iter().map(|&l| !l).collect::<Vec<_>>());
+        if locations.is_empty() {
+            query.pop();
+            query.extend(loc.iter().map(|&l| ts.next(l)));
+        }
+        locations.push(loc);
+    }
+    if locations.is_empty() {
+        return None;
+    }
+    for loc in locations {
+        let guard = ts.rel.new_and(std::iter::once(valid).chain(loc));
+        for &x in words {
+            inv.push(ts.rel.new_or([!guard, !x[0]]));
+        }
+        for &x in words {
+            for &y in words {
+                if x != y {
+                    let lt = greater(ts, y, x);
+                    inv.push(ts.rel.new_or([!guard, lt]));
+                }
+            }
+        }
+        // Common exclusive and inclusive limits for small indices.
+        for &x in words {
+            for limit in (1..=7).flat_map(|k| [(1u32 << k) - 1, 1u32 << k]) {
+                let bits: Vec<_> = (0..32)
+                    .rev()
+                    .map(|j| Lit::FALSE.not_if(limit & (1 << j) != 0))
+                    .collect();
+                let over = greater(ts, x, &bits);
+                inv.push(ts.rel.new_or([!guard, !over]));
+            }
+        }
+    }
+    Some(inv)
 }
 
 #[derive(Debug, PartialEq)]
