@@ -61,6 +61,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [60dcd3c](results/all-60dcd3c-60.csv) | 164 | 275 | 111 | 0 | 55 | 11144.09 | 4301.48 | 2.59× |
 | [6151a96](results/all-6151a96-60.csv) | 163 | 274 | 111 | 0 | 56 | 11134.90 | 4289.27 | 2.60× |
 | [50060f3](results/all-50060f3-60.csv) | 161 | 278 | 117 | 0 | 52 | 11270.06 | 4348.35 | 2.59× |
+| [e61d637](results/all-e61d637-60.csv) | 164 | 275 | 111 | 0 | 55 | 11223.98 | 4388.67 | 2.56× |
 
 ## Changes after the initial comparison
 
@@ -1187,3 +1188,31 @@ the slowdown on cal90. a19-p13 took 2.67 versus 2.86 s. In the
 nine medians remained higher. Their positive differences totaled 0.582 s.
 The largest were minepump spec2 product25 (0.359 to 0.622 s) and a19-p13
 (2.669 to 2.894 s). Disabling adaptation gave 0.359 and 2.624 s.
+
+## Gate encoding cache and CTG on compact relations
+
+`e61d637` includes the order-preserving CNF cache from `c2ffe56` and
+keeps recursive generalization on compact, input-heavy designs with
+few initialized bits. A separate differential pass on 330 inputs found
+identical variable maps, clause order and dependencies. The sum of the
+encoding times fell from 61.90 to 22.20 s in that pass. It always ran
+the old encoder first. The end-to-end total increased by 40.32 s.
+The [audit](results/certificates-e61d637.csv) covered all 101 SAT and
+174 UNSAT results. The two hardest groups gained 28 and 27 solves.
+
+All three losses relative to 50060f3 were timeouts.
+[Three repeats](results/history-recheck-e61d637-60.csv) with 50060f3
+as base gave the following medians in seconds.
+
+| Model | 50060f3 | e61d637 | e61d637 with adaptation off |
+| --- | ---: | ---: | ---: |
+| fastfir p10 | 30.89 | 20.38 | 60 |
+| fastfir p45 | 23.30 | 33.88 | 60 |
+| cv32e40x p568 | 33.88 | 35.12 | 60 |
+
+The new binary solved all three in every repeat. The old binary timed
+out once on p45. The [flagged comparison](results/recheck-e61d637-60.csv)
+against 036f363 did not confirm a slowdown on qspiflash p133.
+Of [all 17 slower models](results/recheck-all-e61d637-60.csv),
+ten retained a higher median. The positive differences totaled 0.294 s,
+including a19-p13 at 2.675 versus 2.879 s.
