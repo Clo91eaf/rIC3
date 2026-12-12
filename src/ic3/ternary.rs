@@ -156,13 +156,6 @@ fn cover(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<Vec<Cube>> {
     let mut states = vec![initial, reset.2.clone()];
     let mut seen: GHashSet<_> = states.iter().cloned().collect();
     let mut cache = GHashMap::new();
-    // A wide, constrained input vector can exhaust the split budget
-    // on just the first state. Let IC3 handle that case instead.
-    let max_splits = if ts.input.len() >= 32 && !ts.constraint.is_empty() {
-        512
-    } else {
-        MAX_STEPS
-    };
     let mut steps = 0;
     let mut head = 0;
     while head < states.len() {
@@ -171,10 +164,17 @@ fn cover(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<Vec<Cube>> {
         }
         head += 1;
         let start = steps;
+        let before = states.len();
         let mut todo = vec![(0u128, 0u128)];
         while let Some((fixed, bits)) = todo.pop() {
             steps += 1;
-            if steps > MAX_STEPS || steps - start > max_splits || interrupted() {
+            // Many distinct input assignments can lead to the same
+            // projected state. Cut off a wide split only if it discovers
+            // few successors. A productive split may still close quickly.
+            if steps > MAX_STEPS
+                || (steps - start > 512 && fixed.count_ones() > 16 && states.len() - before < 16)
+                || interrupted()
+            {
                 return None;
             }
             for (i, v) in ts.input().enumerate() {
