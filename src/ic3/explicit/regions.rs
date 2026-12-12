@@ -1,6 +1,6 @@
 //! Search on data changes, closing over control moves before enqueueing.
 //! The final path is expanded back into single transitions for SAT replay.
-use super::{Encoding, INF, Move, State, assignment};
+use super::{Costs, Encoding, INF, Move, State, matching::Matching};
 use giputils::hash::GHashMap;
 use std::collections::{BinaryHeap, VecDeque};
 
@@ -83,10 +83,11 @@ struct Side {
     open: BinaryHeap<(i32, i32, usize)>,
     seen: GHashMap<u128, Region>,
     nodes: Vec<(State, usize)>,
-    cost: GHashMap<u128, i32>,
+    matching: Vec<Matching>,
 }
 impl Side {
-    fn seed(&mut self, state: State) {
+    fn seed(&mut self, state: State, costs: &Costs) {
+        self.matching.push(costs.build(state.1));
         let id = self.nodes.len();
         self.open.push((0, 0, id));
         self.nodes.push((state, id));
@@ -158,10 +159,12 @@ pub(super) fn search(
     let dist = distances(enc);
     let target = goals.first()?.1;
     let mut front = Side::default();
-    front.seed(start);
+    let forward_cost = Costs::new(&dist, target, false);
+    let backward_cost = Costs::new(&dist, start.1, true);
+    front.seed(start, &forward_cost);
     let mut rear = Side::default();
     for &g in goals {
-        rear.seed(g);
+        rear.seed(g, &backward_cost);
     }
     let mut random = 194u64;
     let mut next = Vec::with_capacity(128);
@@ -172,25 +175,21 @@ pub(super) fn search(
         }
         // Build a small forward perimeter, then search back from the goals.
         let reverse = step >= 1000 || front.open.is_empty();
-        let (s, other, act, goal) = if reverse {
-            (&mut rear, &front, &enc.backward, start.1)
+        let (s, other, act, goal, costs) = if reverse {
+            (&mut rear, &front, &enc.backward, start.1, &backward_cost)
         } else {
-            (&mut front, &rear, &enc.forward, target)
+            (&mut front, &rear, &enc.forward, target, &forward_cost)
         };
         let (_, neg, id) = s.open.pop()?;
         next.clear();
-        flood(s.nodes[id].0, act, &mut next);
+        let state = s.nodes[id].0;
+        flood(state, act, &mut next);
         for &(j, x) in &next {
             if s.seen.get(&x).is_some_and(|r| r.has(j)) {
                 continue;
             }
-            let cost = *s.cost.entry(x).or_insert_with(|| {
-                if reverse {
-                    assignment(&dist, goal, x)
-                } else {
-                    assignment(&dist, x, goal)
-                }
-            });
+            let matching = costs.update(s.matching[id], state.1, x);
+            let cost = matching.cost;
             if cost >= INF {
                 continue;
             }
@@ -227,6 +226,7 @@ pub(super) fn search(
             let key = -10 * cost - 8 * diff + moves.len() as i32 + (random % 32) as i32;
             s.open.push((key, neg - 1, s.nodes.len()));
             s.nodes.push(((j, x), id));
+            s.matching.push(matching);
         }
     }
     None

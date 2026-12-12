@@ -15,7 +15,9 @@ use logicrs::{LitVec, satif::Satif};
 use std::collections::{BTreeSet, BinaryHeap, hash_map::Entry};
 
 mod closure;
+mod matching;
 mod regions;
+use matching::Costs;
 
 type State = (usize, u128);
 type Parents = GHashMap<State, State>;
@@ -244,64 +246,6 @@ fn distances(enc: &Encoding) -> Vec<Vec<i32>> {
     dist
 }
 
-// Hungarian algorithm. Index zero is the unmatched column.
-fn assignment(dist: &[Vec<i32>], from: u128, to: u128) -> i32 {
-    if from.count_ones() != to.count_ones() {
-        return INF;
-    }
-    let rows: Vec<_> = bits(from).collect();
-    let cols: Vec<_> = bits(to).collect();
-    let n = rows.len();
-    let (mut u, mut v, mut matched, mut prev) = (
-        vec![0; n + 1],
-        vec![0; n + 1],
-        vec![0; n + 1],
-        vec![0; n + 1],
-    );
-    for i in 1..=n {
-        matched[0] = i;
-        let mut col = 0;
-        let mut seen = vec![false; n + 1];
-        let mut slack = vec![i32::MAX; n + 1];
-        loop {
-            seen[col] = true;
-            let row = matched[col];
-            let (mut delta, mut next) = (i32::MAX, 0);
-            for j in 1..=n {
-                if seen[j] {
-                    continue;
-                }
-                let cost = dist[rows[row - 1]][cols[j - 1]] - u[row] - v[j];
-                if cost < slack[j] {
-                    slack[j] = cost;
-                    prev[j] = col;
-                }
-                if slack[j] < delta {
-                    delta = slack[j];
-                    next = j;
-                }
-            }
-            for j in 0..=n {
-                if seen[j] {
-                    u[matched[j]] += delta;
-                    v[j] -= delta;
-                } else {
-                    slack[j] -= delta;
-                }
-            }
-            col = next;
-            if matched[col] == 0 {
-                break;
-            }
-        }
-        while col != 0 {
-            matched[col] = matched[prev[col]];
-            col = prev[col];
-        }
-    }
-    -v[0]
-}
-
 #[derive(Default)]
 struct Frontier {
     queue: BinaryHeap<(i32, i32, State)>,
@@ -368,6 +312,8 @@ impl IC3 {
         let goals: Vec<_> = back.queue.iter().map(|n| n.2).collect();
         let target = back.queue.peek()?.2.1;
         let dist = distances(&enc);
+        let forward_cost = Costs::new(&dist, target, false);
+        let backward_cost = Costs::new(&dist, start.1, true);
         for step in 0..30000 {
             if self.is_interrupted() || front.parents.len() + back.parents.len() > 750000 {
                 break;
@@ -405,9 +351,9 @@ impl IC3 {
                     }
                     let cost = *here.costs.entry(next.1).or_insert_with(|| {
                         if reverse {
-                            assignment(&dist, start.1, next.1)
+                            backward_cost.build(next.1).cost
                         } else {
-                            assignment(&dist, next.1, target)
+                            forward_cost.build(next.1).cost
                         }
                     });
                     if cost < INF {
@@ -475,8 +421,8 @@ mod tests {
         // Both sources prefer column 2. The cheaper matching sends row 0
         // to column 3 and row 1 to column 2.
         let d = vec![vec![0, 4, 1, 3], vec![4, 0, 1, 7]];
-        assert_eq!(assignment(&d, 3, 12), 4);
-        assert_eq!(assignment(&d, 3, 4), INF);
+        assert_eq!(Costs::new(&d, 12, false).build(3).cost, 4);
+        assert_eq!(Costs::new(&d, 4, false).build(3).cost, INF);
     }
 
     #[test]
