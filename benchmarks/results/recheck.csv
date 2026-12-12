@@ -1,0 +1,163 @@
+model,trial,variant,flags,result,seconds
+2019/beem/bakery.3.prop1-func-interl.aig,0,base,,UNSAT,2.925249291001819
+2019/beem/bakery.3.prop1-func-interl.aig,0,new,,UNSAT,2.4152654389617965
+2019/beem/bakery.3.prop1-func-interl.aig,0,off,--adaptive false,UNSAT,2.2366113810567185
+2019/beem/bakery.3.prop1-func-interl.aig,1,new,,UNSAT,3.164819292956963
+2019/beem/bakery.3.prop1-func-interl.aig,1,off,--adaptive false,UNSAT,2.972442499944009
+2019/beem/bakery.3.prop1-func-interl.aig,1,base,,UNSAT,2.9411942600272596
+2019/beem/bakery.3.prop1-func-interl.aig,2,off,--adaptive false,UNSAT,2.8690604369621724
+2019/beem/bakery.3.prop1-func-interl.aig,2,base,,UNSAT,3.422148269950412
+2019/beem/bakery.3.prop1-func-interl.aig,2,new,,UNSAT,2.416116342996247
+2019/goel/industry/cal100/cal100.aig,0,new,,UNSAT,10.425041052047163
+2019/goel/industry/cal100/cal100.aig,0,off,--adaptive false,UNSAT,8.45466975204181
+2019/goel/industry/cal100/cal100.aig,0,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,11.12478994904086
+2019/goel/industry/cal100/cal100.aig,0,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,6.482225654996
+2019/goel/industry/cal100/cal100.aig,0,restore_preproc,--adaptive false --inn --ctg false,UNSAT,9.510362129076384
+2019/goel/industry/cal100/cal100.aig,0,base,,UNSAT,6.66605736000929
+2019/goel/industry/cal100/cal100.aig,1,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,11.045976348104887
+2019/goel/industry/cal100/cal100.aig,1,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,6.991451404988766
+2019/goel/industry/cal100/cal100.aig,1,restore_preproc,--adaptive false --inn --ctg false,UNSAT,10.773541616974398
+2019/goel/industry/cal100/cal100.aig,1,base,,UNSAT,7.982084443094209
+2019/goel/industry/cal100/cal100.aig,1,new,,UNSAT,11.68585071398411
+2019/goel/industry/cal100/cal100.aig,1,off,--adaptive false,UNSAT,6.3639377859653905
+2019/goel/industry/cal100/cal100.aig,2,restore_preproc,--adaptive false --inn --ctg false,UNSAT,8.814258727943525
+2019/goel/industry/cal100/cal100.aig,2,base,,UNSAT,7.629793988075107
+2019/goel/industry/cal100/cal100.aig,2,new,,UNSAT,10.709090896998532
+2019/goel/industry/cal100/cal100.aig,2,off,--adaptive false,UNSAT,7.824696145951748
+2019/goel/industry/cal100/cal100.aig,2,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,13.679317497066222
+2019/goel/industry/cal100/cal100.aig,2,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,6.745038946042769
+2019/goel/industry/cal122/cal122.aig,0,off,--adaptive false,UNSAT,8.430497688939795
+2019/goel/industry/cal122/cal122.aig,0,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,10.546315566985868
+2019/goel/industry/cal122/cal122.aig,0,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,6.45100785093382
+2019/goel/industry/cal122/cal122.aig,0,restore_preproc,--adaptive false --inn --ctg false,UNSAT,8.818429559003562
+2019/goel/industry/cal122/cal122.aig,0,base,,UNSAT,6.862834954983555
+2019/goel/industry/cal122/cal122.aig,0,new,,UNSAT,10.294133766903542
+2019/goel/industry/cal122/cal122.aig,1,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,7.16548529593274
+2019/goel/industry/cal122/cal122.aig,1,restore_preproc,--adaptive false --inn --ctg false,UNSAT,9.403956248075701
+2019/goel/industry/cal122/cal122.aig,1,base,,UNSAT,7.634829374030232
+2019/goel/industry/cal122/cal122.aig,1,new,,UNSAT,10.017332823947072
+2019/goel/industry/cal122/cal122.aig,1,off,--adaptive false,UNSAT,6.539905829005875
+2019/goel/industry/cal122/cal122.aig,1,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,9.256412082002498
+2019/goel/industry/cal122/cal122.aig,2,base,,UNSAT,6.841618129052222
+2019/goel/industry/cal122/cal122.aig,2,new,,UNSAT,10.46778931398876
+2019/goel/industry/cal122/cal122.aig,2,off,--adaptive false,UNSAT,8.272876854985952
+2019/goel/industry/cal122/cal122.aig,2,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,10.985765415010974
+2019/goel/industry/cal122/cal122.aig,2,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,7.909560844069347
+2019/goel/industry/cal122/cal122.aig,2,restore_preproc,--adaptive false --inn --ctg false,UNSAT,12.0591948160436
+2019/goel/industry/cal135/cal135.aig,0,base,,UNSAT,12.069009243976325
+2019/goel/industry/cal135/cal135.aig,0,new,,UNSAT,14.23852181097027
+2019/goel/industry/cal135/cal135.aig,0,off,--adaptive false,UNSAT,10.139449554961175
+2019/goel/industry/cal135/cal135.aig,0,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,11.559625461930409
+2019/goel/industry/cal135/cal135.aig,0,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,10.825813592993654
+2019/goel/industry/cal135/cal135.aig,0,restore_preproc,--adaptive false --inn --ctg false,UNSAT,16.010972945019603
+2019/goel/industry/cal135/cal135.aig,1,off,--adaptive false,UNSAT,12.741339768981561
+2019/goel/industry/cal135/cal135.aig,1,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,11.945273143006489
+2019/goel/industry/cal135/cal135.aig,1,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,12.016384225920774
+2019/goel/industry/cal135/cal135.aig,1,restore_preproc,--adaptive false --inn --ctg false,UNSAT,13.062879011034966
+2019/goel/industry/cal135/cal135.aig,1,base,,UNSAT,11.212822346016765
+2019/goel/industry/cal135/cal135.aig,1,new,,UNSAT,14.511895462987013
+2019/goel/industry/cal135/cal135.aig,2,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,10.409983935998753
+2019/goel/industry/cal135/cal135.aig,2,restore_preproc,--adaptive false --inn --ctg false,UNSAT,16.56749270297587
+2019/goel/industry/cal135/cal135.aig,2,base,,UNSAT,12.307085838052444
+2019/goel/industry/cal135/cal135.aig,2,new,,UNSAT,14.206301328958943
+2019/goel/industry/cal135/cal135.aig,2,off,--adaptive false,UNSAT,10.434604884008877
+2019/goel/industry/cal135/cal135.aig,2,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,13.346683762967587
+2019/goel/industry/cal86/cal86.aig,0,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,6.5749251880915835
+2019/goel/industry/cal86/cal86.aig,0,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,5.494098446913995
+2019/goel/industry/cal86/cal86.aig,0,restore_preproc,--adaptive false --inn --ctg false,UNSAT,7.514554420020431
+2019/goel/industry/cal86/cal86.aig,0,base,,UNSAT,5.265750169986859
+2019/goel/industry/cal86/cal86.aig,0,new,,UNSAT,6.60030225594528
+2019/goel/industry/cal86/cal86.aig,0,off,--adaptive false,UNSAT,4.690629245014861
+2019/goel/industry/cal86/cal86.aig,1,restore_preproc,--adaptive false --inn --ctg false,UNSAT,6.105977584025823
+2019/goel/industry/cal86/cal86.aig,1,base,,UNSAT,6.87854384095408
+2019/goel/industry/cal86/cal86.aig,1,new,,UNSAT,5.939453692990355
+2019/goel/industry/cal86/cal86.aig,1,off,--adaptive false,UNSAT,5.040490022976883
+2019/goel/industry/cal86/cal86.aig,1,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,6.367377866990864
+2019/goel/industry/cal86/cal86.aig,1,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,5.246908773086034
+2019/goel/industry/cal86/cal86.aig,2,new,,UNSAT,5.595575161045417
+2019/goel/industry/cal86/cal86.aig,2,off,--adaptive false,UNSAT,5.246178326080553
+2019/goel/industry/cal86/cal86.aig,2,without_inn,--adaptive false --ctg false --scorr false --frts false,UNSAT,6.923218330019154
+2019/goel/industry/cal86/cal86.aig,2,restore_ctg,--adaptive false --inn --scorr false --frts false,UNSAT,6.099550606915727
+2019/goel/industry/cal86/cal86.aig,2,restore_preproc,--adaptive false --inn --ctg false,UNSAT,6.476889359066263
+2019/goel/industry/cal86/cal86.aig,2,base,,UNSAT,5.475563921965659
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,0,base,,UNSAT,44.07733112399001
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,0,new,,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,0,off,--adaptive false,UNSAT,41.93636544700712
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,0,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,0,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,0,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,1,off,--adaptive false,UNSAT,44.415554368984886
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,1,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,1,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,1,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,1,base,,UNSAT,43.95580446894746
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,1,new,,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,2,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,2,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,2,base,,UNSAT,43.00976671697572
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,2,new,,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,2,off,--adaptive false,UNSAT,46.99659934605006
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,2,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,TIMEOUT,60
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,UNSAT,7.387042811955325
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,UNSAT,7.460531590040773
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,base,,UNSAT,3.3845490081002936
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,new,,UNSAT,4.648731310036965
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,off,--adaptive false,UNSAT,4.12022830802016
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,UNSAT,5.476693172939122
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,base,,UNSAT,3.560175538994372
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,new,,UNSAT,7.499519493081607
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,off,--adaptive false,UNSAT,2.6074714270653203
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,UNSAT,3.7074312710901722
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,UNSAT,5.698715274920687
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,UNSAT,6.327438440057449
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,off,--adaptive false,UNSAT,3.066375799011439
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,UNSAT,4.860675024916418
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,UNSAT,5.498178009991534
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,UNSAT,5.12807741900906
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,base,,UNSAT,2.8391940069850534
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,new,,UNSAT,6.919381466927007
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,UNSAT,0.9631183230085298
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,base,,UNSAT,0.6577067880425602
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,new,,UNSAT,1.7050764770247042
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,off,--adaptive false,UNSAT,0.5116842339048162
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,UNSAT,0.251843219040893
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,UNSAT,2.1835802290588617
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,new,,UNSAT,2.642655715928413
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,off,--adaptive false,UNSAT,0.5770477959886193
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,UNSAT,0.32586084597278386
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,UNSAT,2.2408641789807007
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,UNSAT,0.9465122169349343
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,base,,UNSAT,0.7713224419858307
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,UNSAT,0.3476313999854028
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,without_dynamic,--adaptive false --abs-cst --abs-trans --drop-po false --scorr false --frts false,UNSAT,2.6760300499154255
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,restore_preproc,--adaptive false --abs-cst --abs-trans --dynamic --drop-po false,UNSAT,1.0306654890300706
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,base,,UNSAT,0.7543056149734184
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,new,,UNSAT,3.0807000109925866
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,off,--adaptive false,UNSAT,0.5209696870297194
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,4.503926633973606
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,5.809884920017794
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,7.597602283931337
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,4.6054263869300485
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,5.61396370397415
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,4.7313988680252805
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,4.927715020952746
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,4.350169509998523
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,4.478807831997983
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,base,,UNSAT,43.14304730994627
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,off,--adaptive false,UNSAT,37.93508612702135
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,off,--adaptive false,UNSAT,35.88840623898432
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,base,,UNSAT,42.32298451499082
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,off,--adaptive false,UNSAT,30.653473048936576
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,base,,UNSAT,27.28326555492822
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,new,,UNSAT,43.52696683793329
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,0,base,,UNSAT,3.7614609129959717
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,0,new,,UNSAT,3.696312071988359
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,0,off,--adaptive false,UNSAT,3.8346690230537206
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,1,new,,UNSAT,3.847480528987944
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,1,off,--adaptive false,UNSAT,3.2803560609463602
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,1,base,,UNSAT,3.7726429709000513
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,2,off,--adaptive false,UNSAT,3.1568437489913777
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,2,base,,UNSAT,3.6348880630685017
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,2,new,,UNSAT,3.9064690249506384

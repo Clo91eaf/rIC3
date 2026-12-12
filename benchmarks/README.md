@@ -8,6 +8,9 @@ run locally with `ric3 check MODEL --ui false ic3`. The sample favors models
 solved quickly by the competition configuration and was used to tune the
 heuristics. A short-budget comparison covers all 330 models.
 
+See the [60-second full comparison and regression analysis](regressions.md)
+for the longer run, individual losses and follow-up experiments.
+
 ## Measurements
 
 We compared baseline `036f363` with `039a6f2` on a shared dual Xeon Gold

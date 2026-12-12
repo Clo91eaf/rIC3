@@ -1,0 +1,13 @@
+model,expected,trial,base,base_s,new,new_s
+2024/hkust/branch_coverage/bv/rocket_1937.aig,UNSAT,0,TIMEOUT,180.0,UNSAT,60.51534422894474
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,SAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,UNSAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2024/hkust/x-epic/a16-p13.aig,UNSAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,SAT,0,TIMEOUT,180.0,SAT,116.5094017899828
+2024/sosylab/eca-rers2012/Problem11_label08.aig,SAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,UNSAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p585.aig,UNSAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label18.aig,SAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label52.aig,SAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label53.aig,SAT,0,TIMEOUT,180.0,TIMEOUT,180.0
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label54.aig,SAT,0,TIMEOUT,180.0,TIMEOUT,180.0

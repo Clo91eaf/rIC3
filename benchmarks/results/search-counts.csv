@@ -1,0 +1,25 @@
+model,variant,flags,num_solve,num_mic,num_down_sat
+2019/goel/industry/cal100/cal100.aig,base,,14959,985,8327
+2019/goel/industry/cal100/cal100.aig,new,,22069,1398,14103
+2019/goel/industry/cal100/cal100.aig,off,--adaptive false,14959,985,8327
+2019/goel/industry/cal100/cal100.aig,restore_ctg,--adaptive false --inn --scorr false --frts false,15785,971,8309
+2019/goel/industry/cal122/cal122.aig,base,,11397,755,6335
+2019/goel/industry/cal122/cal122.aig,new,,19248,1258,12565
+2019/goel/industry/cal122/cal122.aig,off,--adaptive false,11397,755,6335
+2019/goel/industry/cal122/cal122.aig,restore_ctg,--adaptive false --inn --scorr false --frts false,12618,826,7427
+2019/goel/industry/cal135/cal135.aig,base,,12397,775,6621
+2019/goel/industry/cal135/cal135.aig,new,,16399,1077,10406
+2019/goel/industry/cal135/cal135.aig,off,--adaptive false,12397,775,6621
+2019/goel/industry/cal135/cal135.aig,restore_ctg,--adaptive false --inn --scorr false --frts false,12173,767,6515
+2019/goel/industry/cal86/cal86.aig,base,,10161,778,5765
+2019/goel/industry/cal86/cal86.aig,new,,11830,909,7149
+2019/goel/industry/cal86/cal86.aig,off,--adaptive false,10161,778,5765
+2019/goel/industry/cal86/cal86.aig,restore_ctg,--adaptive false --inn --scorr false --frts false,10567,802,5965
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,base,,150209,3954,33439
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,new,,23446,1166,3842
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,off,--adaptive false,150209,3954,33439
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,224339,6621,54618
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,base,,31344,1117,5628
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,new,,25026,732,2429
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,off,--adaptive false,31344,1117,5628
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,without_abstraction,--adaptive false --dynamic --drop-po false --scorr false --frts false,15157,729,2840

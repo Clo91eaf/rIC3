@@ -24,20 +24,23 @@ def cases(data, suite):
                 if expected.setdefault(model, result) != result:
                     raise ValueError(f"conflicting competition results for {model}")
             if row["config"] == "ric3":
-                small = float(row["time_real"]) <= 1
-                if suite == "all" or small == (suite == "sample"):
+                seconds = float(row["time_real"])
+                if suite == "60-120":
+                    if result in {"SAT", "UNSAT"} and 60 < seconds <= 120:
+                        selected.append(model)
+                elif suite == "all" or (seconds <= 1) == (suite == "sample"):
                     selected.append(model)
-    count = {"sample": 126, "remaining": 204, "all": 330}[suite]
+    count = {"sample": 126, "remaining": 204, "all": 330, "60-120": 12}[suite]
     if len(selected) != count or len(set(selected)) != count:
         raise ValueError("unexpected competition CSV")
     return [(name, expected.get(name)) for name in selected]
 
 
-def measure(binary, model, timeout):
+def measure(binary, model, timeout, options=()):
     start = time.monotonic()
     try:
         proc = subprocess.run(
-            [binary, "check", model, "--ui", "false", "ic3"],
+            [binary, "check", model, "--ui", "false", "ic3", *options],
             env=dict(os.environ, RUST_LOG="error"),
             capture_output=True, text=True, timeout=timeout,
         )
@@ -50,7 +53,45 @@ def measure(binary, model, timeout):
     return results[0], elapsed
 
 
-def report(path):
+def difficulty_report(data, models):
+    """Use published times so neither local binary defines which cases are hard."""
+    expected = dict(cases(data, "all"))
+    if models.keys() != expected.keys() or any(len(rows) != 1 for rows in models.values()):
+        raise ValueError("difficulty breakdown requires one trial on all 330 models")
+    groups = {"<=1s": [], "1-60s": [], ">60s": [], "unsolved": []}
+    with (data / "hwmcc25-bitlevel-safety.csv").open() as file:
+        for row in csv.DictReader(file):
+            if row["config"] != "ric3":
+                continue
+            model = row["benchmark"]
+            result = models[model][0]
+            answers = {result["base"], result["new"], expected[model]} - {"TIMEOUT", None}
+            if len(answers) > 1 or not answers <= {"SAT", "UNSAT"}:
+                raise ValueError(f"inconsistent verdicts for {model}")
+            seconds = float(row["time_real"])
+            if row["result"].upper() not in {"SAT", "UNSAT"}:
+                group = "unsolved"
+            elif seconds <= 1:
+                group = "<=1s"
+            elif seconds <= 60:
+                group = "1-60s"
+            else:
+                group = ">60s"
+            groups[group].append(result)
+    groups["all"] = [row for group in groups.values() for row in group]
+    print("Official ric3   count  both  new_only  base_only  neither  slower_both  speedup")
+    for name, rows in groups.items():
+        both = [r for r in rows if r["base"] != "TIMEOUT" and r["new"] != "TIMEOUT"]
+        gained = sum(r["new"] != "TIMEOUT" for r in rows) - len(both)
+        lost = sum(r["base"] != "TIMEOUT" for r in rows) - len(both)
+        neither = len(rows) - len(both) - gained - lost
+        slower = sum(float(r["new_s"]) > float(r["base_s"]) for r in both)
+        speedup = sum(float(r["base_s"]) for r in rows) / sum(float(r["new_s"]) for r in rows)
+        print(f"{name:14} {len(rows):6} {len(both):5} {gained:9} {lost:10} "
+              f"{neither:8} {slower:12} {speedup:7.2f}x")
+
+
+def report(path, data=None):
     models = defaultdict(list)
     with path.open(newline="") as file:
         for row in csv.DictReader(file):
@@ -79,6 +120,8 @@ def report(path):
     if common:
         base, new = map(sum, zip(*common))
         print(f"Speedup on {len(common)} consistently solved by both: {base/new:.2f}x")
+    if data:
+        difficulty_report(data, models)
 
 
 def main():
@@ -86,21 +129,32 @@ def main():
     commands = cli.add_subparsers(dest="command", required=True)
     summary = commands.add_parser("report", help="summarize saved measurements")
     summary.add_argument("results", type=Path)
+    summary.add_argument("--data", type=Path, help="group a single full run by official ric3 time")
     parser = commands.add_parser("run", help="compare two binaries")
     parser.add_argument("data", type=Path)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
-    parser.add_argument("--suite", choices=["sample", "remaining", "all"], default="sample")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--suite", choices=["sample", "remaining", "all", "60-120"], default="sample")
+    scope.add_argument("--lost-from", type=Path, help="retry baseline-only solves from a saved comparison")
     parser.add_argument("--timeout", type=float, default=60)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--output", type=Path, default=Path("times.csv"))
     args = cli.parse_args()
     if args.command == "report":
-        return report(args.results)
+        return report(args.results, args.data)
     if not math.isfinite(args.timeout) or args.timeout <= 0 or args.jobs < 1 or args.repeat < 1:
         parser.error("timeout, jobs and repeat must be positive")
-    selected = cases(args.data, args.suite)
+    if args.lost_from:
+        with args.lost_from.open() as file:
+            lost = {r["model"] for r in csv.DictReader(file)
+                    if r["base"] in {"SAT", "UNSAT"} and r["new"] == "TIMEOUT"}
+        selected = [(m, result) for m, result in cases(args.data, "all") if m in lost]
+        if not lost or len(selected) != len(lost):
+            parser.error("expected at least one baseline-only solve on known models")
+    else:
+        selected = cases(args.data, args.suite)
     binaries = [args.baseline.resolve(), args.candidate.resolve()]
 
     def compare(item):
