@@ -441,6 +441,20 @@ fn broad_preimage_keeps_a_single_concrete_search() {
 }
 
 #[test]
+fn large_weakly_initialized_state_uses_contextual_generalization() {
+    let mut ts = Transys::new();
+    for _ in 0..16384 {
+        let v = ts.new_var();
+        ts.add_latch(v, None, v.lit());
+    }
+    ts.bad.push(ts.latch[0].lit());
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    cfg.validate();
+    assert!(cfg.mab && !cfg.drop_po && !cfg.preproc.scorr);
+}
+
+#[test]
 fn weak_initialization_on_wide_machines_selects_literal_deletion() {
     let mut ts = Transys::new();
     for _ in 0..1024 {

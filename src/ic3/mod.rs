@@ -195,9 +195,15 @@ impl IC3Config {
             {
                 // With a weak initial condition we have fewer literals to keep
                 // cubes disjoint from init. Spend more work blocking CTGs.
-                self.ctg_limit = 15;
-                self.ctg_max = 5;
                 self.drop_po = false;
+                if latches >= 16384 && inputs * 32 < latches {
+                    // Repeated CTG attempts on large memories can dominate
+                    // lifting. Learn the effort per cube from past attempts.
+                    self.mab = true;
+                } else {
+                    self.ctg_limit = 15;
+                    self.ctg_max = 5;
+                }
             }
         } else if constraints * 16 > latches
             // Avoid paying the refinement cost on small input-heavy cones.
