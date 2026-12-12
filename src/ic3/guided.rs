@@ -4,8 +4,8 @@
 //! assignments are guesses and must pass a full independent replay.
 use super::{IC3, IC3Config};
 use crate::{
-    BlCex, Engine, EngineBase, McBlCertificate, McCertificate, McResult, MpMcResult,
-    transys::{Transys, TransysIf},
+    BlCex, BlProof, Engine, EngineBase, McBlCertificate, McCertificate, McResult, MpMcResult,
+    transys::{Transys, TransysIf, unroll::TransysUnroll},
     ui::UiRenderer,
 };
 use derive_more::{Deref, DerefMut};
@@ -26,6 +26,18 @@ struct Prop<'a> {
     pending: Vec<Lit>,
 }
 impl<'a> Prop<'a> {
+    fn new(ts: &'a Transys) -> Self {
+        let mut p = Prop {
+            ts,
+            val: vec![0; ts.rel.num_var()],
+            changed: vec![],
+            unknown: vec![],
+            pending: vec![],
+        };
+        p.val[0] = -1;
+        p
+    }
+
     fn get(&self, l: Lit) -> i8 {
         let v = self.val[idx(l)];
         if v == 2 {
@@ -211,14 +223,7 @@ fn validate(ts: &Transys, nodes: &[Node], mut id: usize) -> Option<BlCex> {
 }
 
 fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<BlCex> {
-    let mut p = Prop {
-        ts,
-        val: vec![0; ts.rel.num_var()],
-        changed: vec![],
-        unknown: vec![],
-        pending: vec![],
-    };
-    p.val[0] = -1;
+    let mut p = Prop::new(ts);
     let initial: LitVec = ts
         .latch()
         .map(|v| {
@@ -295,6 +300,101 @@ pub(super) fn validity_bit(ts: &Transys) -> Option<Lit> {
         ts.init(v) == Some(Lit::FALSE) && deps.contains(&v) && deps.contains(&reset)
     })?;
     Some(ts.next(valid.lit()))
+}
+
+// Some encodings leave the data registers free until a valid transition
+// enters the program. Represent the entry by a cube, then enumerate
+// distinct valid successors. The final SAT checks also cover invalid
+// states and transitions from invalid back to valid.
+fn close_valid(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<BlProof> {
+    let mut prop = Prop::new(ts);
+    for v in ts.latch() {
+        if let Some(init) = ts.init(v) {
+            prop.set(v.lit().not_if(!init.try_constant()?));
+        }
+    }
+    if !prop.force(ts.next(valid)) || !prop.propagate() || stop() {
+        return None;
+    }
+    let entry: Vec<_> = ts
+        .latch()
+        .filter_map(|v| {
+            let x = prop.get(ts.next(v.lit()));
+            (x != 0).then_some(v.lit().not_if(x < 0))
+        })
+        .collect();
+    if !entry.contains(&valid) {
+        return None;
+    }
+    let mut s = cadical::CaDiCaL::new();
+    ts.load_trans(&mut s, true);
+    s.add_clause(&[ts.next(valid)]);
+    let mut states = vec![entry];
+    let mut k = 0;
+    while k < states.len() {
+        loop {
+            if stop() {
+                return None;
+            }
+            if !s.solve_limited(&states[k], 5000)? {
+                break;
+            }
+            if states.len() >= 64 {
+                return None;
+            }
+            let next = ts
+                .latch()
+                .map(|v| Some(v.lit().not_if(!s.sat_value(ts.next(v.lit()))?)))
+                .collect::<Option<Vec<_>>>()?;
+            // A successor already queued for expansion is covered regardless
+            // of how many different predecessor states lead to it.
+            s.add_clause(&next.iter().map(|&l| !ts.next(l)).collect::<Vec<_>>());
+            states.push(next);
+        }
+        k += 1;
+    }
+    drop(s);
+    let mut proof = ts.clone();
+    let cubes: Vec<_> = states.into_iter().map(|st| proof.rel.new_and(st)).collect();
+    let p = proof.rel.new_or(std::iter::once(!valid).chain(cubes));
+    // Use a fresh solver without the blocking clauses or the validity unit.
+    let mut u = TransysUnroll::new(&proof);
+    u.unroll();
+    let mut s = cadical::CaDiCaL::new();
+    u.load_trans(&mut s, 0, true);
+    if stop() || s.solve_limited(&[p, ts.bad[0]], 50_000)? {
+        return None;
+    }
+    u.load_trans(&mut s, 1, true);
+    if stop() || s.solve_limited(&[p, !u.lit_next(p, 1)], 50_000)? {
+        return None;
+    }
+    // Validity is initially false, so the first disjunct holds at reset.
+    if ts.init(valid.var()) != Some(Lit::FALSE) || !valid.polarity() {
+        return None;
+    }
+    proof.bad = LitVec::from(proof.rel.new_or([!p, ts.bad[0]]));
+    Some(BlProof::new(proof))
+}
+
+impl IC3 {
+    pub(super) fn projected_proof(&self) -> Option<BlProof> {
+        let ts = &self.ots;
+        if !self.cfg.adaptive
+            || !ts.constraint.is_empty()
+            || ts.bad.len() != 1
+            || !(512..=4096).contains(&ts.latch.len())
+            || ts.input.len() < ts.latch.len() * 16
+            || ts.rel.num_var() > 250_000
+            || ts.init.len() > 8
+            || self.is_interrupted()
+        {
+            return None;
+        }
+        let next = validity_bit(ts)?;
+        let valid = ts.latch().find(|&v| ts.next(v.lit()) == next)?.lit();
+        close_valid(ts, valid, || self.is_interrupted())
+    }
 }
 
 // On very large weakly initialized circuits, constructing the first
@@ -395,6 +495,34 @@ mod tests {
         ts.add_latch(x, Some(Lit::FALSE), choice.lit());
         ts.bad.push(x.lit());
         (ts, valid)
+    }
+
+    #[test]
+    fn valid_closure_checks_every_successor_and_reentry() {
+        let mut ts = Transys::new();
+        let input = ts.new_var();
+        ts.add_input(input);
+        let valid = ts.new_var();
+        let reset = ts.new_var();
+        let data = ts.new_var();
+        let active = ts.rel.new_or([!reset.lit(), valid.lit()]);
+        let next = ts.rel.new_and([active, !input.lit()]);
+        ts.add_latch(valid, Some(Lit::FALSE), next);
+        ts.add_latch(reset, Some(Lit::FALSE), Lit::TRUE);
+        ts.add_latch(data, None, input.lit());
+        let bad = ts.rel.new_and([valid.lit(), data.lit()]);
+        ts.bad.push(bad);
+        assert!(close_valid(&ts, valid.lit(), || false).is_some());
+        assert!(close_valid(&ts, valid.lit(), || true).is_none());
+        // A second legal successor can set the data bit.
+        let update = ts.rel.new_or([next, valid.lit()]);
+        ts.next.insert(valid, update);
+        assert!(close_valid(&ts, valid.lit(), || false).is_none());
+        // An invalid state can reenter without satisfying the entry cube.
+        let reenter = ts.rel.new_and([!valid.lit(), reset.lit()]);
+        let update = ts.rel.new_or([next, reenter]);
+        ts.next.insert(valid, update);
+        assert!(close_valid(&ts, valid.lit(), || false).is_none());
     }
 
     #[test]
