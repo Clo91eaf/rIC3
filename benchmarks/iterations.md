@@ -37,6 +37,8 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [71d7ff9](results/all-71d7ff9-60.csv) | 160 | 255 | 95 | 0 | 75 | 11310.44 | 5661.97 | 2.00× |
 | [1ecf050](results/all-1ecf050-60.csv) | 162 | 254 | 92 | 0 | 76 | 11226.75 | 5549.74 | 2.02× |
 | [cd9fa3c](results/all-cd9fa3c-60.csv) | 163 | 258 | 95 | 0 | 72 | 11102.32 | 5281.34 | 2.10× |
+| [3913ba1](results/all-3913ba1-60.csv) | 160 | 251 | 94 | 3 | 76 | 11299.51 | 5870.72 | 1.92× |
+| [bdedf8f](results/all-bdedf8f-60.csv) | 157 | 256 | 99 | 0 | 74 | 11525.04 | 5689.53 | 2.03× |
 
 ## Changes after the initial comparison
 
@@ -652,3 +654,46 @@ Minepump spec3 product38 remained slower at 2.58 vs 1.46 s. On p581,
 two of three candidate runs timed out, compared with one timeout each
 for the baseline and adaptation disabled. The capped medians were
 60.00, 36.71 and 38.03 s respectively.
+
+
+### When to continue generalization
+
+We rejected `3913ba1` as a default. It increased the effort spent blocking
+counterexamples to generalization (CTGs) when a single backward step
+reached at least half the registers. This bypassed useful concrete path
+searches. Compared with `cd9fa3c` it lost five mann models, Piccolo LUI
+and p581 and gained none. The timing job was interrupted after 228 complete
+pairs. We kept those pairs and ran the remaining 102 in the original order
+with the same schedule and deadline. The [audit](results/certificates-3913ba1.csv)
+covers 92 SAT and 159 UNSAT answers. The four difficulty groups sped up by
+14.56×, 3.34×, 1.53× and 1.29×. The last two gained 22 and 17 solves.
+
+There were 34 slower common solves. In [repeats against the baseline](results/recheck-3913ba1-60.csv)
+the candidate missed both lost depth-16 arbitration cases all three times.
+Baseline medians were 24.88 and 48.94 s. The p581 medians were 38.43 s
+on the baseline and 34.67 s on the candidate. Two other slowdowns persisted,
+with 5.45 vs 14.77 s for n4 w128 d8 and 3.82 vs 5.55 s for a19-p13.
+In [repeats against cd9fa3c](results/history-recheck-3913ba1-60.csv),
+the candidate missed the other three lost mann models on every trial,
+while Piccolo LUI completed in all three.
+
+`bdedf8f` limits the larger CTG allowance to properties that initially
+read fewer than a quarter of the registers. It also favors simple literal
+deletion on weakly initialized machines with wide inputs. The five mann
+cases returned in 0.40–1.60 s. Piccolo LUI took 33.95 s and p581 took
+53.17 s. Neither version solved p568 within the timed run. The [audit](results/certificates-bdedf8f.csv)
+covers 97 SAT and 159 UNSAT answers. The four ratios were 13.28×, 4.56×,
+1.50× and 1.26×, with 21 and 16 extra solves in the last two groups.
+The speedup excluding mann was 1.73×.
+
+Of 34 slower common solves, three met the [recheck threshold](results/recheck-bdedf8f-60.csv).
+The p428 medians were 1.44 vs 1.41 s. Qspiflash p133 took 3.19 vs 4.29 s
+and minepump spec2 product21 took 1.28 vs 1.40 s. Turning off adaptation
+took 3.24 and 0.82 s respectively.
+
+Relative to `cd9fa3c`, the timed run lost rocket_1937 and initial-output
+miter 10 and gained none. Both versions solved both models in every
+[extra trial](results/history-recheck-bdedf8f-60.csv). Medians changed
+from 51.43 to 36.24 s and from 23.86 to 25.80 s respectively. Turning
+adaptation off timed out all six times. These extra trials do not replace
+the two timeouts in the full comparison.

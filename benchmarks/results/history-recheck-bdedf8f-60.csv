@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/branch_coverage/bv/rocket_1937.aig,0,base,,UNSAT,56.627044601948
+2024/hkust/branch_coverage/bv/rocket_1937.aig,0,new,,UNSAT,36.23756574408617
+2024/hkust/branch_coverage/bv/rocket_1937.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/branch_coverage/bv/rocket_1937.aig,1,new,,UNSAT,36.4133378630504
+2024/hkust/branch_coverage/bv/rocket_1937.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/branch_coverage/bv/rocket_1937.aig,1,base,,UNSAT,40.241463049082085
+2024/hkust/branch_coverage/bv/rocket_1937.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/branch_coverage/bv/rocket_1937.aig,2,base,,UNSAT,51.43025489896536
+2024/hkust/branch_coverage/bv/rocket_1937.aig,2,new,,UNSAT,35.55870254803449
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,0,new,,UNSAT,26.383377584978007
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,0,off,--adaptive false,TIMEOUT,60
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,0,base,,UNSAT,28.531142082065344
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,1,off,--adaptive false,TIMEOUT,60
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,1,base,,UNSAT,23.855466377921402
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,1,new,,UNSAT,22.84911281906534
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,2,base,,UNSAT,23.12146540894173
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,2,new,,UNSAT,25.799693432054482
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,2,off,--adaptive false,TIMEOUT,60

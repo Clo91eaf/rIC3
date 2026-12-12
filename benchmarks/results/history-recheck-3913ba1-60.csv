@@ -1,0 +1,37 @@
+model,trial,variant,flags,result,seconds
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,0,base,,SAT,0.36839996790513396
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,0,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,0,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,1,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,1,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,1,base,,SAT,0.38102196296676993
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,2,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,2,base,,SAT,0.3422351380577311
+2019/mann/data-integrity/unsafe/arbitrated_top_n2_w64_d32_e0.aig,2,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,0,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,0,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,0,base,,SAT,1.3167235429864377
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,1,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,1,base,,SAT,1.0817501640412956
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,1,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,2,base,,SAT,1.072062095045112
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,2,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d32_e0.aig,2,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,0,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,0,base,,SAT,0.847368854098022
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,0,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,1,base,,SAT,0.6738898340845481
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,1,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,1,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,2,new,,TIMEOUT,60
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,2,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/circular_pointer_top_w128_d32_e0.aig,2,base,,SAT,0.6901909610023722
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,base,,UNSAT,31.38876856607385
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,new,,UNSAT,29.22793330892455
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,new,,UNSAT,23.286646501976065
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,base,,UNSAT,40.497664454975165
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,base,,UNSAT,26.181182258063927
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,new,,UNSAT,32.2975036110729
