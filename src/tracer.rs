@@ -15,7 +15,21 @@ pub trait StateTracerIf: TracerIf {
     fn trace_state(&mut self, _prop: usize, _state: McState) {}
 }
 
+/// A complete input sequence that can be emitted without materializing
+/// a long counterexample. Rows follow the transition system's input order.
+pub trait InputSequence {
+    fn initial(&self) -> &[logicrs::Lit];
+    fn visit(&self, emit: &mut dyn FnMut(&[bool]));
+}
+
 pub trait CertTracerIf: TracerIf {
+    fn accepts_sequence(&self) -> bool {
+        false
+    }
+    fn trace_sequence(&mut self, _path: &dyn InputSequence) {
+        unreachable!("check sequence support before tracing")
+    }
+
     /// Trace cert
     fn trace_cert(&mut self, _c: &McCertificate) {}
 }
@@ -97,6 +111,16 @@ impl Tracer {
     pub fn trace_state(&mut self, prop: usize, state: McState) {
         for t in self.state.iter_mut() {
             t.trace_state(prop, state);
+        }
+    }
+
+    pub(crate) fn accepts_sequence(&self) -> bool {
+        self.cert.iter().all(|t| t.accepts_sequence())
+    }
+
+    pub(crate) fn trace_sequence(&mut self, path: &dyn InputSequence) {
+        for t in &mut self.cert {
+            t.trace_sequence(path);
         }
     }
 

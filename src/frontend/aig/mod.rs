@@ -262,6 +262,16 @@ impl Frontend for AigFrontend {
         (self.ts.clone(), self.ts_symbols.clone())
     }
 
+    fn aig_input_order(&self) -> Option<Vec<Option<usize>>> {
+        let order: GHashMap<_, _> = self.ts.input().enumerate().map(|(i, v)| (v, i)).collect();
+        Some(
+            self.original_inputs
+                .iter()
+                .map(|v| v.map(|v| order[&v]))
+                .collect(),
+        )
+    }
+
     fn bl_certificate(&mut self, cert: McBlCertificate) -> Box<dyn Display> {
         let leaf: GHashSet<Var> = self.ts.input().chain(self.ts.latch()).collect();
         match cert {

@@ -27,6 +27,11 @@ pub trait Frontend: Send {
         panic!("frontend unsupported for wltransys")
     }
 
+    /// Dense input indices in AIGER order. Removed inputs can take either value.
+    fn aig_input_order(&self) -> Option<Vec<Option<usize>>> {
+        None
+    }
+
     fn bl_certificate(&mut self, cert: McBlCertificate) -> Box<dyn Display>;
 
     fn wl_certificate(&mut self, _cert: McWlCertificate) -> Box<dyn Display> {

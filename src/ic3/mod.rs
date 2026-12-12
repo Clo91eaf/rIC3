@@ -23,6 +23,7 @@ use std::{ops::Deref, sync::Arc, time::Instant};
 use utils::Statistic;
 
 mod activity;
+mod affine;
 mod auxv;
 mod block;
 mod bounds;
@@ -652,6 +653,14 @@ impl Engine for IC3 {
             }
         }
         self.extend();
+        if let Some((depth, path)) = self.affine_trace() {
+            info!("IC3 verified a counterexample with affine segments at depth {depth}");
+            let result = McResult::SAT(depth);
+            self.set_result(0, result);
+            self.tracer.trace_sequence(&path);
+            self.finish_progress(result);
+            return self.finish_checking();
+        }
         if let Some(proof) = self.product_proof() {
             info!("IC3 proved a modular product invariant");
             self.strengthened = Some(proof);

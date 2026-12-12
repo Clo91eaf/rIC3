@@ -58,6 +58,49 @@ impl TracerIf for CertTracer {}
 
 #[intertrait::cast_to]
 impl CertTracerIf for CertTracer {
+    fn accepts_sequence(&self) -> bool {
+        self.frontend.lock().unwrap().aig_input_order().is_some()
+    }
+
+    fn trace_sequence(&mut self, path: &dyn rIC3::tracer::InputSequence) {
+        use std::io::{BufWriter, Write};
+        let order = self.frontend.get_mut().unwrap().aig_input_order().unwrap();
+        let write = |out: &mut dyn Write| {
+            let mut out = BufWriter::new(out);
+            writeln!(out, "1\nb0").unwrap();
+            for l in path.initial() {
+                write!(out, "{}", u8::from(l.polarity())).unwrap();
+            }
+            writeln!(out).unwrap();
+            let mut line = vec![b'0'; order.len() + 1];
+            line[order.len()] = b'\n';
+            path.visit(&mut |row| {
+                for (dst, index) in line.iter_mut().zip(&order) {
+                    *dst = b'0' + u8::from(index.is_some_and(|i| row[i]));
+                }
+                out.write_all(&line).unwrap();
+            });
+            writeln!(out, ".").unwrap();
+            out.flush().unwrap();
+        };
+        let tmp;
+        if self.chk.cert.is_some() || self.chk.certify {
+            let dest = if let Some(dest) = &self.chk.cert {
+                dest.as_path()
+            } else {
+                tmp = tempfile::NamedTempFile::new().unwrap();
+                tmp.path()
+            };
+            write(&mut fs::File::create(dest).unwrap());
+            if self.chk.certify {
+                assert!(certificate_check(&self.chk.model, dest));
+            }
+        }
+        if self.chk.cex {
+            write(&mut std::io::stdout().lock());
+        }
+    }
+
     fn trace_cert(&mut self, c: &McCertificate) {
         let is_sat = match c {
             McCertificate::Bl(cert) => cert.is_sat(),
