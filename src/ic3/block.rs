@@ -82,6 +82,9 @@ impl IC3 {
             if self.is_interrupted() {
                 return BlockResult::OverallTimeLimitExceeded;
             }
+            if let Some(depth) = self.probe_cex() {
+                return BlockResult::Failure(depth);
+            }
             let Some(mut po) = self.obligations.pop(self.level()) else {
                 return BlockResult::Success;
             };

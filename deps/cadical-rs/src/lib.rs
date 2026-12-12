@@ -11,6 +11,7 @@ unsafe extern "C" {
     fn cadical_solver_free(s: *mut c_void);
     fn cadical_solver_reserve(s: *mut c_void, max_var: c_int);
     fn cadical_solver_add_clause(s: *mut c_void, clause: *mut c_int, len: c_int);
+    fn cadical_limit_conflicts(s: *mut c_void, conflicts: c_int) -> bool;
     fn cadical_solver_solve(s: *mut c_void, assumps: *mut c_int, len: c_int) -> c_int;
     fn cadical_solver_constrain(s: *mut c_void, constrain: *mut c_int, len: c_int);
     fn cadical_solver_simplify(s: *mut c_void) -> c_int;
@@ -184,6 +185,13 @@ impl Satif for CaDiCaL {
 }
 
 impl CaDiCaL {
+    /// Limit conflicts for this solve only. An exhausted budget returns None.
+    pub fn solve_limited(&mut self, assumptions: &[Lit], conflicts: i32) -> Option<bool> {
+        assert!(conflicts >= 0);
+        assert!(unsafe { cadical_limit_conflicts(self.solver, conflicts) });
+        self.try_solve(assumptions, Vec::new())
+    }
+
     /// Initialize variables through `max_var` in one allocation pass. Call
     /// before loading a large CNF to avoid repeatedly growing solver tables.
     /// Like adding clauses, this may invalidate an existing satisfying model.

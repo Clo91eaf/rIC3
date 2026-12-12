@@ -49,6 +49,11 @@ pub struct IC3Config {
     #[command(flatten)]
     pub preproc: PreprocConfig,
 
+    /// Adapt generalization and bounded counterexample search to the transition system
+    #[arg(long, action = ArgAction::Set, default_value_t = true)]
+    #[serde(default)]
+    pub adaptive: bool,
+
     /// dynamic generalization
     #[arg(long = "dynamic", default_value_t = false)]
     pub dynamic: bool,
@@ -129,6 +134,68 @@ impl Default for IC3Config {
 }
 
 impl IC3Config {
+    fn adapt(&mut self, ts: &Transys) {
+        self.adaptive &= self.end == usize::MAX
+            && self.prop.is_none()
+            && ts.bad.len() == 1
+            && ts.justice.is_empty()
+            && self.ctg
+            && !self.dynamic
+            && !self.mab
+            && !self.inn
+            && !self.pred_prop
+            && !self.abs_trans
+            && !self.abs_cst
+            && self.preproc.preproc
+            && self.preproc.scorr
+            && self.preproc.frts
+            && self.drop_po
+            && self.parent_lemma
+            && !self.ctp
+            && self.preproc.bve
+            && self.ctg_max == 3
+            && self.ctg_limit == 1;
+        if !self.adaptive {
+            return;
+        }
+        let latches = ts.latch.len();
+        let inputs = ts.input.len();
+        let constraints = ts.constraint.len();
+        if constraints > latches {
+            // Lifting a CTG requires justifying every constraint.
+            self.ctg = false;
+        } else if constraints == 0 {
+            if inputs >= 128
+                && (inputs * 4 >= latches * 3
+                    || (ts.init.len() * 4 >= latches * 3 && inputs * 4 >= latches))
+            {
+                // In input-heavy circuits, reason directly about state-only gates.
+                self.inn = true;
+                self.ctg = false;
+            } else if ts.init.len() * 8 < latches {
+                // With a weak initial condition we have fewer literals to keep
+                // cubes disjoint from init. Spend more work blocking CTGs.
+                self.ctg_limit = 15;
+                self.ctg_max = 5;
+                self.drop_po = false;
+            }
+        } else if constraints * 16 > latches {
+            self.abs_cst = true;
+            self.abs_trans = true;
+            self.dynamic = true;
+            self.drop_po = false;
+        }
+        if self.inn || self.abs_cst || latches >= 4096 || (constraints > 0 && inputs * 4 < latches)
+        {
+            self.preproc.scorr = false;
+            self.preproc.frts = false;
+        }
+        debug!(
+            "adaptive IC3: inn={} ctg={} scorr={} frts={}",
+            self.inn, self.ctg, self.preproc.scorr, self.preproc.frts
+        );
+    }
+
     fn validate(&self) {
         assert!(
             !(self.dynamic && self.drop_po),
@@ -265,8 +332,9 @@ impl IC3 {
 }
 
 impl IC3 {
-    pub fn new(cfg: IC3Config, mut ts: Transys, symbols: VarSymbols) -> Self {
+    pub fn new(mut cfg: IC3Config, mut ts: Transys, symbols: VarSymbols) -> Self {
         cfg.validate();
+        cfg.adapt(&ts);
         let ots = ts.clone();
         if let Some(prop) = cfg.prop {
             if !cfg.local_proof {

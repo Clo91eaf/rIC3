@@ -9,10 +9,19 @@ use log::{debug, info};
 use logicrs::{LitVec, Var, satif::Satif};
 use rand::seq::SliceRandom;
 
+// Schedule one query per batch of generalizations. The variable budget
+// bounds the size of the unrolling even on very wide transition systems.
+const PROBE_INTERVAL: usize = 32;
+const FIRST_DEPTH: usize = 5;
+const MAX_DEPTH: usize = 40;
+const MAX_VARS: usize = 500_000;
+const CONFLICT_BUDGET: i32 = 2_000;
+
 pub struct LocalAbs {
     refine: GHashSet<Var>,
     uts: TransysUnroll<Transys>,
-    solver: Box<dyn Satif>,
+    solver: cadical::CaDiCaL,
+    probe_at: usize,
     kslv: usize,
     opt: GHashMap<Var, Var>,
     opt_rev: GHashMap<Var, Var>,
@@ -37,9 +46,9 @@ impl LocalAbs {
         if cfg.abs_cst {
             uts.enable_optional_constraint();
         }
-        let mut solver: Box<dyn Satif> = Box::new(cadical::CaDiCaL::new());
-        uts.load_trans(solver.as_mut(), 0, !cfg.abs_cst);
-        uts.ts.load_init(solver.as_mut());
+        let mut solver = cadical::CaDiCaL::new();
+        uts.load_trans(&mut solver, 0, !cfg.abs_cst);
+        uts.ts.load_init(&mut solver);
         let opt = uts.opt.clone();
         let opt_rev: GHashMap<Var, Var> = opt.iter().map(|(k, v)| (*v, *k)).collect();
         for r in refine.iter() {
@@ -52,6 +61,17 @@ impl LocalAbs {
             uts,
             solver,
             kslv: 0,
+            probe_at: if !cfg.adaptive
+                || cfg.inn
+                || cfg.abs_cst
+                || cfg.abs_trans
+                || ts.constraint.is_empty()
+                || ts.constraint.len() * 16 > ts.latch.len()
+            {
+                usize::MAX
+            } else {
+                PROBE_INTERVAL
+            },
             opt,
             opt_rev,
             foundcex: false,
@@ -62,7 +82,7 @@ impl LocalAbs {
         if !self.foundcex {
             return None;
         }
-        Some(self.uts.cex(self.solver.as_ref()))
+        Some(self.uts.cex(&self.solver))
     }
 
     #[inline]
@@ -84,13 +104,62 @@ impl LocalAbs {
 }
 
 impl IC3 {
+    // Sample exponentially spaced depths when blocking has accumulated work.
+    // A failed or interrupted query says nothing about skipped depths. Only a
+    // concrete trace can terminate IC3, leaving its frames untouched otherwise.
+    pub(super) fn probe_cex(&mut self) -> Option<usize> {
+        if self.statistic.num_mic < self.localabs.probe_at {
+            return None;
+        }
+        let level = self.level();
+        let abs = &mut self.localabs;
+        let depth = (abs.kslv * 2).max(FIRST_DEPTH);
+        abs.probe_at = usize::MAX;
+        // Keep shallow probes even if IC3 advances quickly. Deeper probes
+        // are useful mainly when blocking stalls near the initial states.
+        if (depth > 2 * FIRST_DEPTH && level > FIRST_DEPTH)
+            || depth > MAX_DEPTH
+            || abs.uts.ts.rel.num_var() > MAX_VARS / depth
+        {
+            return None;
+        }
+        abs.uts.unroll_to(depth);
+        for k in abs.kslv + 1..=depth {
+            abs.uts.load_trans(&mut abs.solver, k, true);
+            // On a wide state with few inputs, search for runs of stable
+            // inputs between sampled depths. These equalities only restrict
+            // witness search and must never be used to prove safety.
+            if abs.uts.input.len() * 4 < abs.uts.latch.len()
+                && k > 3
+                && k < depth
+                && !(k - 3).is_multiple_of(16)
+            {
+                for input in abs.uts.input() {
+                    let a = abs.uts.lit_next(input.lit(), k - 1);
+                    let b = abs.uts.lit_next(input.lit(), k);
+                    abs.solver.add_clause(&[a, !b]);
+                    abs.solver.add_clause(&[!a, b]);
+                }
+            }
+        }
+        abs.kslv = depth;
+        let bad = abs.uts.lit_next(abs.uts.ts.bad[0], depth);
+        if abs.solver.solve_limited(&[bad], CONFLICT_BUDGET) == Some(true) {
+            info!("IC3 lookahead found a counterexample at depth {depth}");
+            abs.foundcex = true;
+            return Some(depth);
+        }
+        abs.probe_at = self.statistic.num_mic + PROBE_INTERVAL;
+        None
+    }
+
     pub(super) fn check_cex_by_bmc(&mut self, depth: usize) -> bool {
         debug!("localabs: checking cex by bmc with depth {depth}");
         self.localabs.uts.unroll_to(depth);
         for k in self.localabs.kslv + 1..=depth {
             self.localabs
                 .uts
-                .load_trans(self.localabs.solver.as_mut(), k, !self.cfg.abs_cst);
+                .load_trans(&mut self.localabs.solver, k, !self.cfg.abs_cst);
         }
         self.localabs.kslv = depth;
         let mut assump = LitVec::new();

@@ -53,8 +53,9 @@ fn main() -> io::Result<()> {
         "cargo:rustc-link-search=native={}",
         PathBuf::from(out_dir).join("lib").display()
     );
-    println!("cargo:rustc-link-lib=static=cadical");
+    // Static linkers resolve the wrapper's references from the following archive.
     println!("cargo:rustc-link-lib=static=bindings");
+    println!("cargo:rustc-link-lib=static=cadical");
     link_cxx_stdlib();
     Ok(())
 }

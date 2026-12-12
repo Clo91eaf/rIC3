@@ -57,7 +57,6 @@ pub struct DagCnfSolver {
     pub cfg: Config,
 
     assump: LitVec,
-    constraint: Vec<LitVec>,
 
     statistic: SolverStatistic,
 }
@@ -97,7 +96,6 @@ impl DagCnfSolver {
             prepared_vsids: false,
             constrain_act,
             assump: Default::default(),
-            constraint: Default::default(),
             statistic: Default::default(),
             trivial_unsat: false,
             rng: SmallRng::seed_from_u64(0),
@@ -181,12 +179,15 @@ impl DagCnfSolver {
 
         for mut c in constraint {
             c.push(!self.constrain_act.lit());
-            if let Some(c) = self.simplify_clause(&c) {
+            // Temporary clauses are already owned and are attached only for
+            // this round. Simplify in place before installing their watches.
+            c.sort();
+            if let Some(c) = c.ordered_simp(&self.value) {
                 assert!(!c.is_empty());
                 if c.len() == 1 {
                     return false;
                 }
-                self.add_clause_inner(&c, ClauseKind::Temporary);
+                self.attach_clause(&c, ClauseKind::Temporary);
             }
         }
 
@@ -214,8 +215,8 @@ impl DagCnfSolver {
         domain: impl Iterator<Item = Var>,
         limit: Option<usize>,
     ) -> Option<bool> {
-        self.assump = assump.into();
-        self.constraint = constraint.clone();
+        self.assump.clear();
+        self.assump.extend_from_slice(assump);
         if self.trivial_unsat {
             self.unsat_core.clear();
             return Some(false);

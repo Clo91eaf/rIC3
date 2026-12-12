@@ -55,3 +55,23 @@ fn explicit_drop_po_with_dynamic_is_still_rejected() {
         "{stderr}"
     );
 }
+
+#[test]
+fn aiger_trace_keeps_unused_inputs_in_original_positions() {
+    // Only the middle input drives the latch. The property forces it high
+    // in the first cycle and low in the second.
+    let mut model = tempfile::Builder::new().suffix(".aag").tempfile().unwrap();
+    model
+        .write_all(b"aag 5 3 1 0 1 1\n2\n4\n6\n8 4\n10\n10 8 5\n")
+        .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_ric3"))
+        .arg("check")
+        .arg(model.path())
+        .args(["--ui", "false", "--cex", "ic3"])
+        .env("RUST_LOG", "off")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("1\nb0\n0\n010\n000\n.\n"), "{stdout}");
+}

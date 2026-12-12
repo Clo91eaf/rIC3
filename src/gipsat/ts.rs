@@ -54,12 +54,13 @@ impl TransysSolver {
         strengthen: bool,
         mut constraint: Vec<LitVec>,
     ) -> bool {
-        self.relind = LitVec::from(cube);
+        self.relind.clear();
+        self.relind.extend_from_slice(cube);
         let assump = self.ts.lits_next(cube);
         if strengthen {
             constraint.push(LitVec::from_iter(cube.iter().map(|l| !*l)));
         }
-        !self.dcs.solve_with_constraint(&assump, constraint.clone())
+        !self.dcs.solve_with_constraint(&assump, constraint)
     }
 
     pub fn inductive(&mut self, cube: &[Lit], strengthen: bool) -> bool {

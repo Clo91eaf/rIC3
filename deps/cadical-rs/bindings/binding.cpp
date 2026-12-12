@@ -27,6 +27,10 @@ void cadical_solver_add_clause(void *s, int *clause, int len) {
   slv->add(0);
 }
 
+bool cadical_limit_conflicts(void *s, int conflicts) {
+  return static_cast<Solver *>(s)->limit("conflicts", conflicts);
+}
+
 int cadical_solver_solve(void *s, int *assumps, int len) {
   Solver *slv = (Solver *)s;
   for (int i = 0; i < len; ++i)

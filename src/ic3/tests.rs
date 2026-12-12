@@ -109,3 +109,69 @@ fn bound_does_not_prevent_a_proof() {
         assert_eq!(events.iter().filter(|&&r| r == McResult::UNSAT).count(), 1);
     }
 }
+
+/// A constrained input propagates through a delay line. Each latch stays
+/// in the property cone. There are no short counterexamples to sample.
+fn delay_line(enabled: bool) -> Transys {
+    let mut ts = Transys::new();
+    let input = ts.new_var();
+    ts.add_input(input);
+    ts.constraint.push(input.lit().not_if(!enabled));
+    let mut next = input.lit();
+    for _ in 0..20 {
+        let latch = ts.new_var();
+        ts.add_latch(latch, Some(Lit::FALSE), next);
+        next = latch.lit();
+    }
+    ts.bad.push(next);
+    ts
+}
+
+#[test]
+fn lookahead_preserves_frames_and_returns_a_concrete_trace() {
+    let mut engine = ic3(usize::MAX, false, delay_line(true));
+    engine.extend();
+    for n in 1..=2 {
+        engine.statistic.num_mic = n * 32;
+        assert_eq!(engine.probe_cex(), None);
+        assert_eq!(engine.completed_depth, None);
+        assert_eq!(engine.level(), 0);
+    }
+    engine.statistic.num_mic = 96;
+    assert_eq!(engine.probe_cex(), Some(20));
+    let cex = engine.cex();
+    assert_eq!(cex.len(), 21);
+    let bad = engine.ots.bad[0];
+    assert!(cex.state[20].contains(&bad));
+    for inputs in cex.input {
+        assert!(inputs.contains(&engine.ots.input[0].lit()));
+    }
+}
+
+#[test]
+fn lookahead_respects_constraints_and_explicit_bounds() {
+    for (enabled, end) in [(false, usize::MAX), (true, 10)] {
+        let mut engine = ic3(end, false, delay_line(enabled));
+        engine.extend();
+        for n in 1..=4 {
+            engine.statistic.num_mic = n * 32;
+            assert_eq!(engine.probe_cex(), None);
+        }
+        assert_eq!(engine.result[0], McResult::Unknown(None));
+    }
+}
+
+#[test]
+fn adaptive_search_leaves_explicit_strategies_alone() {
+    for args in [
+        ["ic3", "--adaptive", "false"],
+        ["ic3", "--ctg-limit", "2"],
+        ["ic3", "--end", "10"],
+    ] {
+        let cfg = EngineConfig::parse_from(["", args[0], args[1], args[2]])
+            .into_ic3()
+            .unwrap();
+        let engine = IC3::new(cfg, delay_line(true), VarSymbols::default());
+        assert!(!engine.cfg.adaptive);
+    }
+}

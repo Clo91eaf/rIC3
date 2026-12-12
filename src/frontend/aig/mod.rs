@@ -9,7 +9,7 @@ use giputils::{
     hash::{GHashMap, GHashSet},
 };
 use log::{debug, error, warn};
-use logicrs::{Lbool, Lit, LitVec, Var, VarSymbols};
+use logicrs::{Lit, LitVec, Var, VarSymbols};
 use std::{fmt::Display, path::Path, process::Command};
 
 impl From<&Transys> for Aig {
@@ -146,6 +146,8 @@ pub struct AigFrontend {
     ts: Transys,
     ts_symbols: VarSymbols,
     original_vars: Vec<Var>,
+    // AIGER witnesses include even inputs removed by cone reduction.
+    original_inputs: Vec<Option<Var>>,
 }
 
 impl AigFrontend {
@@ -174,9 +176,17 @@ impl AigFrontend {
             warn!("fairness constraints are ignored when solving the safety property");
             aig.fairness.clear();
         }
+        let inputs = aig.inputs.clone();
         aig.comb_simplify();
         let (aig, coi_map) = aig.coi_simplify();
         let (ts, map) = Transys::from_aig_compact(&aig);
+        let original_inputs = inputs
+            .into_iter()
+            .map(|v| {
+                let refined = coi_map[v];
+                (!refined.is_none()).then(|| map[*refined])
+            })
+            .collect();
         let ts_symbols = VarSymbols::new();
         let mut original_vars = vec![Var::CONST; ts.rel.num_var()];
         for (original, &refined) in coi_map.iter().enumerate() {
@@ -191,6 +201,7 @@ impl AigFrontend {
             ts,
             ts_symbols,
             original_vars,
+            original_inputs,
         }
     }
 
@@ -247,29 +258,20 @@ impl Frontend for AigFrontend {
                 } else {
                     res.push("j0".to_string());
                 }
-                let mut line = String::new();
-                let mut lbstate = Vec::new();
-                for l in cex.state[0].iter() {
-                    lbstate.push(Lbool::from(l.polarity()));
-                    line.push(if l.polarity() { '1' } else { '0' })
-                }
-                res.push(line);
-                let mut line = String::new();
-                for i in cex.input[0].iter() {
-                    line.push(if i.polarity() { '1' } else { '0' })
-                }
-                res.push(line);
-                for c in cex.input[1..].iter() {
-                    let map: GHashMap<Var, bool> =
-                        GHashMap::from_iter(c.iter().map(|l| (l.var(), l.polarity())));
-                    let mut line = String::new();
-                    let mut input = Vec::new();
-                    for l in self.ts.input.iter() {
-                        let r = if let Some(r) = map.get(l) { *r } else { true };
-                        line.push(if r { '1' } else { '0' });
-                        input.push(Lbool::from(r));
+                let bit = |v: bool| if v { '1' } else { '0' };
+                res.push(cex.state[0].iter().map(|l| bit(l.polarity())).collect());
+                let mut values = vec![false; self.ts.rel.num_var()];
+                for input in &cex.input {
+                    values.fill(false);
+                    for lit in input.iter() {
+                        values[usize::from(lit.var())] = lit.polarity();
                     }
-                    res.push(line);
+                    res.push(
+                        self.original_inputs
+                            .iter()
+                            .map(|v| bit(v.is_some_and(|v| values[usize::from(v)])))
+                            .collect(),
+                    );
                 }
                 res.push(".\n".to_string());
                 Box::new(res.join("\n"))
