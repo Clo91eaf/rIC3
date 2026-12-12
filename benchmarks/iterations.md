@@ -29,6 +29,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [9e426b2](results/all-9e426b2-60.csv) | 163 | 243 | 80 | 0 | 87 | 11158.93 | 6279.41 | 1.78× |
 | [fd250e7](results/all-fd250e7-60.csv) | 161 | 244 | 83 | 0 | 86 | 11311.90 | 6319.87 | 1.79× |
 | [7364c86](results/all-7364c86-60.csv) | 161 | 244 | 83 | 0 | 86 | 11226.35 | 6260.51 | 1.79× |
+| [25f4a85](results/all-25f4a85-60.csv) | 163 | 250 | 87 | 0 | 80 | 11187.16 | 5911.96 | 1.89× |
 
 ## Changes after the initial comparison
 
@@ -482,3 +483,27 @@ timed out once on elevator spec3 product19. Times are medians in seconds.
 | minepump spec2 product21 | 3.61 | 3.21 | 2.97 |
 | minepump spec3 product38 | 1.72 | 3.78 | 1.95 |
 | elevator spec3 product19 | 25.84 | 28.39 | 31.66 |
+
+### Register correspondence after reset
+
+`25f4a85` identifies a two-stage reset and simulates the active phase
+to suggest equalities among data registers. It checks entry and uses
+SAT to find violations of preservation. Projecting the violating states
+gives additional proof obligations for IC3 on the original transitions.
+The proof includes the guarded equalities and the strengthening clauses.
+
+All 244 previous solves returned, joined by cal103, cal157, cal188, cal191,
+cal206 and cal211. All six additions passed the nine Certifaiger checks.
+Five have no reference verdict in this dataset. The [certificate audit](results/certificates-25f4a85.csv)
+covers 94 SAT and 156 UNSAT witnesses. The speedups by group were 12.18×,
+4.11×, 1.42× and 1.23×, with 19 and 12 gains in the last two groups.
+The 80 timeouts alone account for 4,800 of the 5,911.96 seconds.
+
+Thirty-four common solves were slower. In [three alternating repeats](results/recheck-25f4a85-60.csv)
+the median times for p581 were 50.24, 28.49 and 38.92 s for baseline,
+adaptive and adaptation off. All three timed out on the last trial.
+For elevator spec3 product19 the medians were 21.66, 38.59 and 23.78 s.
+The last trial timed out on both candidate configurations. The host was
+also running other experiments. The large variation limits comparisons
+between separate runs. Logging showed that sequential correspondence
+dominated the elevator case despite its one-step counterexample.
