@@ -43,6 +43,59 @@ enum Case {
     Possible(Vec<Lit>),
 }
 
+// A core excludes one combination of gate values in *every* predecessor
+// query on this circuit. New targets append gates, changing the frame
+// stride but never the old gate definitions or the latch transitions.
+#[derive(Default)]
+struct Refutations {
+    clauses: Vec<Vec<(usize, Lit)>>,
+}
+
+impl Refutations {
+    fn excludes(&self, stride: usize, vals: &[i8]) -> bool {
+        self.clauses.iter().any(|c| {
+            c.iter().all(|&(frame, l)| {
+                vals[frame * stride + idx(l)] == if l.polarity() { -1 } else { 1 }
+            })
+        })
+    }
+
+    fn record(&mut self, stride: usize, solver: &CaDiCaL, indices: &[usize], assumptions: &[Lit]) {
+        // Only the assumptions on the circuit boundary are eligible.
+        // The sample-specific query below never contributes a clause.
+        let mut c = Vec::new();
+        for (&i, &a) in indices.iter().zip(assumptions) {
+            if solver.unsat_has(a) {
+                c.push((i / stride, Var::new(i % stride).lit().not_if(a.polarity())));
+                if c.len() > 256 {
+                    return;
+                }
+            }
+        }
+        if !c.is_empty() && self.clauses.len() < 2048 {
+            self.clauses.push(c);
+        }
+    }
+
+    // Add prior consequences before elimination, only if the remaining
+    // variables already occur in this query. An empty clause refutes it.
+    fn strengthen(&self, stride: usize, fixed: &[i8], needed: &[bool], cnf: &mut Vec<Vec<Lit>>) {
+        'core: for c in &self.clauses {
+            let mut residual = Vec::new();
+            for &(frame, l) in c {
+                let i = frame * stride + idx(l);
+                let x = Var::new(i).lit().not_if(!l.polarity());
+                match value(fixed, x) {
+                    -1 => (),
+                    0 if needed[i] => residual.push(x),
+                    _ => continue 'core,
+                }
+            }
+            cnf.push(residual);
+        }
+    }
+}
+
 struct Window<'a> {
     ts: &'a Transys,
     stride: usize,
@@ -172,8 +225,17 @@ impl<'a> Window<'a> {
         vals: &[i8],
         groups: &[usize],
         sample: Option<&[Lit]>,
+        mut cache: Option<&mut Refutations>,
         stop: &impl Fn() -> bool,
     ) -> Option<Case> {
+        if cache
+            .as_ref()
+            .is_some_and(|c| c.excludes(self.stride, vals))
+        {
+            return Some(Case::Excluded);
+        }
+        let mut indices = vec![];
+        let mut boundary = vec![];
         let mut solver = CaDiCaL::new();
         solver.new_var_to(Var::CONST);
         solver.add_clause(&[Lit::TRUE]);
@@ -214,15 +276,25 @@ impl<'a> Window<'a> {
                         let a = self.at(l, i / self.stride);
                         match value(vals, a) {
                             1 => continue 'clause,
-                            0 => clause.push(a),
+                            b if b == 0 || cache.is_some() => clause.push(a),
                             _ => (),
                         }
                     }
                     for l in &mut clause {
                         let j = idx(*l);
                         let x = map[j].get_or_insert_with(|| {
-                            stack.push(j);
-                            solver.new_var().lit()
+                            let x = solver.new_var().lit();
+                            if vals[j] == 0 {
+                                stack.push(j);
+                            } else {
+                                // Keep false literals in retained clauses and
+                                // pass their assignments as assumptions. Thus
+                                // every permanent clause is an original gate
+                                // clause, independent of this case.
+                                indices.push(j);
+                                boundary.push(x.not_if(vals[j] < 0));
+                            }
+                            x
                         });
                         *l = x.not_if(!l.polarity());
                     }
@@ -239,7 +311,10 @@ impl<'a> Window<'a> {
                 break;
             };
             if previous.is_some_and(|last| solver.num_var() > last + 500) {
-                if solver.solve_limited(&[], 2000) == Some(false) {
+                if solver.solve_limited(&boundary, 2000) == Some(false) {
+                    if let Some(c) = cache.as_mut() {
+                        c.record(self.stride, &solver, &indices, &boundary);
+                    }
                     return Some(Case::Excluded);
                 }
                 previous = Some(solver.num_var());
@@ -248,7 +323,10 @@ impl<'a> Window<'a> {
             open[group] = true;
             stack = std::mem::take(&mut queues[group]);
         }
-        if !solver.solve_limited(&[], 100_000)? {
+        if !solver.solve_limited(&boundary, 100_000)? {
+            if let Some(c) = cache {
+                c.record(self.stride, &solver, &indices, &boundary);
+            }
             return Some(Case::Excluded);
         }
         let Some(sample) = sample else {
@@ -271,7 +349,8 @@ impl<'a> Window<'a> {
                 _ => (),
             }
         }
-        if solver.solve_limited(&assumptions, 100_000)? {
+        boundary.extend_from_slice(&assumptions);
+        if solver.solve_limited(&boundary, 100_000)? {
             return None;
         }
         let core = assumptions
@@ -297,7 +376,10 @@ impl<'a> Window<'a> {
             }
             let old = vals[idx(bad)];
             set(&mut vals, bad);
-            if !matches!(self.check_case(&vals, &[], None, stop)?, Case::Excluded) {
+            if !matches!(
+                self.check_case(&vals, &[], None, None, stop)?,
+                Case::Excluded
+            ) {
                 return None;
             }
             vals[idx(bad)] = old;
@@ -345,13 +427,19 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
     }
     let window = Window::new(ts);
 
-    let n = enumerate(&window, Query::TwoSteps, &stop, |vals, groups| {
-        matches!(
-            window.check_case(vals, groups, None, &stop)?,
-            Case::Excluded
-        )
-        .then_some(usize::MAX)
-    })?;
+    let n = enumerate(
+        &window,
+        Query::TwoSteps,
+        &stop,
+        &mut Refutations::default(),
+        |vals, groups, _| {
+            matches!(
+                window.check_case(vals, groups, None, None, &stop)?,
+                Case::Excluded
+            )
+            .then_some(usize::MAX)
+        },
+    )?;
     window.base(2, &stop)?;
     Some(n)
 }
@@ -362,7 +450,8 @@ fn enumerate(
     window: &Window,
     query: Query,
     stop: &impl Fn() -> bool,
-    mut cover: impl FnMut(&[i8], &[usize]) -> Option<usize>,
+    cache: &mut Refutations,
+    mut cover: impl FnMut(&[i8], &[usize], &mut Refutations) -> Option<usize>,
 ) -> Option<usize> {
     let (mut cnf, guards, groups) = window.abstraction(query);
     // Reuse unit consequences common to all branches. Keep the original
@@ -392,6 +481,7 @@ fn enumerate(
         }
         true
     });
+    cache.strengthen(window.stride, &fixed, &needed, &mut cnf);
     drop(needed);
 
     let mut solver = CaDiCaL::new();
@@ -449,7 +539,7 @@ fn enumerate(
             set(&mut vals, g.not_if(!b));
         }
         propagate(&cnf, &mut vals)?;
-        block.truncate(cover(&vals, &groups)?);
+        block.truncate(cover(&vals, &groups, cache)?);
         solver.add_clause(&block);
     }
     None
@@ -458,6 +548,65 @@ fn enumerate(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn core_keeps_frame_and_sign_after_new_targets_are_appended() {
+        let mut ts = Transys::new();
+        let input = ts.new_var();
+        ts.add_input(input);
+        let q = ts.new_var();
+        ts.add_latch(q, None, !input.lit());
+        let gate = ts.rel.new_and([q.lit(), input.lit()]);
+        let mut cache = Refutations::default();
+        let old = Window::new(&ts);
+        let mut vals = vec![0; 2 * old.stride];
+        set(&mut vals, input.lit());
+        set(&mut vals, old.at(gate, 1));
+        assert!(matches!(
+            old.check_case(&vals, &[], None, Some(&mut cache), &|| false),
+            Some(Case::Excluded)
+        ));
+        assert_eq!(cache.clauses.len(), 1);
+        ts.rel.new_or([q.lit(), input.lit()]);
+        let next = Window::new(&ts);
+        let out = next.at(gate, 1);
+        assert_ne!(idx(out), vals.len() - 1);
+        let mut fixed = vec![0; 2 * next.stride];
+        set(&mut fixed, input.lit());
+        let mut cnf = vec![];
+        let mut needed = vec![false; fixed.len()];
+        needed[idx(out)] = true;
+        cache.strengthen(next.stride, &fixed, &needed, &mut cnf);
+        assert_eq!(cnf, vec![vec![!out]]);
+        for a in [-1, 0, 1] {
+            for b in [-1, 0, 1] {
+                fixed[idx(input.lit())] = a;
+                fixed[idx(out)] = b;
+                assert_eq!(cache.excludes(next.stride, &fixed), a == 1 && b == 1);
+            }
+        }
+    }
+
+    #[test]
+    fn sample_conflicts_are_never_cached_as_unconditional_clauses() {
+        let mut ts = Transys::new();
+        let x = ts.new_var();
+        let y = ts.new_var();
+        ts.add_latch(x, None, x.lit());
+        ts.add_latch(y, None, y.lit());
+        let both = ts.rel.new_and([x.lit(), y.lit()]);
+        let window = Window::new(&ts);
+        let mut vals = vec![0; 2 * window.stride];
+        set(&mut vals, both);
+        let mut cache = Refutations::default();
+        let result = window.check_case(&vals, &[], Some(&[!x.lit()]), Some(&mut cache), &|| false);
+        assert!(matches!(result, Some(Case::Possible(c)) if c == vec![!x.lit()]));
+        assert!(cache.clauses.is_empty());
+        assert!(matches!(
+            window.check_case(&vals, &[], None, Some(&mut cache), &|| false),
+            Some(Case::Possible(c)) if c.is_empty()
+        ));
+    }
 
     #[test]
     fn require_both_initial_steps_and_every_control_case() {

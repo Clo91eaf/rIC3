@@ -2,7 +2,7 @@
 //! time. Every possible predecessor is included in the next set. A spurious
 //! predecessor can make the base case fail, never prove a false invariant.
 use super::super::Prop;
-use super::{Case, Query, Window, enumerate, value};
+use super::{Case, Query, Refutations, Window, enumerate, value};
 use crate::{
     BlProof,
     transys::{Transys, TransysIf},
@@ -122,6 +122,7 @@ impl Samples {
         let mut proof = ts.clone();
         let mut queue = VecDeque::from([ts.bad[0]]);
         let guards = &self.predicates;
+        let mut cache = Refutations::default();
         for step in 0..32 {
             if stop() {
                 return None;
@@ -136,10 +137,10 @@ impl Samples {
                 predicates: guards,
             };
             let mut found = BTreeSet::new();
-            let cases = enumerate(&window, query, &stop, |vals, groups| {
+            let cases = enumerate(&window, query, &stop, &mut cache, |vals, groups, cache| {
                 let row: Vec<_> = guards.iter().map(|&l| value(vals, l) > 0).collect();
                 let sample = self.rows.get(&row).map(|(_, bits)| bits.as_slice());
-                match window.check_case(vals, groups, sample, &stop)? {
+                match window.check_case(vals, groups, sample, Some(cache), &stop)? {
                     Case::Excluded => Some(usize::MAX),
                     Case::Possible(core) => {
                         // A whole row covers every input. If the restriction
