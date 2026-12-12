@@ -30,6 +30,7 @@ mod cofactor;
 mod cycle;
 mod explicit;
 mod frame;
+mod group;
 mod guided;
 pub(crate) use guided::build;
 mod induction;
@@ -502,6 +503,9 @@ impl IC3 {
         let rng = StdRng::seed_from_u64(cfg.rseed);
         let statistic = Statistic::default();
         let (mut ts, mut rst) = ts.preproc(&cfg.preproc, rst);
+        if cfg.adaptive && !cfg.inn && !cfg.preproc.scorr {
+            group::reduce(&mut ts, &mut rst);
+        }
         let wide_probe = (cfg.adaptive
             && cfg.inn
             && !ts.constraint.is_empty()
