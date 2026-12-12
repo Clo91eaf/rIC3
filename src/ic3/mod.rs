@@ -286,6 +286,7 @@ pub struct IC3 {
     cofactor: Option<BlProof>,
     reachable: Option<Vec<Vec<Lit>>>,
     retry: Option<(usize, Retry)>,
+    down_at_extend: usize,
     ots: Transys,
     rst: Restore,
     auxiliary_var: Vec<Var>,
@@ -381,6 +382,7 @@ impl IC3 {
     }
 
     fn extend(&mut self) {
+        self.down_at_extend = self.statistic.num_down;
         let nl = self.solvers.len();
         debug!("extending IC3 to level {nl}");
         if let Some(predprop) = self.predprop.as_mut() {
@@ -498,6 +500,7 @@ impl IC3 {
             cofactor: None,
             reachable: None,
             retry,
+            down_at_extend: 0,
             auxiliary_var: Vec::new(),
             ots,
             rst,

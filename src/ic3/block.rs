@@ -86,10 +86,12 @@ impl IC3 {
             if self.is_interrupted() {
                 return BlockResult::OverallTimeLimitExceeded;
             }
-            if self
-                .retry
-                .is_some_and(|(at, _)| self.statistic.num_mic >= at)
-            {
+            // A single frame can consume most of the retry on wide cubes.
+            // Bound the total literal deletion attempts since the last extension.
+            if self.retry.is_some_and(|(at, _)| {
+                self.statistic.num_mic >= at
+                    || (self.cfg.inn && self.statistic.num_down - self.down_at_extend >= 8192)
+            }) {
                 return BlockResult::Restart;
             }
             if let Some(depth) = self.probe_cex() {
