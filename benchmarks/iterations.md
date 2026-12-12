@@ -40,6 +40,8 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [3913ba1](results/all-3913ba1-60.csv) | 160 | 251 | 94 | 3 | 76 | 11299.51 | 5870.72 | 1.92× |
 | [bdedf8f](results/all-bdedf8f-60.csv) | 157 | 256 | 99 | 0 | 74 | 11525.04 | 5689.53 | 2.03× |
 | [1d160e5](results/all-1d160e5-60.csv) | 162 | 260 | 98 | 0 | 70 | 11207.87 | 5228.38 | 2.14× |
+| [fa5d0bb](results/all-fa5d0bb-60.csv) | 160 | 256 | 96 | 0 | 74 | 11437.68 | 5645.46 | 2.03× |
+| [0be24b7](results/all-0be24b7-60.csv) | 162 | 261 | 99 | 0 | 69 | 11363.02 | 5379.91 | 2.11× |
 
 ## Changes after the initial comparison
 
@@ -719,3 +721,44 @@ three qualified for [repeats](results/recheck-1d160e5-60.csv).
 Collision took 0.99 vs 1.01 s, cal86 took 4.93 vs 5.34 s and p581
 took 43.04 vs 60.00 s. The latter timed out twice on both the candidate
 and the candidate with adaptation disabled, and once on the baseline.
+
+### Returning to synchronization points
+
+`fa5d0bb` includes the bounded return proof. If two controllers can
+progress at different rates, the proof checks that all executions from
+a synchronization point stay safe and return to one within the bound.
+The certificate records the intermediate states and inputs. This
+established safety for [gcd_2_4](witnesses/README.md) and diffeq_1_4.
+The version also tries contextual generalization on a concrete retry
+after prolonged blocking at depth 12 or deeper.
+
+The [audit](results/certificates-fa5d0bb.csv) covers 98 SAT and 158 UNSAT
+answers. Group ratios were 8.26×, 3.78×, 1.62× and 1.31× with 24 and 16
+extra solves in the last two groups. Excluding mann gives 1.73×.
+Of 46 slower common solves, 15 qualified for [rechecks](results/recheck-fa5d0bb-60.csv).
+Fourteen were output miters and 13 of these still had higher medians.
+For example, miter 471 took 3.07 vs 7.16 s. A new probe can spend time
+trying a long return proof before a cheaper controller proof succeeds.
+
+Six solves from `1d160e5` timed out here. In [three further pairs](results/history-recheck-fa5d0bb-60.csv)
+per model, the new binary solved all six on every attempt. For p568,
+p581, p608, p667 and initial-output miters 10 and 82 the medians in
+seconds were 42.85 vs 37.36, 29.06 vs 29.58, 15.83 vs 17.44,
+27.87 vs 19.79, 30.02 vs 34.27 and 29.20 vs 26.04 respectively.
+These repeats are diagnostic. The table charges all six timeouts.
+
+### Reusing failed pushes
+
+`0be24b7` remembers the predecessor of a failed push on small circuits.
+The solver can skip a retry if the same predecessor satisfies every new
+clause in the frame. The [audit](results/certificates-0be24b7.csv)
+covers 98 SAT and 163 UNSAT answers. The four ratios were 8.78×, 4.47×,
+1.65× and 1.33×, with 24 and 18 gains in the two hardest groups. The
+ratio without mann was 1.80×. The total remains slower than `1d160e5`.
+
+Of 45 slower common solves, 12 qualified for [rechecks](results/recheck-0be24b7-60.csv).
+All 11 flagged output miters had higher medians. For example, miter 410
+went from 5.67 to 11.73 s. The remaining model, minepump product21,
+took 1.02 vs 1.07 s. The only solve lost relative to `1d160e5` was p568.
+It finished on both versions in all [three pairs](results/history-recheck-0be24b7-60.csv)
+with medians of 38.52 vs 47.55 s.

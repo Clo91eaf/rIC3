@@ -1,0 +1,109 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,base,,UNSAT,1.0201931010233238
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,new,,UNSAT,1.0716064150910825
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,off,--adaptive false,UNSAT,0.7728025130927563
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,new,,UNSAT,0.9766744499793276
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,off,--adaptive false,UNSAT,0.9288676140131429
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,base,,UNSAT,1.2351418429752812
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,off,--adaptive false,UNSAT,0.9476280640810728
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,base,,UNSAT,0.8022941009839997
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,new,,UNSAT,1.1270344980293885
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,0,new,,UNSAT,2.0458812969736755
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,0,off,--adaptive false,UNSAT,0.9056222410872579
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,0,base,,UNSAT,0.8976290579885244
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,1,off,--adaptive false,UNSAT,0.9413474670145661
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,1,base,,UNSAT,1.0792620570864528
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,1,new,,UNSAT,2.0527409840142354
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,2,base,,UNSAT,0.9221401989925653
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,2,new,,UNSAT,1.997095145052299
+2025/hkust/benchmarks_output_btor2_example_156_miter_miter.aig,2,off,--adaptive false,UNSAT,0.9928808799013495
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,0,off,--adaptive false,UNSAT,1.691694785025902
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,0,base,,UNSAT,1.6049049409339204
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,0,new,,UNSAT,3.3228491640184075
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,1,base,,UNSAT,1.8511096820002422
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,1,new,,UNSAT,3.785506233922206
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,1,off,--adaptive false,UNSAT,2.0640026699984446
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,2,new,,UNSAT,4.094239476020448
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,2,off,--adaptive false,UNSAT,1.6891898419708014
+2025/hkust/benchmarks_output_btor2_example_230_miter_miter.aig,2,base,,UNSAT,1.7506916880374774
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,0,base,,UNSAT,0.747664975002408
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,0,new,,UNSAT,1.8317985190078616
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,0,off,--adaptive false,UNSAT,0.6935673499247059
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,1,new,,UNSAT,2.3249787830282003
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,1,off,--adaptive false,UNSAT,0.7264510630629957
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,1,base,,UNSAT,0.7070498580578715
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,2,off,--adaptive false,UNSAT,0.7071941220201552
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,2,base,,UNSAT,0.6883028419688344
+2025/hkust/benchmarks_output_btor2_example_23_miter_miter.aig,2,new,,UNSAT,1.823565774015151
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,0,new,,UNSAT,2.9240670381113887
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,0,off,--adaptive false,UNSAT,0.6683974280022085
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,0,base,,UNSAT,0.7458720370195806
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,1,off,--adaptive false,UNSAT,0.6767301149666309
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,1,base,,UNSAT,0.6944821750512347
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,1,new,,UNSAT,3.668684476055205
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,2,base,,UNSAT,0.6720521290553734
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,2,new,,UNSAT,2.792106365901418
+2025/hkust/benchmarks_output_btor2_example_301_miter_miter.aig,2,off,--adaptive false,UNSAT,0.726633541053161
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,0,off,--adaptive false,UNSAT,0.3305967269698158
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,0,base,,UNSAT,0.3352873099502176
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,0,new,,UNSAT,1.262588448007591
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,1,base,,UNSAT,0.39050415891688317
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,1,new,,UNSAT,1.6067997630452737
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,1,off,--adaptive false,UNSAT,0.35463709000032395
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,2,new,,UNSAT,1.5598382831085473
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,2,off,--adaptive false,UNSAT,0.38373770902398974
+2025/hkust/benchmarks_output_btor2_example_309_miter_miter.aig,2,base,,UNSAT,0.3965472929412499
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,0,base,,UNSAT,0.31021985900588334
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,0,new,,UNSAT,1.2499673609854653
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,0,off,--adaptive false,UNSAT,0.33608708204701543
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,1,new,,UNSAT,1.1557070709532127
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,1,off,--adaptive false,UNSAT,0.3473153120139614
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,1,base,,UNSAT,0.37607136997394264
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,2,off,--adaptive false,UNSAT,0.3651830459712073
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,2,base,,UNSAT,0.40799687802791595
+2025/hkust/benchmarks_output_btor2_example_320_miter_miter.aig,2,new,,UNSAT,1.3928837119601667
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,0,new,,UNSAT,4.389075654093176
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,0,off,--adaptive false,UNSAT,1.839449689956382
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,0,base,,UNSAT,1.7385311260586604
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,1,off,--adaptive false,UNSAT,1.7447017959784716
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,1,base,,UNSAT,1.9283259559888393
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,1,new,,UNSAT,6.412367001990788
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,2,base,,UNSAT,1.4054413619451225
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,2,new,,UNSAT,5.24527746392414
+2025/hkust/benchmarks_output_btor2_example_401_miter_miter.aig,2,off,--adaptive false,UNSAT,1.7417518250877038
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,0,off,--adaptive false,UNSAT,5.641750616021454
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,0,base,,UNSAT,7.0350006830412894
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,0,new,,UNSAT,23.496507051982917
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,1,base,,UNSAT,5.6738488000119105
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,1,new,,UNSAT,11.731370413093828
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,1,off,--adaptive false,UNSAT,5.260623357025906
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,2,new,,UNSAT,10.898592351004481
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,2,off,--adaptive false,UNSAT,4.906826657941565
+2025/hkust/benchmarks_output_btor2_example_410_miter_miter.aig,2,base,,UNSAT,5.147784280008636
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,0,base,,UNSAT,3.306280129007064
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,0,new,,UNSAT,11.26013898209203
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,0,off,--adaptive false,UNSAT,4.285974732018076
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,1,new,,UNSAT,13.3665406369837
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,1,off,--adaptive false,UNSAT,4.447992553003132
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,1,base,,UNSAT,4.465487879002467
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,2,off,--adaptive false,UNSAT,4.015467367949896
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,2,base,,UNSAT,3.3269289099844173
+2025/hkust/benchmarks_output_btor2_example_471_miter_miter.aig,2,new,,UNSAT,8.360858162981458
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,0,new,,UNSAT,11.595921460888349
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,0,off,--adaptive false,UNSAT,4.872677323059179
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,0,base,,UNSAT,4.65050977608189
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,1,off,--adaptive false,UNSAT,5.113699886016548
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,1,base,,UNSAT,4.8793939258903265
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,1,new,,UNSAT,9.444935675011948
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,2,base,,UNSAT,4.526663394994102
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,2,new,,UNSAT,8.648912072996609
+2025/hkust/benchmarks_output_btor2_example_57_miter_miter.aig,2,off,--adaptive false,UNSAT,4.268492256989703
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,0,off,--adaptive false,UNSAT,1.502657599048689
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,0,base,,UNSAT,1.8385971148964018
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,0,new,,UNSAT,5.798029168974608
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,1,base,,UNSAT,1.365937032038346
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,1,new,,UNSAT,3.8333451258949935
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,1,off,--adaptive false,UNSAT,2.472650171024725
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,2,new,,UNSAT,9.536357354954816
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,2,off,--adaptive false,UNSAT,1.8038880859967321
+2025/hkust/benchmarks_output_btor2_example_85_miter_miter.aig,2,base,,UNSAT,1.8106115199625492
