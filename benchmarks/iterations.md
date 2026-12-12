@@ -16,6 +16,8 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [3851c61](results/all-3851c61-60.csv) | 162 | 214 | 53 | 1 | 115 | 11192.11 | 7625.07 | 1.47× |
 | [f5087bc](results/all-f5087bc-60.csv) | 159 | 217 | 58 | 0 | 113 | 11367.40 | 7561.26 | 1.50× |
 | [5c6c436](results/all-5c6c436-60.csv) | 162 | 221 | 60 | 1 | 108 | 11152.09 | 7283.60 | 1.53× |
+| [1c892f6](results/all-1c892f6-60.csv) | 163 | 226 | 64 | 1 | 103 | 11169.81 | 7082.59 | 1.58× |
+| [a55135a](results/all-a55135a-60.csv) | 166 | 228 | 63 | 1 | 101 | 11018.90 | 6893.47 | 1.60× |
 
 ## Changes after the initial comparison
 
@@ -215,10 +217,9 @@ obligations were discharged by ABC, including the updated proof for
 The [manifest](results/certificates-5c6c436.csv) covers all 82 SAT and
 139 UNSAT answers. Of these, 220 regenerated certificates were identical
 to previously verified certificates on the same models. The remaining
-answer, `Problem10_label21`, is marked `direct_induction_4`. Certifaiger
-discharged eight obligations. The Transition check was still pending when
-these results were recorded, so the hash for this row identifies the
-generated witness only. We confirmed the answer separately by translating
+proof, for `Problem10_label21`, passed all nine Certifaiger checks.
+The Transition obligation alone took about 1,617 s outside the timed run.
+We also confirmed the answer separately by translating
 the original AIGER circuit directly into five SAT queries. Kissat found
 no first violation at depths 0 through 3 and no violation at depth 4
 from an arbitrary starting state with four safe frames. All queries
@@ -230,3 +231,36 @@ model="$data/bitlevel/safety/2025/sosylab/safety-func/eca-rers2012/Problem10_lab
 "$certifaiger/bin/aigtoaig" "$model" original.aag
 python3 -B benchmarks/check_induction.py original.aag "$certifaiger/bin/kissat" 4
 ```
+
+## Relational inputs and retries
+
+`1c892f6` looks for cycles in weakly initialized transition systems.
+It samples one input word and lets SAT choose the remaining inputs.
+The solver checks any proposed trace on the original circuit. This
+found four depth-18 counterexamples in the Problem14 family. On large
+register arrays the retry with internal signals now allows limited
+counterexample generalization. This recovered `p608` and solved `p667`.
+
+`a55135a` also samples paths that preserve a candidate validity bit and
+reserves simulation lanes for single input pulses. These found concrete
+traces for `prodbin-ll_unwindbound10` and `geo1-u_valuebound100`.
+Regenerated certificates matched verified witnesses byte for byte on
+222 of the [226 answers for 1c892f6](results/certificates-1c892f6.csv)
+and all [228 answers for a55135a](results/certificates-a55135a.csv).
+The four new witnesses passed Certifaiger.
+
+| Published time | Models | Both solved | New only | Baseline only | Neither | Slower on common solves | Speedup for a55135a |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ≤1 s | 126 | 120 | 6 | 0 | 0 | 21 | 13.23× |
+| >1 to 60 s | 98 | 45 | 42 | 1 | 10 | 6 | 3.22× |
+| >60 s | 50 | 0 | 12 | 0 | 38 | 0 | 1.24× |
+| Unsolved | 56 | 0 | 3 | 0 | 53 | 0 | 1.06× |
+
+We reran each lost solve and each slowdown of at least 20% and 0.5 s
+three times per configuration. Both [1c892f6](results/recheck-1c892f6-60.csv)
+and [a55135a](results/recheck-a55135a-60.csv) lost only `p581`. Its
+median rose from 33.14 to 59.78 s and from 24.62 to 43.50 s respectively.
+Each candidate timed out once in the three repeats. Disabling adaptation
+brought the medians back to 34.96 and 25.85 s. No other flagged model met
+both slowdown thresholds on the medians. Smaller regressions remain,
+including `qflexpress_divfive-p39` at 0.45 to 0.77 s on the latter run.
