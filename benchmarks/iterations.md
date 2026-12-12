@@ -20,6 +20,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [a55135a](results/all-a55135a-60.csv) | 166 | 228 | 63 | 1 | 101 | 11018.90 | 6893.47 | 1.60× |
 | [c7efa62](results/all-c7efa62-60.csv) | 168 | 230 | 62 | 0 | 100 | 10969.36 | 6776.90 | 1.62× |
 | [ceb2bf1](results/all-ceb2bf1-60.csv) | 163 | 231 | 68 | 0 | 99 | 11050.54 | 6800.29 | 1.63× |
+| [bf3de48](results/all-bf3de48-60.csv) | 164 | 232 | 68 | 0 | 98 | 11106.00 | 6890.43 | 1.61× |
 
 ## Changes after the initial comparison
 
@@ -298,3 +299,22 @@ with adaptation disabled. This warrants further investigation.
 The candidate's total rose by 23.39 s between these runs, while the
 paired baseline rose by 81.18 s. The change in the rounded speedup
 alone does not establish an improvement between the two candidates.
+
+`bf3de48` groups states with identical data and mutually reachable control
+settings. It searches these regions backwards and reconstructs a concrete
+path, including control transitions. The new solve was `level_73` in 8.04 s.
+It had no published answer. Independent replay validated its 5,375-step
+trace. The [certificate log](results/certificates-bf3de48.csv) covers 89 SAT
+and 143 UNSAT results. The 231 other certificates matched previous checks.
+The two hardest published time groups gained 13 and 5 solves, at 1.25×
+and 1.09× respectively. Total time increased by 90.14 s from the preceding
+run despite the extra solve. Of 41 slower common solves, four crossed both
+slowdown thresholds. Three [paired repeats](results/recheck-bf3de48-60.csv)
+gave the following medians in seconds.
+
+| Model | Baseline | Adaptive | Adaptation off |
+| --- | ---: | ---: | ---: |
+| bakery.3.prop1-func-interl | 2.32 | 2.77 | 2.96 |
+| qflexpress_divfive-p65 | 2.48 | 3.18 | 2.37 |
+| a19-p13 | 3.24 | 3.69 | 3.50 |
+| cv32e40x-p567 | 17.55 | 26.64 | 21.49 |
