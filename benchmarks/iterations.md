@@ -44,6 +44,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [0be24b7](results/all-0be24b7-60.csv) | 162 | 261 | 99 | 0 | 69 | 11363.02 | 5379.91 | 2.11× |
 | [20cc4dd](results/all-20cc4dd-60.csv) | 163 | 263 | 100 | 0 | 67 | 11193.42 | 5034.23 | 2.22× |
 | [1bed30a](results/all-1bed30a-60.csv) | 161 | 263 | 102 | 0 | 67 | 11198.28 | 5025.08 | 2.23× |
+| [fbde732](results/all-fbde732-60.csv) | 161 | 263 | 102 | 0 | 67 | 11241.84 | 5016.80 | 2.24× |
 
 ## Changes after the initial comparison
 
@@ -805,3 +806,19 @@ Compared to `20cc4dd`, ponylink was gained and p568 timed out. Both
 versions solved p568 in all [three repeats](results/history-recheck-1bed30a-60.csv)
 with medians of 42.12 vs 43.53 s. These small changes in the total are
 within the variation seen on a single near-cutoff model.
+
+### Slicing phase-local logic and replaying sweep counterexamples
+
+`fbde732` computes constants per phase before walking the cone backwards.
+It reuses SAT counterexamples to reject additional equivalence candidates
+in the same sweep. The solved set was unchanged. The [audit](results/certificates-fbde732.csv)
+covers 99 SAT and 164 UNSAT answers. The four ratios were 13.13×,
+5.05×, 1.80× and 1.36×, with 26 and 18 gains in the last two groups.
+Removing mann left a 1.92× speedup. The 161 common solves sped up 4.57×.
+
+Of the 29 slower common solves, five triggered [rechecks](results/recheck-fbde732-60.csv).
+Median times rose on brp2.3 (9.94 to 12.23 s) and minepump products
+25 and 38 (0.74 to 0.91 s and 1.17 to 1.44 s). Disabling adaptation
+gave 8.31, 0.59 and 0.76 s respectively. Product24 improved on repeat.
+On p581 the median rose from 40.15 to 41.02 s and the candidate timed
+out once in three trials. That solve remains sensitive to load.
