@@ -1,6 +1,7 @@
 //! Preserve correlations spanning several phases. Auxiliary latches sample
 //! only the inputs and entry state needed to predict live data registers.
 //! Idle cycles overwrite the samples, so the last idle state is unconstrained.
+mod shared;
 use super::{BlProof, Builder, GHashMap, Lit, Ring, Satif, Transys, TransysIf, Var, get};
 use rand::{RngExt, SeedableRng, rngs::SmallRng};
 
@@ -97,8 +98,20 @@ impl Ring {
                     fixed.push(v.lit().not_if(!value));
                 } else {
                     logic.push(v);
-                    for &d in ts.rel.dep(v) {
-                        cone[usize::from(d)] = true;
+                    // A disabled product needs only its controlling
+                    // constant. Do not sample dead inputs from other factors.
+                    for c in &ts.rel[v] {
+                        let (&out, args) = c.as_slice().split_last()?;
+                        if !out.polarity() {
+                            continue;
+                        }
+                        if let Some(x) = args.iter().find(|&&x| get(&map, x) == Lit::TRUE) {
+                            cone[usize::from(x.var())] = true;
+                        } else {
+                            for &x in args {
+                                cone[usize::from(x.var())] = true;
+                            }
+                        }
                     }
                 }
             }
@@ -242,7 +255,8 @@ impl Examples {
 }
 
 // A random signature only nominates a replacement. Every nonstructural
-// replacement must pass both implications in the incremental solver.
+// replacement must pass both implications in the incremental solver
+// or match exactly under all assignments to a shared logic cut.
 fn sweep(aig: &aig::Aig, stop: &impl Fn() -> bool) -> bool {
     let root = aig.bads[0];
     let n = aig.nodes.len();
@@ -265,6 +279,7 @@ fn sweep(aig: &aig::Aig, stop: &impl Fn() -> bool) -> bool {
     let mut examples = Examples::new();
     signs.insert(bits[0], Lit::FALSE);
     let mut attempts = 0;
+    let mut shared = shared::Sweep::default();
     let mut collisions = GHashMap::default();
     let mut ands = GHashMap::default();
     for i in 1..n {
@@ -339,11 +354,15 @@ fn sweep(aig: &aig::Aig, stop: &impl Fn() -> bool) -> bool {
                         examples.record(&solver);
                         return false;
                     }
-                    None => return false,
+                    None => return shared.equivalent(&examples.gates, x, y, stop),
                 }
             }
             true
         });
+        if let Some(y) = equivalent {
+            solver.add_clause(&[x, !y]);
+            solver.add_clause(&[!x, y]);
+        }
         rep[i] = equivalent.unwrap_or_else(|| {
             signs.insert(sig, x);
             x
