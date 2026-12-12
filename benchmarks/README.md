@@ -8,7 +8,7 @@ run locally with `ric3 check MODEL --ui false ic3`. The sample favors models
 solved quickly by the competition configuration and was used to tune the
 heuristics. A short-budget comparison covers all 330 models.
 
-See the [60-second full comparison and regression analysis](regressions.md)
+See the [latest full runs](iterations.md) and the [initial regression analysis](regressions.md)
 for the longer run, individual losses and follow-up experiments.
 
 ## Measurements
