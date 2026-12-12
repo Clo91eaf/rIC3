@@ -50,6 +50,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [c3066e1](results/all-c3066e1-60.csv) | 162 | 265 | 103 | 0 | 65 | 11108.70 | 4797.50 | 2.32× |
 | [042694b](results/all-042694b-60.csv) | 156 | 262 | 106 | 0 | 68 | 11609.47 | 5569.67 | 2.08× |
 | [c40b9b5](results/all-c40b9b5-60.csv) | 164 | 267 | 103 | 0 | 63 | 11102.31 | 4643.66 | 2.39× |
+| [101bc09](results/all-101bc09-60.csv) | 162 | 268 | 106 | 0 | 62 | 11164.41 | 4724.48 | 2.36× |
 
 ## Changes after the initial comparison
 
@@ -943,3 +944,25 @@ were 2.08, 6.90 and 2.56 s.
 The 10× budget was 1110.23 s. The 63 timeouts alone cost 3780 s.
 Even with negligible solve times at least 45 more timeouts would have
 to become solves.
+
+### Equal input registers with different output enables
+
+`101bc09` strengthens the predecessor check with 64 pairs of register
+equalities on mul1. The next-state equalities must hold under every
+control valuation, including the case where only one output updates.
+The [mul1 witness](witnesses/README.md) is identical to the one generated
+by this release. The [audit](results/certificates-101bc09.csv) covers
+99 SAT and 169 UNSAT answers. The independent checker verified the 322
+substitutions in the induction miter and all eight control cases.
+
+All 267 solves of `c40b9b5` returned, and mul1 finished in 2.10 s.
+Despite the additional solve, aggregate speedup fell from 2.39× to
+2.36×. The four group ratios were 14.62×, 5.23×, 1.80× and 1.51×.
+The two hardest groups gained 26 and 22 solves. Excluding mann gives
+2.03×. The 62 timeouts cost 3720 s against a 10× budget of 1116.44 s.
+
+26 common solves were slower and three triggered [rechecks](results/recheck-101bc09-60.csv).
+Median times rose from 1.02 to 1.16 s for collision.1 and from 0.58 to
+1.17 s for minepump product24. The third, butterfly ck1 p428, went
+from 1.06 to 1.04 s. With adaptation off, the medians were 1.34,
+1.10 and 1.17 s respectively.
