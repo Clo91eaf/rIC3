@@ -164,21 +164,24 @@ pub fn check(mut chk: CheckConfig, cfg: EngineConfig) -> anyhow::Result<()> {
     let tui = chk.ui.then(|| UiRenderer::new(cfg.as_ref())).flatten();
     let mut frontend = frontend_from_model(&chk.model)?;
     let is_portfolio = cfg.is_portfolio();
-    let mut engine: Box<dyn Engine> = match cfg.clone() {
-        EngineConfig::Portfolio(pcfg) => {
-            let (ts, symbols) = frontend.ts();
-            info!("origin ts has {}", ts.statistic());
-            Box::new(Portfolio::new(ts, symbols, pcfg)?)
-        }
-        _ if cfg.is_wl() => {
-            let (wts, _symbols) = frontend.wts();
-            create_wl_engine(cfg.clone(), wts)
-        }
-        _ => {
-            let (ts, symbols) = frontend.ts();
-            info!("origin ts has {}", ts.statistic());
-            create_bl_engine(cfg.clone(), ts, symbols)
-        }
+    let (mut engine, frontend): (Box<dyn Engine>, _) = if !is_portfolio && cfg.is_wl() {
+        let (wts, _symbols) = frontend.wts();
+        (
+            create_wl_engine(cfg.clone(), wts),
+            chk.need_cert().then_some(frontend),
+        )
+    } else {
+        let ((ts, symbols), frontend) = if chk.need_cert() {
+            (frontend.ts(), Some(frontend))
+        } else {
+            (frontend.into_ts(), None)
+        };
+        info!("origin ts has {}", ts.statistic());
+        let engine: Box<dyn Engine> = match cfg.clone() {
+            EngineConfig::Portfolio(pcfg) => Box::new(Portfolio::new(ts, symbols, pcfg)?),
+            _ => create_bl_engine(cfg.clone(), ts, symbols),
+        };
+        (engine, frontend)
     };
 
     if !is_portfolio {
@@ -191,7 +194,7 @@ pub fn check(mut chk: CheckConfig, cfg: EngineConfig) -> anyhow::Result<()> {
         engine.set_ui(tui);
     }
     engine.add_tracer(Box::new(ResultTracer));
-    if chk.need_cert() {
+    if let Some(frontend) = frontend {
         engine.add_tracer(Box::new(CertTracer {
             frontend: Mutex::new(frontend),
             chk,

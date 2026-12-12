@@ -262,6 +262,10 @@ impl Frontend for AigFrontend {
         (self.ts.clone(), self.ts_symbols.clone())
     }
 
+    fn into_ts(self: Box<Self>) -> (Transys, VarSymbols) {
+        (self.ts, self.ts_symbols)
+    }
+
     fn aig_input_order(&self) -> Option<Vec<Option<usize>>> {
         let order: GHashMap<_, _> = self.ts.input().enumerate().map(|(i, v)| (v, i)).collect();
         Some(

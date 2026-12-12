@@ -23,6 +23,12 @@ pub mod btor;
 pub trait Frontend: Send {
     fn ts(&mut self) -> (Transys, VarSymbols);
 
+    /// Transfer the relation when the caller has no later use for the
+    /// frontend, for example when no certificate has been requested.
+    fn into_ts(mut self: Box<Self>) -> (Transys, VarSymbols) {
+        self.ts()
+    }
+
     fn wts(&mut self) -> (WlTransys, WlTsSymbol) {
         panic!("frontend unsupported for wltransys")
     }

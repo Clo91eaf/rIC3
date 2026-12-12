@@ -1,6 +1,7 @@
 use crate::Aig;
 use giputils::gvec::Gvec;
-use logicrs::{DagCnf, LitVvec, Var};
+use giputils::hash::GHashMap;
+use logicrs::{DagCnf, Lit, LitFixedVec, LitVvec, Var};
 
 impl Aig {
     #[inline]
@@ -95,53 +96,48 @@ impl Aig {
 
         let mut absorbed = Gvec::from(vec![false; self.num_nodes() as _]);
         let mut relations = Vec::new();
+        let mut cache = Patterns::default();
         for i in self.nodes_range().rev() {
             if !self.nodes[i].is_and() || !refs[i] || absorbed[i] {
                 continue;
             }
             let n = Var(i);
-            let mut rel = self.gate_cnf(n);
-            let rel_lits = rel.num_lit();
+            let parent = self.gate(n);
             if uses[i] == 0 {
-                for dep in relation_deps(&rel, n) {
+                for dep in parent.deps() {
                     uses[*dep] -= 1;
                 }
                 continue;
             }
-            let dependencies = relation_deps(&rel, n);
-            for &child in dependencies.iter().rev() {
+            let mut binding = None;
+            for child in parent.deps().rev() {
                 if uses[*child] != 1 || !self.nodes[*child].is_and() {
                     continue;
                 }
-                let definition = self.gate_cnf(child);
-                let next = inline_gate(&rel, child, &definition);
-                if next.num_lit() <= rel_lits + definition.num_lit() {
-                    for &dep in &dependencies {
+                let def = self.gate(child);
+                let candidate = cache.bind(n, parent, Some((child, def)));
+                if cache.patterns[candidate.pattern].accepted {
+                    for dep in parent.deps().chain(def.deps()) {
                         uses[*dep] -= 1;
                     }
-                    for dep in relation_deps(&definition, child) {
-                        uses[*dep] -= 1;
-                    }
-                    for dep in relation_deps(&next, n) {
+                    for dep in candidate.deps(&cache) {
                         uses[*dep] += 1;
                     }
-                    rel = next;
+                    binding = Some(candidate);
                     absorbed[*child] = true;
                     break;
                 }
             }
-            relations.push((n, rel));
+            relations.push(binding.unwrap_or_else(|| cache.bind(n, parent, None)));
         }
 
         // Resolution can remove dependencies altogether (e.g. equal mux
         // branches). Recompute reachability before assigning dense numbers.
         refs = self.get_root_refs();
-        for (n, rel) in &relations {
-            if refs[**n] {
-                for l in rel.iter().flatten() {
-                    if l.var() != *n {
-                        refs[*l.var()] = true;
-                    }
+        for binding in &relations {
+            if refs[*binding.output()] {
+                for dep in binding.deps(&cache) {
+                    refs[*dep] = true;
                 }
             }
         }
@@ -155,37 +151,152 @@ impl Aig {
         }
         let mut ans = DagCnf::new();
         ans.new_var_to(Var::new(count));
-        for (n, mut rel) in relations.into_iter().rev() {
-            if !refs[*n] {
-                continue;
+        for binding in relations.into_iter().rev() {
+            if refs[*binding.output()] {
+                binding.emit(&cache, &map, &mut ans);
             }
-            for clause in rel.iter_mut() {
-                for l in clause.iter_mut() {
-                    *l = l.map_var(|v| {
-                        let mapped = map[*v];
-                        assert!(v.is_constant() || !mapped.is_constant());
-                        mapped
-                    });
-                }
-            }
-            ans.add_rel_owned(map[*n], rel);
         }
         (ans, map)
     }
 
-    fn gate_cnf(&self, n: Var) -> LitVvec {
-        let mut rel = if let Some((x, y)) = self.is_xor(n) {
-            LitVvec::cnf_xor(n.lit(), x, y)
+    fn gate(&self, n: Var) -> Gate {
+        if let Some((x, y)) = self.is_xor(n) {
+            Gate::Xor(x, y)
         } else if let Some((c, t, e)) = self.is_ite(n) {
-            LitVvec::cnf_ite(n.lit(), c, t, e)
+            Gate::Ite(c, t, e)
         } else {
             let (a, b) = self.nodes[*n].fanin();
-            LitVvec::cnf_and(n.lit(), &[a, b])
+            Gate::And(a, b)
+        }
+    }
+}
+
+// The local resolution problem contains one parent and at most one
+// private child. Its CNF depends on the gate types, operand polarities,
+// equality and ordering of variables, not on absolute variable numbers.
+#[derive(Clone, Copy, Eq, PartialEq, Hash)]
+enum Gate {
+    And(Lit, Lit),
+    Xor(Lit, Lit),
+    Ite(Lit, Lit, Lit),
+}
+impl Gate {
+    fn map(self, mut f: impl FnMut(Lit) -> Lit) -> Self {
+        match self {
+            Self::And(a, b) => Self::And(f(a), f(b)),
+            Self::Xor(a, b) => Self::Xor(f(a), f(b)),
+            Self::Ite(c, t, e) => Self::Ite(f(c), f(t), f(e)),
+        }
+    }
+    fn deps(self) -> impl DoubleEndedIterator<Item = Var> {
+        let mut vars = match self {
+            Self::And(a, b) | Self::Xor(a, b) => [a.var(), b.var(), Var::NONE],
+            Self::Ite(c, t, e) => [c.var(), t.var(), e.var()],
+        };
+        vars.sort_unstable();
+        (0..3).filter_map(move |i| {
+            (vars[i] != Var::NONE && (i == 0 || vars[i] != vars[i - 1])).then_some(vars[i])
+        })
+    }
+    fn cnf(self, n: Var) -> LitVvec {
+        let mut rel = match self {
+            Self::And(a, b) => LitVvec::cnf_and(n.lit(), &[a, b]),
+            Self::Xor(a, b) => LitVvec::cnf_xor(n.lit(), a, b),
+            Self::Ite(c, t, e) => LitVvec::cnf_ite(n.lit(), c, t, e),
         };
         for clause in rel.iter_mut() {
             clause.sort_unstable();
         }
         rel
+    }
+}
+
+const OUTPUT: Var = Var(7);
+struct Binding {
+    vars: [Var; 8],
+    pattern: usize,
+}
+struct Pattern {
+    clauses: LitVvec,
+    deps: Vec<Var>,
+    accepted: bool,
+}
+#[derive(Default)]
+struct Patterns {
+    index: GHashMap<(Gate, Option<(Var, Gate)>), usize>,
+    patterns: Vec<Pattern>,
+}
+impl Patterns {
+    fn bind(&mut self, output: Var, parent: Gate, child: Option<(Var, Gate)>) -> Binding {
+        let mut vars = [Var::NONE; 8];
+        vars[0] = Var::CONST;
+        vars[7] = output;
+        let mut end = 1;
+        for v in parent
+            .deps()
+            .chain(child.into_iter().flat_map(|(_, g)| g.deps()))
+        {
+            if !vars[..end].contains(&v) {
+                vars[end] = v;
+                end += 1;
+            }
+        }
+        vars[1..end].sort_unstable();
+        let slot = |v: Var| Var::new(vars[..end].iter().position(|&x| x == v).unwrap());
+        let rename = |l: Lit| l.map_var(slot);
+        let key = (
+            parent.map(rename),
+            child.map(|(v, g)| (slot(v), g.map(rename))),
+        );
+        let pattern = *self.index.entry(key).or_insert_with(|| {
+            let mut clauses = key.0.cnf(OUTPUT);
+            let mut accepted = true;
+            if let Some((v, g)) = key.1 {
+                let def = g.cnf(v);
+                let next = inline_gate(&clauses, v, &def);
+                accepted = next.num_lit() <= clauses.num_lit() + def.num_lit();
+                clauses = next;
+            }
+            let deps = relation_deps(&clauses, OUTPUT);
+            let id = self.patterns.len();
+            self.patterns.push(Pattern {
+                clauses,
+                deps,
+                accepted,
+            });
+            id
+        });
+        Binding { vars, pattern }
+    }
+}
+
+impl Binding {
+    fn deps<'a>(&'a self, cache: &'a Patterns) -> impl Iterator<Item = Var> + 'a {
+        cache.patterns[self.pattern]
+            .deps
+            .iter()
+            .map(|v| self.vars[usize::from(*v)])
+    }
+    fn output(&self) -> Var {
+        self.vars[7]
+    }
+    fn emit(&self, cache: &Patterns, map: &Gvec<Var>, ans: &mut DagCnf) {
+        let clauses = &cache.patterns[self.pattern].clauses;
+        let rel = clauses.iter().map(|clause| {
+            // Resolving two clauses of at most three literals removes
+            // one pivot from each.
+            let mut lits = [Lit::FALSE; 4];
+            for (i, &l) in clause.iter().enumerate() {
+                lits[i] = l.map_var(|v| {
+                    let original = self.vars[usize::from(v)];
+                    let mapped = map[*original];
+                    assert!(original.is_constant() || !mapped.is_constant());
+                    mapped
+                });
+            }
+            LitFixedVec::from(&lits[..clause.len()])
+        });
+        ans.add_rel_owned(map[*self.output()], rel);
     }
 }
 
@@ -222,4 +333,63 @@ fn inline_gate(parent: &LitVvec, child: Var, definition: &LitVvec) -> LitVvec {
     }
     result.subsume_simplify();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Exercise private children with repeated inputs, equal and opposite
+    // mux branches, constants, permutations and shared descendants. The
+    // compact relation must encode exactly one output for each assignment.
+    #[test]
+    fn resolved_patterns_preserve_all_gate_values() {
+        let mut aig = Aig::new();
+        let x = aig.new_input().lit();
+        let y = aig.new_input().lit();
+        let z = aig.new_input().lit();
+        for a in [x, !x, y, !y, z, !z, Lit::FALSE, Lit::TRUE] {
+            for b in [x, !x, y, !y, z, !z] {
+                let c = aig.trivial_new_and_node(x, a);
+                let d = aig.trivial_new_and_node(!x, b);
+                let mux = aig.trivial_new_and_node(!c, !d);
+                let e = aig.trivial_new_and_node(!mux, y);
+                let out = aig.trivial_new_and_node(e, !z);
+                aig.outputs.push(out);
+            }
+        }
+        let (rel, map) = aig.cnf_compact();
+        for bits in 0..8 {
+            let mut values = vec![false; aig.num_nodes() as usize];
+            let mut dense = vec![false; rel.num_var()];
+            for (j, &input) in aig.inputs.iter().enumerate() {
+                values[usize::from(input)] = bits >> j & 1 != 0;
+            }
+            let bit = |l: Lit, vals: &[bool]| vals[usize::from(l.var())] == l.polarity();
+            for i in aig.nodes_range() {
+                if aig.nodes[i].is_and() {
+                    let (a, b) = aig.nodes[i].fanin();
+                    values[i as usize] = bit(a, &values) && bit(b, &values);
+                }
+                let v = map[i];
+                if v.is_constant() {
+                    continue;
+                }
+                let expected = values[i as usize];
+                let slot = usize::from(v);
+                if !rel[v].is_empty() {
+                    for value in [false, true] {
+                        dense[slot] = value;
+                        let ok = rel[v].iter().all(|c| c.iter().any(|&l| bit(l, &dense)));
+                        assert_eq!(ok, value == expected);
+                    }
+                }
+                dense[slot] = expected;
+            }
+            for &out in &aig.outputs {
+                assert!(!map[*out.var()].is_constant());
+                assert_eq!(bit(out, &values), bit(out.map_var(|v| map[*v]), &dense));
+            }
+        }
+    }
 }
