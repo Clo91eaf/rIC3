@@ -82,6 +82,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [10678a9](results/all-10678a9-60.csv) | 162 | 291 | 129 | 0 | 39 | 11173.41 | 3616.69 | 3.09× |
 | [4ebc070](results/all-4ebc070-60.csv) | 167 | 294 | 127 | 0 | 36 | 11004.46 | 3376.03 | 3.26× |
 | [71dc724](results/all-71dc724-60.csv) | 164 | 294 | 130 | 0 | 36 | 11135.04 | 3494.89 | 3.19× |
+| [eb74706](results/all-eb74706-60.csv) | 165 | 295 | 130 | 0 | 35 | 11067.12 | 3340.62 | 3.31× |
 
 ## Changes after the initial comparison
 
@@ -1698,3 +1699,30 @@ Of [15 cases slower than 036f363](results/recheck-all-71dc724-60.csv),
 six had higher medians on repetition. Their positive differences summed
 to 0.049 s, with loopv3 the largest at 0.019 s. The bakery.3 and cal86
 medians fell from 2.16 to 2.03 s and from 4.24 to 3.93 s.
+
+## Simulating through delayed input constraints (eb74706)
+
+[The full run](results/all-eb74706-60.csv) retained all 165 baseline solves
+and all 294 solves from 71dc724. The 126 development cases sped up by 17.16×,
+the other 204 by 3.14×, and the 106 hard cases by 2.24× with 71 solved.
+The 35 timeouts cost 2100 s, and the 295 solved cases cost 1240.62 s.
+The 10× target allows 1106.71 s in total. The
+[103 counterexamples and 192 proofs](results/certificates-eb74706.csv)
+passed the audit.
+
+A state constraint can make an input illegal one step after it is chosen.
+Sampling the input again at that point cannot repair the path. The
+simulator now evaluates small next-state cones for state-only constraints
+and resamples rejected lanes before advancing. An extra check of the final
+successor can miss terminal counterexamples. The search only proposes
+traces, and the original system checks each step.
+
+Ridecore took 3.97 s and produced a counterexample at depth 17.
+In [three alternating repeats](results/delayed-recheck-eb74706-60.csv)
+it went from three timeouts to a median of 3.89 s.
+Problem05_label49+token_ring.06 timed out in both full runs.
+The repeats all finished, with medians of 26.32 and 24.21 s.
+Of [12 cases slower than the baseline](results/recheck-all-eb74706-60.csv),
+seven retained higher medians and their positive differences summed to
+0.037 s. [cal86](results/recheck-eb74706-60.csv) went from 4.71 versus 5.80 s
+in the full run to 4.12 versus 3.80 s in the repeats.

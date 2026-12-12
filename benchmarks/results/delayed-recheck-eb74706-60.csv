@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2019/mann/unknown/ridecore.aig,0,base,,TIMEOUT,60
+2019/mann/unknown/ridecore.aig,0,new,,SAT,4.161200596019626
+2019/mann/unknown/ridecore.aig,1,new,,SAT,3.8877428349805996
+2019/mann/unknown/ridecore.aig,1,base,,TIMEOUT,60
+2019/mann/unknown/ridecore.aig,2,base,,TIMEOUT,60
+2019/mann/unknown/ridecore.aig,2,new,,SAT,3.149124992080033
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,new,,UNSAT,25.105905096046627
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,base,,UNSAT,23.090158671955578
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,base,,UNSAT,26.32305039803032
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,new,,UNSAT,24.20007521205116
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,new,,UNSAT,24.213911397964694
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,base,,UNSAT,26.681251939968206
