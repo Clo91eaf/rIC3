@@ -125,6 +125,15 @@ impl IC3 {
     // A failed or interrupted query says nothing about skipped depths. Only a
     // concrete trace can terminate IC3, leaving its frames untouched otherwise.
     pub(super) fn probe_cex(&mut self) -> Option<usize> {
+        if self.level() >= 16
+            && let Some(cone) = self.wide_probe.take()
+            && let Some(trace) = self.wide_lookahead(*cone, 25)
+        {
+            let depth = trace.len() - 1;
+            info!("IC3 lookahead replayed a wide circuit at depth {depth}");
+            self.simulated = Some(trace);
+            return Some(depth);
+        }
         // Defer a longer unrolling on small relations until normal
         // generalization has had a chance to settle easy properties.
         if self.localabs.probe_small && self.statistic.num_mic >= 512 {
@@ -398,4 +407,77 @@ impl IC3 {
         }
         None
     }
+}
+
+// Internal signals can enlarge a deep unrolling substantially. Reuse
+// the cone saved before introducing internal signals, then try an unrestricted input sequence
+// several frames past the current frontier. Skip inconclusive queries.
+impl IC3 {
+    fn wide_lookahead(&self, ts: Transys, depth: usize) -> Option<BlCex> {
+        use super::sim::Simulation;
+        use rand::{RngExt, SeedableRng, rngs::StdRng};
+        let mut ts = ts.remove_dep();
+        ts.assert_constraint();
+        let mut unroll = TransysUnroll::new(&ts);
+        let mut solver = kissat::Kissat::new();
+        solver.set_seed(StdRng::seed_from_u64(self.cfg.rseed).random());
+        ts.load_init(&mut solver);
+        unroll.unroll_to(depth);
+        for k in 0..=depth {
+            if self.is_interrupted() {
+                return None;
+            }
+            unroll.load_trans(&mut solver, k, true);
+        }
+        solver.add_clause(&[unroll.lit_next(ts.bad[0], depth)]);
+        if !solver.solve_bounded(100_000, || self.is_interrupted())? {
+            return None;
+        }
+        let trace = self.rst.restore_cex(&unroll.cex(&solver));
+        drop(solver);
+        // Restoring the cone omits irrelevant inputs and initial latches.
+        // Fill them and simulate forward, checking the original constraints.
+        let mut bits = vec![0; self.ots.rel.num_var()];
+        for l in trace.state[0].iter() {
+            bits[usize::from(l.var())] = u64::from(l.polarity());
+        }
+        let initial: Vec<_> = self
+            .ots
+            .latch()
+            .map(|v| {
+                let x = bits[usize::from(v)];
+                match self.ots.init(v) {
+                    Some(l) => Some(u64::from(l.try_constant()?)),
+                    None => Some(x),
+                }
+            })
+            .collect::<Option<_>>()?;
+        let mut inputs = vec![];
+        for frame in trace.input.iter() {
+            for l in frame.iter() {
+                bits[usize::from(l.var())] = u64::from(l.polarity());
+            }
+            inputs.push(self.ots.input().map(|v| bits[usize::from(v)]).collect());
+        }
+        Simulation::new(&self.ots).replay(&initial, &inputs, 1)
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn wide_probe_replays_a_trace_with_omitted_latches() {
+    use logicrs::{Lit, VarSymbols};
+    let mut ts = Transys::new();
+    let x = ts.new_var();
+    let y = ts.new_var();
+    let unused = ts.new_var();
+    ts.add_latch(x, Some(Lit::FALSE), !x.lit());
+    ts.add_latch(y, Some(Lit::FALSE), x.lit());
+    ts.add_latch(unused, Some(Lit::TRUE), unused.lit());
+    ts.bad.push(y.lit());
+    let solver = IC3::new(IC3Config::default(), ts, VarSymbols::default());
+    assert!(solver.wide_lookahead((*solver.ts).clone(), 1).is_none());
+    let path = solver.wide_lookahead((*solver.ts).clone(), 2).unwrap();
+    assert_eq!(path.len(), 3);
+    assert_eq!(path.replay_complete(&solver.ots, true), Some(0));
 }

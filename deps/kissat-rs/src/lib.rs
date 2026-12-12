@@ -10,6 +10,12 @@ unsafe extern "C" {
     fn kissat_value(s: *mut c_void, lit: c_int) -> c_int;
     fn kissat_set_option(s: *mut c_void, op: *mut c_char, v: c_int) -> c_int;
     fn kissat_terminate(s: *mut c_void);
+    fn kissat_set_conflict_limit(s: *mut c_void, limit: u32);
+    fn kissat_set_terminate(
+        s: *mut c_void,
+        state: *mut c_void,
+        callback: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
+    );
 }
 
 fn lit_to_kissat_lit(lit: &Lit) -> i32 {
@@ -122,6 +128,38 @@ impl Satif for Kissat {
 }
 
 impl Kissat {
+    /// Run one non-incremental query on the calling thread. Kissat calls
+    /// the cancellation predicate synchronously during this solve.
+    pub fn solve_bounded<F: Fn() -> bool>(&mut self, limit: u32, stop: F) -> Option<bool> {
+        unsafe extern "C" fn poll<F: Fn() -> bool>(data: *mut c_void) -> c_int {
+            // SAFETY: the predicate lives through the call below and is
+            // unregistered before solve_bounded returns.
+            let stop = unsafe { &*data.cast::<F>() };
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(stop)).unwrap_or(true) as c_int
+        }
+        if stop() {
+            return None;
+        }
+        // SAFETY: the solver is exclusively borrowed and the callback
+        // cannot outlive its stack-allocated state.
+        let code = unsafe {
+            kissat_set_conflict_limit(self.solver, limit);
+            kissat_set_terminate(
+                self.solver,
+                std::ptr::from_ref(&stop).cast_mut().cast(),
+                Some(poll::<F>),
+            );
+            let result = kissat_solve(self.solver);
+            kissat_set_terminate(self.solver, std::ptr::null_mut(), None);
+            result
+        };
+        match code {
+            10 => Some(true),
+            20 => Some(false),
+            _ => None,
+        }
+    }
+
     pub fn terminate(&mut self) {
         unsafe { kissat_terminate(self.solver) }
     }
@@ -176,4 +214,19 @@ fn test() {
     } else {
         panic!()
     }
+}
+
+#[test]
+fn bounded_queries_distinguish_cancellation_and_inconsistency() {
+    let mut solver = Kissat::new();
+    let x = solver.new_var().lit();
+    solver.add_clause(&[x]);
+    assert_eq!(solver.solve_bounded(100, || true), None);
+    assert_eq!(solver.solve_bounded(100, || false), Some(true));
+    assert_eq!(solver.sat_value(x), Some(true));
+    let mut solver = Kissat::new();
+    let x = solver.new_var().lit();
+    solver.add_clause(&[x]);
+    solver.add_clause(&[!x]);
+    assert_eq!(solver.solve_bounded(100, || false), Some(false));
 }

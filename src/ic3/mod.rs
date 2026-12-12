@@ -220,7 +220,10 @@ impl IC3Config {
                 && inputs * 4 < latches
                 && (latches > 2048 || inputs * 16 < latches || constraints * 64 >= latches))
         {
-            self.preproc.scorr = false;
+            // On small input-heavy cones, merging equivalent state bits
+            // before abstraction costs little. Avoid the same pass on wide
+            // datapaths where it changes the order of expensive refinements.
+            self.preproc.scorr = self.abs_cst && inputs * 3 >= latches && ts.rel.num_var() <= 1024;
             self.preproc.frts = false;
         }
         debug!(
@@ -290,6 +293,7 @@ pub struct IC3 {
     reachable: Option<Vec<Vec<Lit>>>,
     retry: Option<(usize, Retry)>,
     down_at_extend: usize,
+    wide_probe: Option<Box<Transys>>,
     ots: Transys,
     rst: Restore,
     auxiliary_var: Vec<Var>,
@@ -458,6 +462,13 @@ impl IC3 {
         let rng = StdRng::seed_from_u64(cfg.rseed);
         let statistic = Statistic::default();
         let (mut ts, mut rst) = ts.preproc(&cfg.preproc, rst);
+        let wide_probe = (cfg.adaptive
+            && cfg.inn
+            && !ts.constraint.is_empty()
+            && ts.latch.len() >= 8192
+            && ts.rel.num_var() <= 50_000
+            && ts.init.values().all(|l| l.try_constant().is_some()))
+        .then(|| Box::new(ts.clone()));
         ts.remove_gate_init(&mut rst);
         let ts_top_lv = ts.rel.level();
         if cfg.inn {
@@ -504,6 +515,7 @@ impl IC3 {
             reachable: None,
             retry,
             down_at_extend: 0,
+            wide_probe,
             auxiliary_var: Vec::new(),
             ots,
             rst,
