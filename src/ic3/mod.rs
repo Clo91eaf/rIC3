@@ -762,7 +762,6 @@ impl Engine for IC3 {
         if let Some(proof) = self
             .explicit_proof()
             .or_else(|| self.word_partition_proof())
-            .or_else(|| self.occupancy_proof())
             .or_else(|| self.cofactor_proof())
             .or_else(|| self.ternary_proof())
             .or_else(|| self.cut_proof())
@@ -782,6 +781,7 @@ impl Engine for IC3 {
             return self.finish_with_result(McResult::UNSAT);
         }
         self.render_progress();
+        let mut occupancy_pending = self.cfg.adaptive && !self.ots.constraint.is_empty();
         'frames: loop {
             let depth = self.level() + usize::from(self.predprop.is_some());
             if self.completed_depth.is_none_or(|d| depth > d) {
@@ -790,6 +790,15 @@ impl Engine for IC3 {
             let start = Instant::now();
             debug!("blocking phase begin");
             loop {
+                // Cheap properties often share a counter with hard ones.
+                // Let ordinary blocking finish them before building a second model.
+                if occupancy_pending && self.statistic.num_down >= 1024 {
+                    occupancy_pending = false;
+                    if let Some(proof) = self.occupancy_proof() {
+                        self.strengthened = Some(proof);
+                        return self.finish_with_result(McResult::UNSAT);
+                    }
+                }
                 let terminal = match self.block(None) {
                     BlockResult::Restart => {
                         self.statistic.block.overall_time += start.elapsed();

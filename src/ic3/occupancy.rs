@@ -1,6 +1,8 @@
 //! Recover a counter as a sum of small differences. The learned equations
 //! only guide an auxiliary IC3 search. Check its proposed invariant against
 //! the original transition relation before returning a proof.
+mod track;
+
 use super::{
     IC3, IC3Config,
     sim::{evaluate, read},
@@ -205,6 +207,7 @@ fn verify(
     slots: &[Slot],
     cubes: Vec<LitVec>,
     err: Var,
+    predicates: &[(Var, Lit)],
     stop: &impl Fn() -> bool,
 ) -> Option<BlProof> {
     let (count, invalid) = total(&mut proof, slots, false);
@@ -216,21 +219,34 @@ fn verify(
                 .new_xor(v.lit(), count.get(i).copied().unwrap_or(Lit::FALSE)),
         );
     }
-    for cube in cubes {
-        if cube
-            .iter()
-            .any(|l| !l.var().is_constant() && l.var() != err && !proof.latch.contains(&l.var()))
-        {
-            return None;
-        }
-        errors.push(proof.rel.new_and(cube.iter().map(|&l| {
-            if l.var() == err {
-                Lit::constant(!l.polarity())
-            } else {
-                l
+    // I(s) = exists flags. All true flags hold in s and no learned
+    // cube is active. Enumerate just four possible valuations.
+    let mut rejected = vec![];
+    for mask in 0..1usize << predicates.len() {
+        let mut failed = Vec::new();
+        for (i, &(_, pred)) in predicates.iter().enumerate() {
+            if mask >> i & 1 == 1 {
+                failed.push(!pred);
             }
-        })));
+        }
+        for cube in &cubes {
+            let mut terms = Vec::new();
+            for &l in cube.iter() {
+                if l.var() == err {
+                    terms.push(Lit::constant(!l.polarity()));
+                } else if let Some(i) = predicates.iter().position(|&(v, _)| l.var() == v) {
+                    terms.push(Lit::constant((mask >> i & 1 == 1) == l.polarity()));
+                } else if l.var().is_constant() || proof.latch.contains(&l.var()) {
+                    terms.push(l);
+                } else {
+                    return None;
+                }
+            }
+            failed.push(proof.rel.new_and(terms));
+        }
+        rejected.push(proof.rel.new_or(failed));
     }
+    errors.push(proof.rel.new_and(rejected));
     let bad = proof.rel.new_or(errors);
     proof.bad[0] = bad;
     let mut base = cadical::CaDiCaL::new();
@@ -250,24 +266,15 @@ fn verify(
     Some(BlProof::new(proof))
 }
 
-// Rebuild the affected cones with the sum in place of the counter. An
-// extra latch reports disagreements on transitions into legal states.
-// It is false when lifting cubes. The final check includes every original
-// counter bit, including high bits absent from the projected search.
-fn project(ts: &Transys, word: &[Var], slots: &[Slot]) -> Option<(Transys, Var)> {
-    let mut w = ts.clone();
-    let (count, invalid) = total(&mut w, slots, false);
-    let mut map: Vec<_> = (0..ts.rel.num_var()).map(|i| Var::new(i).lit()).collect();
-    for (j, &v) in word.iter().enumerate() {
-        map[usize::from(v)] = count.get(j).copied().unwrap_or(Lit::FALSE);
-    }
+fn rebuild(ts: &Transys, w: &mut Transys, map: &mut [Lit]) -> Option<()> {
     let remap = |map: &[Lit], l: Lit| map[usize::from(l.var())].not_if(!l.polarity());
     for (v, cs) in ts.rel.iter().skip(1) {
-        if ts
-            .rel
-            .dep(v)
-            .iter()
-            .all(|&x| map[usize::from(x)] == x.lit())
+        if map[usize::from(v)] != v.lit()
+            || ts
+                .rel
+                .dep(v)
+                .iter()
+                .all(|&x| map[usize::from(x)] == x.lit())
         {
             continue;
         }
@@ -278,13 +285,37 @@ fn project(ts: &Transys, word: &[Var], slots: &[Slot]) -> Option<(Transys, Var)>
                 return None;
             }
             if out.polarity() {
-                on.push(w.rel.new_and(args.iter().map(|&x| !remap(&map, x))));
+                on.push(w.rel.new_and(args.iter().map(|&x| !remap(map, x))));
             }
         }
         map[usize::from(v)] = w.rel.new_or(on);
     }
-    for l in w.next.values_mut() {
-        *l = remap(&map, *l);
+    Some(())
+}
+
+// Rebuild the affected cones with the sum in place of the counter. An
+// extra latch reports disagreements on transitions into legal states.
+// It is false when lifting cubes. The final check includes every original
+// counter bit, including high bits absent from the projected search.
+fn project(
+    ts: &Transys,
+    word: &[Var],
+    slots: &[Slot],
+) -> Option<(Transys, Var, Option<track::Track>)> {
+    let mut w = ts.clone();
+    let (count, invalid) = total(&mut w, slots, false);
+    let mut map: Vec<_> = (0..ts.rel.num_var()).map(|i| Var::new(i).lit()).collect();
+    for (j, &v) in word.iter().enumerate() {
+        map[usize::from(v)] = count.get(j).copied().unwrap_or(Lit::FALSE);
+    }
+    let tracker = track::bank(ts).and_then(|bank| bank.track(ts, &mut w));
+    if let Some(t) = &tracker {
+        t.substitute(&mut map);
+    }
+    rebuild(ts, &mut w, &mut map)?;
+    let remap = |map: &[Lit], l: Lit| map[usize::from(l.var())].not_if(!l.polarity());
+    for (&v, &l) in ts.next.iter() {
+        w.next.insert(v, remap(&map, l));
     }
     let (after, _) = total(&mut w, slots, true);
     let diff: Vec<_> = word
@@ -299,7 +330,7 @@ fn project(ts: &Transys, word: &[Var], slots: &[Slot]) -> Option<(Transys, Var)>
     let delta = w.rel.new_or(diff);
     w.add_latch(err, Some(Lit::FALSE), delta);
     w.bad[0] = w.rel.new_or([err.lit(), invalid, remap(&map, ts.bad[0])]);
-    Some((w, err))
+    Some((w, err, tracker))
 }
 
 impl IC3 {
@@ -317,7 +348,7 @@ impl IC3 {
         let word = counter(ts)?;
 
         let slots = discover(ts, &word, &|| self.is_interrupted())?;
-        let (aux, err) = project(ts, &word, &slots)?;
+        let (aux, err, tracker) = project(ts, &word, &slots)?;
         let mut cfg = IC3Config::default();
         cfg.adaptive = false;
         cfg.rseed = self.cfg.rseed;
@@ -333,12 +364,18 @@ impl IC3 {
         let mut cubes = inner.invariant();
         // Preprocessing may have merged registers relied on by the cubes.
         cubes.extend(inner.rst.eq_invariant());
+        let mut proof = ts.clone();
+        let predicates = match tracker {
+            Some(t) => t.predicates(ts, &mut proof)?,
+            None => vec![],
+        };
         log::debug!(
-            "checking {} clauses with {} occupancy terms",
+            "checking {} clauses with {} occupancy terms and {} predicates",
             cubes.len(),
-            slots.len()
+            slots.len(),
+            predicates.len()
         );
-        verify(ts.clone(), &word, &slots, cubes, err, &|| {
+        verify(proof, &word, &slots, cubes, err, &predicates, &|| {
             self.is_interrupted()
         })
     }
@@ -402,7 +439,7 @@ mod tests {
         let word: [Var; 12] = std::array::from_fn(|_| reg());
         let slots: [Slot; 2] = std::array::from_fn(|_| std::array::from_fn(|_| reg()));
         ts.bad.push(Lit::FALSE);
-        let (_, err) = project(&ts, &word, &slots).unwrap();
+        let (_, err, _) = project(&ts, &word, &slots).unwrap();
         let check = |t| {
             verify(
                 t,
@@ -410,6 +447,7 @@ mod tests {
                 &slots,
                 vec![LitVec::from(err.lit())],
                 err,
+                &[],
                 &|| false,
             )
         };
@@ -418,6 +456,86 @@ mod tests {
         assert!(check(ts.clone()).is_none());
         ts.next.insert(word[11], Lit::FALSE);
         ts.init.insert(word[11], Lit::TRUE);
+        assert!(check(ts).is_none());
+    }
+}
+
+#[cfg(test)]
+mod projection_tests {
+    use super::*;
+
+    #[test]
+    fn track_register_copy_without_rewriting_auxiliary_latches() {
+        let mut ts = Transys::new();
+        let h: [Lit; 3] = std::array::from_fn(|_| {
+            let i = ts.new_var();
+            ts.add_input(i);
+            i.lit()
+        });
+        let mut eq = vec![];
+        for _ in 0..12 {
+            let input = ts.new_var();
+            ts.add_input(input);
+            let [a, b, c] = std::array::from_fn(|_| ts.new_var());
+            for (v, hold, data) in [
+                (a, h[0], input.lit()),
+                (b, h[1], c.lit()),
+                (c, h[2], input.lit()),
+            ] {
+                let l = ts.rel.new_ite(hold, v.lit(), data);
+                ts.add_latch(v, Some(Lit::FALSE), l);
+            }
+            eq.push(!ts.rel.new_xor(a.lit(), b.lit()));
+        }
+        let relation = ts.rel.new_and(eq);
+        let flag = ts.new_var();
+        ts.add_latch(flag, Some(Lit::FALSE), relation);
+        ts.bad.push(flag.lit());
+        let slot = std::array::from_fn(|_| {
+            let x = ts.new_var();
+            ts.add_latch(x, Some(Lit::FALSE), x.lit());
+            x
+        });
+        let (w, _, tracker) = project(&ts, &[], &[slot]).unwrap();
+        let predicates = tracker.unwrap().predicates(&ts, &mut ts.clone()).unwrap();
+        assert_eq!(predicates.len(), 2);
+        assert_eq!(predicates[0].1, relation);
+        assert_eq!(w.next(flag.lit()), predicates[0].0.lit());
+        for (v, _) in predicates {
+            assert_eq!(w.init(v), Some(Lit::FALSE));
+        }
+    }
+
+    #[test]
+    fn existence_of_flag_assignment_is_checked_on_original_successors() {
+        let mut ts = Transys::new();
+        let mut reg = || {
+            let v = ts.new_var();
+            ts.add_latch(v, Some(Lit::FALSE), v.lit());
+            v
+        };
+        let slot = std::array::from_fn(|_| reg());
+        let x = reg();
+        ts.bad.push(Lit::FALSE);
+        let mut aux = ts.clone();
+        let err = aux.new_var();
+        let p = aux.new_var();
+        let q = aux.new_var();
+        // Require P and forbid Q. Both predicates hold at reset, but a
+        // false flag makes no assertion about its corresponding predicate.
+        let check = |ts| {
+            verify(
+                ts,
+                &[],
+                &[slot],
+                vec![LitVec::from(!p.lit()), LitVec::from(q.lit())],
+                err,
+                &[(p, !x.lit()), (q, !x.lit())],
+                &|| false,
+            )
+        };
+        assert!(check(ts.clone()).is_some());
+        ts.next.insert(x, Lit::TRUE);
         assert!(check(ts).is_none());
     }
 }
