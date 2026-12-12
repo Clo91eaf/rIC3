@@ -497,3 +497,32 @@ fn weak_initialization_on_wide_machines_selects_literal_deletion() {
     wide.adapt(&ts);
     assert!(wide.adaptive && wide.ctg);
 }
+
+#[test]
+fn compact_enumeration_checks_both_input_values_and_falls_back_on_bad() {
+    // The low nine latches form a shift register. The remaining seven
+    // stay zero. Each reachable state has two distinct successors.
+    let mut ts = Transys::new();
+    let input = ts.new_var();
+    ts.add_input(input);
+    let mut next = input.lit();
+    let mut high = Vec::new();
+    for i in 0..16 {
+        let v = ts.new_var();
+        if i < 9 {
+            ts.add_latch(v, Some(Lit::FALSE), next);
+            next = v.lit();
+        } else {
+            ts.add_latch(v, Some(Lit::FALSE), v.lit());
+            high.push(v.lit());
+        }
+    }
+    ts.bad.push(ts.rel.new_or(high));
+    assert!(reachable::compact(&ts));
+    let engine = ic3(usize::MAX, false, ts.clone());
+    assert_eq!(engine.reachable_states().unwrap().len(), 512);
+    ts.bad[0] = next;
+    let engine = ic3(usize::MAX, false, ts);
+    assert!(engine.reachable_states().is_none());
+    assert_eq!(run(engine).0, McResult::SAT(9));
+}

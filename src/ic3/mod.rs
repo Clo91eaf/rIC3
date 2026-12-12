@@ -683,7 +683,7 @@ impl Engine for IC3 {
             return self.finish_with_result(McResult::SAT(depth));
         }
         if self.cfg.adaptive
-            && reachable::eligible(&self.ots)
+            && (reachable::eligible(&self.ots) || reachable::compact(&self.ots))
             && let Some(states) = self.reachable_states()
         {
             info!("IC3 found a closed set of {} states", states.len());

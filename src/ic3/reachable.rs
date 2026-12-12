@@ -21,6 +21,16 @@ pub(super) fn eligible(ts: &Transys) -> bool {
         && ts.rel.num_var() <= 100_000
 }
 
+// Small input alphabets often yield just a few successors per state,
+// even when the datapath has several dozen bits. Keep the normal IC3
+// preprocessing for these circuits in case enumeration runs out of fuel.
+pub(super) fn compact(ts: &Transys) -> bool {
+    ts.input.len() <= 4
+        && (16..=128).contains(&ts.latch.len())
+        && ts.init.len() == ts.latch.len()
+        && ts.rel.num_var() <= 2048
+}
+
 fn value(values: &[i8], l: Lit) -> i8 {
     let bit = values[usize::from(l.var())];
     if l.polarity() { bit } else { -bit }
@@ -37,7 +47,11 @@ impl IC3 {
         seen.insert(initial.clone());
         let mut states = vec![initial];
         let mut at = 0;
-        let mut budget = MAX_QUERIES;
+        let mut budget = if compact(ts) {
+            4 * MAX_QUERIES
+        } else {
+            MAX_QUERIES
+        };
         let mut values = vec![0i8; ts.rel.num_var()];
         let gates: Vec<_> = ts
             .rel

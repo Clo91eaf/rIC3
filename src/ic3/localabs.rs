@@ -155,7 +155,8 @@ impl IC3 {
         abs.probe_at = usize::MAX;
         // Keep shallow probes even if IC3 advances quickly. Deeper probes
         // are useful mainly when blocking stalls near the initial states.
-        if (depth > 2 * FIRST_DEPTH && level > FIRST_DEPTH)
+        if self.completed_depth.is_some_and(|d| d >= depth)
+            || (depth > 2 * FIRST_DEPTH && level > FIRST_DEPTH)
             || depth > MAX_DEPTH
             || abs.uts.ts.rel.num_var() > MAX_VARS / depth
         {
