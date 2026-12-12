@@ -77,16 +77,33 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<BlProof> {
     if !ts.constraint.is_empty() || !functional(ts) || stop() {
         return None;
     }
-    let (mut aug, points) = candidates(ts)?;
-    let cut = aug.rel.new_or(points);
+    let (aug, points) = candidates(ts)?;
+    returns(aug.clone(), &points, 8, &stop).or_else(|| {
+        // If the controllers advance at different rates, even their
+        // launch states can lose alignment. On small cones try a longer
+        // interval from reset to completion without the launch predicate.
+        if ts.rel.num_var() > 512 || stop() {
+            return None;
+        }
+        returns(aug, &points[..2], 64, &stop)
+    })
+}
+
+fn returns(
+    mut aug: Transys,
+    points: &[Lit],
+    limit: usize,
+    stop: &impl Fn() -> bool,
+) -> Option<BlProof> {
+    let cut = aug.rel.new_or(points.iter().copied());
     let mut u = TransysUnroll::new(&aug);
-    u.unroll_to(8);
+    u.unroll_to(limit);
     let mut bound = 1;
-    for point in points {
+    for &point in points {
         let mut sat = cadical::CaDiCaL::new();
         sat.new_var();
         sat.add_clause(&[Lit::TRUE]);
-        for k in 0..=8 {
+        for k in 0..=limit {
             if stop() {
                 return None;
             }
@@ -94,7 +111,7 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<BlProof> {
             if k == 0 {
                 sat.add_clause(&[point]);
             }
-            if sat.solve_limited(&[u.lit_next(ts.bad[0], k)], 50_000)? {
+            if sat.solve_limited(&[u.lit_next(aug.bad[0], k)], 50_000)? {
                 return None;
             }
             if k == 0 {
@@ -105,7 +122,7 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<BlProof> {
                 bound = bound.max(k);
                 break;
             }
-            if k == 8 {
+            if k == limit {
                 return None;
             }
             // A path which has already returned restarts at one of the
@@ -181,6 +198,11 @@ mod tests {
 
     #[test]
     fn sampled_suffix_is_inductive_and_a_corrupt_output_fails() {
+        check_suffix(3);
+        check_suffix(10);
+    }
+
+    fn check_suffix(latency: usize) {
         let mut ts = Transys::new();
         let reset = ts.new_var();
         let data = ts.new_var();
@@ -189,7 +211,7 @@ mod tests {
         let idle = ts.new_var();
         ts.add_latch(idle, Some(Lit::TRUE), reset.lit());
         let mut last = idle.lit();
-        for _ in 0..3 {
+        for _ in 0..latency {
             let q = ts.new_var();
             let next = ts.rel.new_and([last, !reset.lit()]);
             ts.add_latch(q, Some(Lit::FALSE), next);
