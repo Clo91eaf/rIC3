@@ -34,6 +34,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [9afe26e](results/all-9afe26e-60.csv) | 161 | 252 | 91 | 0 | 78 | 11292.81 | 5811.22 | 1.94× |
 | [865185f](results/all-865185f-60.csv) | 161 | 254 | 93 | 0 | 76 | 11309.73 | 5828.78 | 1.94× |
 | [5947ee3](results/all-5947ee3-60.csv) | 160 | 255 | 95 | 0 | 75 | 11303.03 | 5746.82 | 1.97× |
+| [71d7ff9](results/all-71d7ff9-60.csv) | 160 | 255 | 95 | 0 | 75 | 11310.44 | 5661.97 | 2.00× |
 
 ## Changes after the initial comparison
 
@@ -591,3 +592,20 @@ was 4.26×, with 33 slowdowns. In [three alternating repeats](results/recheck-59
 dualflexpress divthree p151 and a19-p13 had lower candidate medians
 (1.35 vs 1.98 s and 3.34 vs 4.11 s). Minepump spec2 product21 remained
 slower at 0.66 vs 0.54 s, with adaptation off at 0.56 s.
+
+### Simultaneous register correspondence
+
+`71d7ff9` proposes classes of signed registers with compatible initial
+values. Simulation and SAT counterexamples split these classes until
+the remaining equalities are jointly inductive. On p472 the elapsed time
+fell from 54.02 to 14.70 s. The solved set stayed unchanged and candidate
+time fell by 84.85 s. The unrounded overall speedup is 1.998×.
+The [certificate audit](results/certificates-71d7ff9.csv) covers 95 SAT
+and 160 UNSAT answers.
+
+Group speedups were 15.17×, 4.31×, 1.43× and 1.32×, with 20 and 17
+extra solves in the last two groups. Common solves sped up by 4.22× in
+total. Of the 29 slowdowns, three qualified for [alternating repeats](results/recheck-71d7ff9-60.csv).
+Median times for cal86 were 6.27 and 5.09 s, and for xepic a17-p6
+5.99 and 5.86 s. Minepump spec2 product21 again took longer with
+adaptation, at 1.85 vs 1.45 s. Disabling adaptation took 1.12 s.
