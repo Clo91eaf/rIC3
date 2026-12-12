@@ -14,6 +14,8 @@ use giputils::hash::GHashMap;
 use logicrs::{LitVec, satif::Satif};
 use std::collections::{BTreeSet, BinaryHeap, hash_map::Entry};
 
+mod regions;
+
 type State = (usize, u128);
 type Parents = GHashMap<State, State>;
 
@@ -343,7 +345,7 @@ impl IC3 {
         solver.add_clause(&ts.bad);
         // Sample goal states. Blocking clauses belong only to this sampler.
         for _ in 0..ts.latch.len() {
-            if self.is_interrupted() || solver.solve_limited(&[], 500) != Some(true) {
+            if self.is_interrupted() || solver.solve_limited(&[], 10000) != Some(true) {
                 break;
             }
             let values = ts
@@ -362,11 +364,12 @@ impl IC3 {
                 back.seed(goal);
             }
         }
+        let goals: Vec<_> = back.queue.iter().map(|n| n.2).collect();
         let target = back.queue.peek()?.2.1;
         let dist = distances(&enc);
         for step in 0..30000 {
             if self.is_interrupted() || front.parents.len() + back.parents.len() > 750000 {
-                return None;
+                break;
             }
             let reverse = step % 2 != 0;
             let (here, other, actions) = if reverse {
@@ -374,7 +377,9 @@ impl IC3 {
             } else {
                 (&mut front, &back, &enc.forward)
             };
-            let (_, neg_g, first) = here.queue.pop()?;
+            let Some((_, neg_g, first)) = here.queue.pop() else {
+                break;
+            };
             // Close over control-only transitions before charging a move.
             let mut stack = vec![first];
             while let Some(state @ (i, z)) = stack.pop() {
@@ -410,7 +415,9 @@ impl IC3 {
                 }
             }
         }
-        None
+        drop((front, back, solver));
+        let path = regions::search(&enc, start, &goals, || self.is_interrupted())?;
+        self.validate_path(&enc, path)
     }
 
     // Discard the inferred model. Ask for concrete inputs on the original

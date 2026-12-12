@@ -26,3 +26,18 @@ A fresh search can find a different valid path.
 target/release/ric3 check "$model" --ui false --cert "$tmp/new.cex" ic3
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/new.cex"
 ```
+
+## Level 73
+
+The published table has no definitive answer for `level_73` either.
+[This witness](level_73.cex.gz) reaches property 0 at depth 5,375.
+The search groups control positions that are reachable with unchanged
+data. It expands a meeting of the two frontiers into individual steps,
+then obtains input assignments using the original transition relation.
+Certifaiger independently replayed the resulting trace.
+
+```sh
+model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_73.aig"
+gzip -dc benchmarks/witnesses/level_73.cex.gz > "$tmp/level_73.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_73.cex"
+```

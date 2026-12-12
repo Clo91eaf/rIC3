@@ -1,0 +1,274 @@
+//! Search on data changes, closing over control moves before enqueueing.
+//! The final path is expanded back into single transitions for SAT replay.
+use super::{Encoding, INF, Move, State, assignment};
+use giputils::hash::GHashMap;
+use std::collections::{BinaryHeap, VecDeque};
+
+#[derive(Clone, Copy, Default)]
+struct Region([u64; 6]); // Encoding::infer accepts up to 384 latches.
+impl Region {
+    fn has(&self, i: usize) -> bool {
+        self.0[i / 64] >> (i % 64) & 1 == 1
+    }
+    fn add(&mut self, i: usize) {
+        self.0[i / 64] |= 1 << (i % 64);
+    }
+    fn merge(&mut self, other: Self) {
+        for (x, y) in self.0.iter_mut().zip(other.0) {
+            *x |= y;
+        }
+    }
+}
+
+fn flood((i, z): State, actions: &[Vec<Move>], next: &mut Vec<State>) -> Region {
+    let mut seen = Region::default();
+    seen.add(i);
+    let mut stack = [0usize; 384];
+    stack[0] = i;
+    let mut p = 1;
+    while p > 0 {
+        p -= 1;
+        let u = stack[p];
+        for a in &actions[u] {
+            if z & a.clear != 0 || z & a.set != a.set {
+                continue;
+            }
+            if a.flip != 0 {
+                next.push((a.to, z ^ a.flip));
+            } else if !seen.has(a.to) {
+                seen.add(a.to);
+                stack[p] = a.to;
+                p += 1;
+            }
+        }
+    }
+    seen
+}
+
+// Charge one for a data move and zero for a control-only move. Even
+// with only one data bit set, consecutive moves may be incompatible.
+fn distances(enc: &Encoding) -> Vec<Vec<i32>> {
+    let n = enc.data.len();
+    let mut d = vec![vec![INF; n]; n];
+    for (i, row) in d.iter_mut().enumerate() {
+        let mut q = VecDeque::new();
+        let mut seen = vec![0u128; enc.forward.len()];
+        for &c in &enc.control {
+            q.push_back((c, i, 0));
+        }
+        while let Some((c, b, j)) = q.pop_front() {
+            let z = 1u128 << b;
+            if seen[c] & z != 0 {
+                continue;
+            }
+            seen[c] |= z;
+            row[b] = row[b].min(j);
+            for a in &enc.forward[c] {
+                if z & a.set != a.set || z & a.clear != 0 {
+                    continue;
+                }
+                if a.flip == 0 {
+                    q.push_front((a.to, b, j));
+                } else {
+                    q.push_back((a.to, (z ^ a.flip).trailing_zeros() as usize, j + 1));
+                }
+            }
+        }
+    }
+    d
+}
+
+#[derive(Default)]
+struct Side {
+    open: BinaryHeap<(i32, i32, usize)>,
+    seen: GHashMap<u128, Region>,
+    nodes: Vec<(State, usize)>,
+    cost: GHashMap<u128, i32>,
+}
+impl Side {
+    fn seed(&mut self, state: State) {
+        let id = self.nodes.len();
+        self.open.push((0, 0, id));
+        self.nodes.push((state, id));
+    }
+    fn masks(&self, mut id: usize) -> Vec<u128> {
+        let mut result = vec![];
+        loop {
+            let ((_, z), parent) = self.nodes[id];
+            result.push(z);
+            if id == parent {
+                return result;
+            }
+            id = parent;
+        }
+    }
+}
+
+// For the chosen sequence of data assignments, recover the concrete
+// control steps. A layer contains every control reachable before the
+// next change of data, with one predecessor for each.
+fn expand(enc: &Encoding, start: State, goals: &[State], masks: &[u128]) -> Option<Vec<State>> {
+    if masks.first() != Some(&start.1) || masks.len() > 10000 {
+        return None;
+    }
+    let n = enc.forward.len();
+    let mut parent = vec![usize::MAX; n * masks.len()];
+    let mut q = VecDeque::from([start.0]);
+    parent[start.0] = start.0;
+    while let Some(id) = q.pop_front() {
+        let (k, i) = (id / n, id % n);
+        let z = masks[k];
+        if k + 1 == masks.len() && goals.contains(&(i, z)) {
+            let mut path = vec![];
+            let mut p = id;
+            loop {
+                path.push((p % n, masks[p / n]));
+                if p == start.0 {
+                    break;
+                }
+                p = parent[p];
+            }
+            path.reverse();
+            return Some(path);
+        }
+        for a in &enc.forward[i] {
+            if z & a.clear != 0 || z & a.set != a.set {
+                continue;
+            }
+            let j = k + usize::from(a.flip != 0);
+            if masks.get(j) != Some(&(z ^ a.flip)) {
+                continue;
+            }
+            let to = j * n + a.to;
+            if parent[to] == usize::MAX {
+                parent[to] = id;
+                q.push_back(to);
+            }
+        }
+    }
+    None
+}
+
+pub(super) fn search(
+    enc: &Encoding,
+    start: State,
+    goals: &[State],
+    interrupted: impl Fn() -> bool,
+) -> Option<Vec<State>> {
+    let dist = distances(enc);
+    let target = goals.first()?.1;
+    let mut front = Side::default();
+    front.seed(start);
+    let mut rear = Side::default();
+    for &g in goals {
+        rear.seed(g);
+    }
+    let mut random = 194u64;
+    let mut next = Vec::with_capacity(128);
+    let mut moves = Vec::with_capacity(64);
+    for step in 0..150000 {
+        if interrupted() || front.nodes.len() + rear.nodes.len() > 800000 {
+            return None;
+        }
+        // Build a small forward perimeter, then search back from the goals.
+        let reverse = step >= 1000 || front.open.is_empty();
+        let (s, other, act, goal) = if reverse {
+            (&mut rear, &front, &enc.backward, start.1)
+        } else {
+            (&mut front, &rear, &enc.forward, target)
+        };
+        let (_, neg, id) = s.open.pop()?;
+        next.clear();
+        flood(s.nodes[id].0, act, &mut next);
+        for &(j, x) in &next {
+            if s.seen.get(&x).is_some_and(|r| r.has(j)) {
+                continue;
+            }
+            let cost = *s.cost.entry(x).or_insert_with(|| {
+                if reverse {
+                    assignment(&dist, goal, x)
+                } else {
+                    assignment(&dist, x, goal)
+                }
+            });
+            if cost >= INF {
+                continue;
+            }
+            moves.clear();
+            let region = flood((j, x), act, &mut moves);
+            s.seen.entry(x).or_default().merge(region);
+            if reverse
+                && (other.seen.get(&x).is_some_and(|r| r.has(j))
+                    || x == goal && region.has(start.0))
+            {
+                for (idx, _) in other
+                    .nodes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, ((_, z), _))| *z == x)
+                {
+                    let mut masks = other.masks(idx);
+                    masks.reverse();
+                    masks.extend(s.masks(id));
+                    if let Some(path) = expand(enc, start, goals, &masks) {
+                        return Some(path);
+                    }
+                }
+            }
+            if moves.is_empty() {
+                continue;
+            }
+            // Favor mobile states on plateaus. Small deterministic perturbations
+            // keep the queue from settling on one order for interchangeable moves.
+            let diff = (goal & !x).count_ones() as i32;
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            let key = -10 * cost - 8 * diff + moves.len() as i32 + (random % 32) as i32;
+            s.open.push((key, neg - 1, s.nodes.len()));
+            s.nodes.push(((j, x), id));
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restore_control_steps_in_both_directions() {
+        let mut enc = Encoding {
+            control: (0..6).collect(),
+            data: vec![6, 7, 8],
+            forward: vec![vec![]; 9],
+            backward: vec![vec![]; 9],
+        };
+        for (i, from, to) in [(0, 0, 0), (1, 1, 2), (2, 0, 0), (3, 2, 4), (4, 0, 0)] {
+            let flip = from | to;
+            enc.forward[i].push(Move {
+                to: i + 1,
+                set: from,
+                clear: to,
+                flip,
+            });
+            enc.backward[i + 1].push(Move {
+                to: i,
+                set: to,
+                clear: from,
+                flip,
+            });
+        }
+        let start = (0, 1);
+        let goals = [(5, 4)];
+        assert_eq!(distances(&enc)[0][2], 2);
+        assert_eq!(
+            search(&enc, start, &goals, || false).unwrap(),
+            vec![(0, 1), (1, 1), (2, 2), (3, 2), (4, 4), (5, 4)]
+        );
+        assert!(search(&enc, start, &goals, || true).is_none());
+        enc.forward[2].clear();
+        assert!(expand(&enc, start, &goals, &[1, 2, 4]).is_none());
+        assert_eq!(distances(&enc)[0][2], INF);
+    }
+}
