@@ -8,12 +8,12 @@ The development sample takes every row with `config == "ric3"` and
 33 SAT and 93 UNSAT. The published times only select models. Both builds
 run locally with `ric3 check MODEL --ui false ic3`. The sample favors models
 solved quickly by the competition configuration and was used to tune the
-heuristics. A short-budget comparison covers all 330 models.
+heuristics. The full comparison uses all 330 models and a 60 s deadline.
 
 See the [latest full runs](iterations.md) and the [initial regression analysis](regressions.md)
 for the longer run, individual losses and follow-up experiments.
 
-## Measurements
+## Initial measurements
 
 We compared baseline `036f363` with `039a6f2` on a shared dual Xeon Gold
 6138 host using Rust 1.95.0 and release builds with LTO. The two suites ran
@@ -53,7 +53,7 @@ in revision order, with separate rows for the original 126 models and
 the remaining 204.
 
 ```sh
-python3 benchmarks/history.py 6fb0d71 3874d11 2bd6b4b 9c4ad72
+python3 benchmarks/history.py 6fb0d71 3874d11 2bd6b4b 9c4ad72 df30dc6
 ```
 
 Add `--data "$data"` after downloading the competition CSV below to also
@@ -99,9 +99,9 @@ ec80c62424b231bb4dd9505362c9a62519eaeb8ba4bc6357e105af1182525d4e  hwmcc25-bitlev
 SUMS
   tar xzf hwmcc25-benchmarks-bitlevel-safety.tar.gz
 )
-python3 benchmarks/hwmcc25.py run "$data" "$base" "$new" --jobs 12 --output sample.csv
 python3 benchmarks/hwmcc25.py run "$data" "$base" "$new" --suite all \
-  --jobs 24 --timeout 15 --repeat 1 --output all.csv
+  --jobs 32 --timeout 60 --repeat 1 --output "$work/all-60.csv"
+python3 benchmarks/hwmcc25.py report "$work/all-60.csv" --data "$data"
 ```
 
 Use `--suite remaining` to run only the 204 models outside the sample.
@@ -117,6 +117,27 @@ For each binary, sum the median times per model, including timeouts.
 Divide the baseline sum by the candidate sum for aggregate speedup.
 The median of individual ratios gives each circuit equal weight.
 A model counts as solved only if the binary finishes every repetition.
+
+### Repeat selected comparisons
+
+Run these separately after timing. The first command checks every slowdown
+against the baseline, including an extra run with adaptive selection off.
+The second alternates just the two binaries on specific paths. The result
+CSV supplies the manifest and known verdicts. Both binaries can be replaced
+to compare adjacent revisions. A timeout on both sides of the first run
+still permits a comparison. All later definitive answers must agree.
+
+```sh
+python3 benchmarks/recheck.py "$data" "$base" "$new" "$work/all-60.csv" \
+  --all-slower --jobs 5 --output "$work/slower.csv"
+python3 benchmarks/recheck.py "$data" "$base" "$new" "$work/all-60.csv" \
+  --pair-only --repeat 3 --jobs 2 --output "$work/pairs.csv" \
+  --model 2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig \
+  --model 2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig
+```
+
+Keep the original full-run times for scoring. Repeat medians only describe
+the stability of the selected comparisons.
 
 ## Engine changes
 

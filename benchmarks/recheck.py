@@ -38,6 +38,19 @@ def variants(profile):
     return result
 
 
+def trial_order(configs, index, trial):
+    shift = max(1, len(configs) // 3)
+    first = (index + trial * shift) % len(configs)
+    return configs[first:] + configs[:first]
+
+
+def reference(row):
+    answers = {row.get(key) for key in ("expected", "base", "new")} - {"", None, "TIMEOUT"}
+    if len(answers) > 1 or not answers <= {"SAT", "UNSAT"}:
+        raise ValueError(f"conflicting input results for {row['model']}")
+    return next(iter(answers), None)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path)
@@ -46,15 +59,25 @@ def main():
     parser.add_argument("results", type=Path)
     parser.add_argument("--exclude", type=Path, help="skip models flagged in an earlier comparison")
     parser.add_argument("--profiles", type=Path, help="CSV with model,profile for extra variants")
-    parser.add_argument("--all-slower", action="store_true",
-                        help="also repeat slowdowns below 20 percent or half a second")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--all-slower", action="store_true",
+                           help="also repeat slowdowns below 20 percent or half a second")
+    selection.add_argument("--model", action="append", metavar="PATH",
+                           help="select an exact manifest path regardless of timing, repeatable")
+    parser.add_argument("--pair-only", action="store_true",
+                        help="alternate the two binaries without extra configurations")
+    parser.add_argument("--repeat", type=int, default=3, help="trials per configuration")
     parser.add_argument("--concurrent", action="store_true", help="run variants in parallel")
     parser.add_argument("--timeout", type=int, default=60)
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--output", type=Path, default=Path("recheck.csv"))
     args = parser.parse_args()
-    if args.timeout <= 0 or args.jobs <= 0:
-        parser.error("timeout and jobs must be positive")
+    if args.timeout <= 0 or args.jobs <= 0 or args.repeat <= 0:
+        parser.error("timeout, jobs and repeat must be positive")
+    if args.pair_only and args.profiles:
+        parser.error("profiles require extra configurations")
+    if args.model and args.exclude:
+        parser.error("choose explicit models or a regression filter with exclusions")
     profiles = {}
     if args.profiles:
         with args.profiles.open() as file:
@@ -63,6 +86,8 @@ def main():
                     parser.error("unknown profile")
                 profiles[row["model"]] = row["profile"]
     def include(row):
+        if args.model:
+            return row["model"] in args.model
         return flagged(row) or (args.all_slower and row["base"] != "TIMEOUT"
                                 and float(row["new_s"]) > float(row["base_s"]))
 
@@ -75,14 +100,19 @@ def main():
                     if row["model"] not in exclude and include(row)]
     if len({row["model"] for row in selected}) != len(selected):
         parser.error("use single-trial input")
+    if args.model:
+        missing = set(args.model) - {row["model"] for row in selected}
+        if missing:
+            parser.error(f"unknown models {sorted(missing)}")
+    answers = {row["model"]: reference(row) for row in selected}
 
     def tasks():
         for index, row in enumerate(selected):
-            configs = list(variants(profiles.get(row["model"])).items())
+            configs = ([("base", []), ("new", [])] if args.pair_only
+                       else list(variants(profiles.get(row["model"])).items()))
             requests = []
-            for trial in range(3):
-                first = (index + trial * (len(configs) // 3)) % len(configs)
-                for label, flags in configs[first:] + configs[:first]:
+            for trial in range(args.repeat):
+                for label, flags in trial_order(configs, index, trial):
                     request = (row, trial, label, flags)
                     if args.concurrent:
                         yield [request]
@@ -98,8 +128,6 @@ def main():
             model = args.data / "bitlevel/safety" / name
             binary = args.baseline if label == "base" else args.candidate
             verdict, elapsed = measure(binary.resolve(), model, args.timeout, flags)
-            if verdict != "TIMEOUT" and verdict != row["base"]:
-                raise RuntimeError(f"{label} {name}: inconsistent result {verdict}")
             results.append([name, trial, label, " ".join(flags), verdict, elapsed])
         return results
 
@@ -107,6 +135,11 @@ def main():
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["model", "trial", "variant", "flags", "result", "seconds"])
         for results in pool.map(compare, tasks()):
+            for name, _, label, _, verdict, _ in results:
+                if verdict != "TIMEOUT":
+                    if answers[name] and verdict != answers[name]:
+                        raise RuntimeError(f"{label} {name}: inconsistent result {verdict}")
+                    answers[name] = verdict
             writer.writerows(results)
             file.flush()
 
