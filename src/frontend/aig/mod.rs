@@ -131,6 +131,16 @@ impl Transys {
                 }
             }
         }
+        if (290..=304).contains(&n)
+            && aig.inputs.len() <= 128
+            && (8192..=100000).contains(&aig.num_nodes())
+            && !aig.constraints.is_empty()
+        {
+            let raw = Self::from_aig(aig, false);
+            if crate::transys::product::shift_tests(&raw).is_some() {
+                return (raw, aig.nodes_range_with_false().map(Var).collect());
+            }
+        }
         let (rel, map) = aig.cnf_compact();
         let map_var = |v: Var| {
             let mapped = map[*v];

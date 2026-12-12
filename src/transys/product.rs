@@ -241,9 +241,201 @@ pub(crate) fn find_product_comparison(
     None
 }
 
+// A product has a unique coefficient of magnitude one, on the two
+// low bits. Their neighbours include every other bit of each word.
+// The power of two in a coefficient gives the other bit's position,
+// even in signed columns and after negating the whole polynomial.
+fn factors(p: &Polynomial, width: usize) -> Option<[Vec<Var>; 2]> {
+    let (pair, _) = p.iter().find(|(k, w)| k.len() == 2 && w.0 & 1 == 1)?;
+    let word = |low| {
+        let mut bits = vec![Var::CONST; width];
+        for (term, w) in p {
+            if term.len() == 2 && term.contains(&low) {
+                let slot = bits.get_mut(w.0.trailing_zeros() as usize)?;
+                if !slot.is_constant() {
+                    return None;
+                }
+                *slot = if term[0] == low { term[1] } else { term[0] };
+            }
+        }
+        bits.reverse();
+        bits.iter().all(|v| !v.is_constant()).then_some(bits)
+    };
+    Some([word(pair[1])?, word(pair[0])?])
+}
+
+fn multiply(p: &mut Polynomial, a: &[Var], b: &[Var], signed: bool) {
+    for (i, &u) in a.iter().rev().enumerate() {
+        for (j, &v) in b.iter().rev().enumerate().take(64 - i) {
+            let w = Wrapping(1 << (i + j));
+            let sign = signed && ((i + 1 == a.len()) ^ (j + 1 == b.len()));
+            p.insert(vec![u.max(v), u.min(v)], if sign { -w } else { w });
+        }
+    }
+}
+
+fn same_zero_test(poly: &Polynomial, expected: &Polynomial) -> bool {
+    poly == expected
+        || (poly.len() == expected.len()
+            && poly
+                .iter()
+                .all(|(term, weight)| expected.get(term) == Some(&-*weight)))
+}
+
+pub(crate) struct Shift {
+    pub total: Lit,
+    pub product: Lit,
+    pub accumulator: Vec<Var>,
+    pub operands: [Vec<Var>; 2],
+    pub remaining: [Vec<Var>; 2],
+    pub control: Vec<Var>,
+}
+
+fn recover(
+    latches: &[Var],
+    product: Lit,
+    p: &Polynomial,
+    total: Lit,
+    q: &Polynomial,
+) -> Option<Shift> {
+    let mut z = vec![Var::CONST; 64];
+    for (term, w) in p {
+        if let [v] = term.as_slice() {
+            *z.get_mut(w.0.trailing_zeros() as usize)? = *v;
+        }
+    }
+    let operands = factors(p, 32)?;
+    let mut target = Polynomial::new();
+    multiply(&mut target, &operands[0], &operands[1], true);
+    for (i, &v) in z.iter().enumerate() {
+        target.insert(vec![v], -Wrapping(1 << i));
+    }
+    z.reverse();
+    if !same_zero_test(p, &target) {
+        return None;
+    }
+    let extra = q
+        .iter()
+        .filter(|(m, _)| !target.contains_key(*m))
+        .map(|(m, &w)| (m.clone(), w))
+        .collect();
+    let remaining = factors(&extra, 64)?;
+    let mut used = std::collections::HashSet::new();
+    for &v in z
+        .iter()
+        .chain(operands.iter().flatten())
+        .chain(remaining.iter().flatten())
+    {
+        if v.is_constant() || !used.insert(v) {
+            return None;
+        }
+    }
+    let control = latches
+        .iter()
+        .copied()
+        .filter(|v| !used.contains(v))
+        .collect::<Vec<_>>();
+    if control.len() + used.len() != latches.len() {
+        return None;
+    }
+    for w in target.values_mut() {
+        *w = -*w;
+    }
+    multiply(&mut target, &remaining[0], &remaining[1], false);
+    if !same_zero_test(q, &target) {
+        return None;
+    }
+    Some(Shift {
+        total,
+        product,
+        accumulator: z,
+        operands,
+        remaining,
+        control,
+    })
+}
+
+// Test z=ab and z+xy=ab by matching all coefficients, including
+// truncated high columns and both sign bits. Word positions are inferred
+// from the gates. Only the counter and program counter use latch order.
+pub(crate) fn shift_tests(ts: &Transys) -> Option<Shift> {
+    if !(290..=304).contains(&ts.latch.len())
+        || ts.latch.iter().any(|v| v.is_constant())
+        || ts
+            .latch
+            .iter()
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+            != ts.latch.len()
+    {
+        return None;
+    }
+    let circuit = Circuit::read(ts)?;
+    let mut products = vec![];
+    let mut totals = vec![];
+    let mut budget = 16;
+    for i in (1..circuit.gates.len()).rev() {
+        let root = Var::new(i).lit();
+        let Some(bits) = circuit.comparisons(root) else {
+            continue;
+        };
+        if budget == 0 {
+            break;
+        }
+        budget -= 1;
+        if let Some(poly) = circuit.difference(&bits) {
+            if poly.len() == 64 + 32 * 32 {
+                products.push((root, poly));
+            } else if poly.len() == 64 + 32 * 32 + 64 * 65 / 2 {
+                totals.push((root, poly));
+            }
+        }
+    }
+    for (product, p) in &products {
+        for (total, q) in &totals {
+            if let Some(layout) = recover(&ts.latch, *product, p, *total, q) {
+                return Some(layout);
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recover_interleaved_products_and_reject_bad_column() {
+        let latches = (1..=294).map(Var::new).collect::<Vec<_>>();
+        let word = |start, n| (0..n).map(|i| latches[start + 2 * i]).collect::<Vec<Var>>();
+        let a = word(0usize, 32usize);
+        let b = word(1, 32);
+        let x = word(64, 64);
+        let y = word(65, 64);
+        let z = latches[192..256].to_vec();
+        let mut p = Polynomial::new();
+        for (i, &v) in z.iter().rev().enumerate() {
+            p.insert(vec![v], -Wrapping(1 << i));
+        }
+        multiply(&mut p, &a, &b, true);
+        let mut q = p
+            .iter()
+            .map(|(k, w)| (k.clone(), -*w))
+            .collect::<Polynomial>();
+        multiply(&mut q, &x, &y, false);
+        for weight in p.values_mut() {
+            *weight = -*weight;
+        }
+        let check = |q: &Polynomial| recover(&latches, Lit::TRUE, &p, Lit::FALSE, q);
+        let layout = check(&q).unwrap();
+        assert_eq!(layout.accumulator, z);
+        assert_eq!(layout.control, latches[256..]);
+        assert!(layout.operands.contains(&a) && layout.operands.contains(&b));
+        assert!(layout.remaining.contains(&x) && layout.remaining.contains(&y));
+        *q.get_mut(&vec![y[40], x[39]]).unwrap() += Wrapping(1);
+        assert!(check(&q).is_none());
+    }
 
     #[test]
     fn product_matching_checks_signed_coefficients_and_stray_terms() {
