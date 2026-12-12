@@ -2,6 +2,7 @@
 //! A guessed validity bit drives backward unit propagation. Forward
 //! evaluation visits only the gates needed by those clauses. Incomplete
 //! assignments are guesses and must pass a full independent replay.
+mod slice;
 use super::{IC3, IC3Config};
 use crate::{
     BlCex, BlProof, Engine, EngineBase, McBlCertificate, McCertificate, McResult, MpMcResult,
@@ -427,6 +428,7 @@ impl IC3 {
 // than sequential correspondence even when it eliminates most latches.
 enum Probe {
     Valid(Lit),
+    Slice(Lit),
     Shallow,
 }
 
@@ -474,6 +476,15 @@ pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn
     {
         validity_bit(&ts).map(Probe::Valid)
     } else if cfg.adaptive
+        && (32_768..=250_000).contains(&ts.rel.num_var())
+        && (128..=4096).contains(&ts.latch.len())
+        && ts.init.len() * 8 < ts.latch.len()
+        && ts.input.len() >= ts.latch.len()
+        && ts.input.len() <= 32 * ts.latch.len()
+        && ts.constraint.is_empty()
+    {
+        validity_bit(&ts).map(Probe::Slice)
+    } else if cfg.adaptive
         && ts.input.len() >= 4096
         && ts.input.len() >= 4 * ts.latch.len()
         && !ts.constraint.is_empty()
@@ -506,6 +517,7 @@ impl Engine for Deferred {
             let interrupted = || self.ctrl.is_terminated() || cfg.time_limit_hit(now);
             let result = match probe {
                 Probe::Valid(valid) => explore(&ts, valid, interrupted),
+                Probe::Slice(valid) => slice::search(&ts, valid, interrupted),
                 Probe::Shallow => shallow(&ts, interrupted),
             };
             if let Some(trace) = result {
