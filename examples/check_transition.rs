@@ -311,6 +311,51 @@ fn learn(d: &mut Dag, model: Aig, proof: Aig) {
     d.rebuild();
 }
 
+// The obligation can still contain reconvergent logic after all
+// successful local identifications. Encode exactly the nodes reachable
+// from its remaining output. SAT and a conflict limit both leave the
+// result inconclusive for the caller's independent fallback checker.
+fn residual_zero(d: &Dag, root: Edge) -> bool {
+    use cadical::CaDiCaL;
+    use logicrs::{Var, satif::Satif};
+
+    if root < 2 {
+        return root == 0;
+    }
+    let mut solver = CaDiCaL::new();
+    solver.new_var_to(Var::CONST);
+    solver.add_clause(&[Lit::TRUE]);
+    let mut map = vec![None; d.nodes.len()];
+    map[0] = Some(Lit::FALSE);
+    let mut pending = Vec::new();
+    let mut edge = |l: Edge, sat: &mut CaDiCaL, stack: &mut Vec<usize>| {
+        let i = idx(l);
+        map[i]
+            .get_or_insert_with(|| {
+                stack.push(i);
+                sat.new_var().lit()
+            })
+            .not_if(l & 1 != 0)
+    };
+    let target = edge(root, &mut solver, &mut pending);
+    solver.add_clause(&[target]);
+    while let Some(i) = pending.pop() {
+        if i <= d.inputs {
+            continue;
+        }
+        let out = edge(i as u32 * 2, &mut solver, &mut pending);
+        let [a, b] = d.nodes[i].map(|l| {
+            assert!(idx(l) < i);
+            edge(l, &mut solver, &mut pending)
+        });
+        solver.add_clause(&[!out, a]);
+        solver.add_clause(&[!out, b]);
+        solver.add_clause(&[out, !a, !b]);
+    }
+    eprintln!("Residual variables {}", solver.num_var());
+    solver.solve_limited(&[], 100_000) == Some(false)
+}
+
 fn zero(t: &Aig, d: &mut Dag) -> bool {
     assert!(t.outputs.len() == 1 && t.latchs.is_empty() && t.constraints.is_empty());
     let root = encode(t.outputs[0]);
@@ -330,7 +375,7 @@ fn zero(t: &Aig, d: &mut Dag) -> bool {
             m[i] = gate(t, i, &m, d)
         }
     }
-    lookup(&m, root) == 0
+    residual_zero(d, lookup(&m, root))
 }
 
 fn main() {
@@ -396,6 +441,19 @@ mod tests {
         d.rebuild();
         assert_eq!(d.and([a, 6]), d.and([b, 2]));
     }
+    #[test]
+    fn residual_cnf_preserves_polarity_and_shared_inputs() {
+        let mut d = Dag::new(2);
+        let both = d.and([2, 4]);
+        let impossible = d.and([both, 3]);
+        assert!(impossible > 1);
+        assert!(residual_zero(&d, impossible));
+        assert!(!residual_zero(&d, impossible ^ 1));
+        let one = d.and([both ^ 1, 2]);
+        assert!(!residual_zero(&d, one));
+        assert!(!residual_zero(&d, one ^ 1));
+    }
+
     #[test]
     fn only_accept_zero_outputs() {
         let check = |output| {

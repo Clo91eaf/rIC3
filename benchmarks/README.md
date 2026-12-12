@@ -261,9 +261,11 @@ For large AIGER witnesses such as the two-step RERS proofs, build
 This optional checker uses the model and witness to suggest matching gates.
 It checks local truth tables over at most six independent inputs, simplifies
 repeated XOR operands and rebuilds the gate table using verified equalities.
+If the output has not reduced to a constant, the checker encodes the
+remaining cone in CNF and asks CaDiCaL whether that output can be true.
 Only a constant zero output of the actual Certifaiger Transition obligation
-passes. An inconclusive reduction exits with code 2 and falls back to the
-usual ABC or SAT check. No other obligation is skipped.
+or an UNSAT answer passes. Any other result exits with code 2 and falls
+back to the usual ABC or SAT check. No other obligation is skipped.
 
 For history registers with a shared shift enable, build
 `cargo build --release --locked --example check_induction` and set
