@@ -56,6 +56,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [1ffe145](results/all-1ffe145-60.csv) | 163 | 272 | 109 | 0 | 58 | 11141.00 | 4558.06 | 2.44× |
 | [eb60923](results/all-eb60923-60.csv) | 161 | 273 | 112 | 0 | 57 | 11106.74 | 4569.62 | 2.43× |
 | [5e6f1ef](results/all-5e6f1ef-60.csv) | 162 | 272 | 110 | 0 | 58 | 11202.45 | 4504.08 | 2.49× |
+| [0a8acff](results/all-0a8acff-60.csv) | 162 | 273 | 111 | 0 | 57 | 11245.71 | 4539.83 | 2.48× |
 
 ## Changes after the initial comparison
 
@@ -1083,3 +1084,18 @@ timeout. Its 18 constraints exclude the new branch search, which
 requires an unconstrained relation. Both builds produced identical
 proofs in separate certificate runs. The cause of the timing variation
 remains uncertain. With adaptation disabled, all six runs timed out.
+
+`0a8acff` reuses depths 0 through 5 checked by IC3, excludes an error
+at depth 6 from the original initial states, then rules out all
+seven-step paths ending in an error from any starting state. This
+solved pals_opt-floodmax.4 in 23.92 s. All nine certificate obligations
+passed. The [audit](results/certificates-0a8acff.csv) covers 100 SAT
+and 173 UNSAT answers. All 272 solves from 5e6f1ef returned. The two
+earlier losses with respect to eb60923 still timed out. The two hardest
+groups gained 27 and 26 solves compared with 036f363. Excluding mann
+gave 2.13×. Aggregate candidate time rose by 35.75 s.
+
+Of 31 common solves taking longer than on 036f363, qspiflash
+dualflexpress p133 crossed both thresholds at 3.44 versus 4.47 s.
+In the [repeats](results/recheck-0a8acff-60.csv) its median
+fell from 2.94 to 2.70 s. Disabling adaptation gave 2.71 s.
