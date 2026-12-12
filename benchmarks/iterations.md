@@ -48,6 +48,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [4d251b1](results/all-4d251b1-60.csv) | 161 | 264 | 103 | 0 | 66 | 11276.71 | 4998.92 | 2.26× |
 | [ad294a7](results/all-ad294a7-60.csv) | 161 | 263 | 102 | 0 | 67 | 11246.73 | 5073.09 | 2.22× |
 | [c3066e1](results/all-c3066e1-60.csv) | 162 | 265 | 103 | 0 | 65 | 11108.70 | 4797.50 | 2.32× |
+| [042694b](results/all-042694b-60.csv) | 156 | 262 | 106 | 0 | 68 | 11609.47 | 5569.67 | 2.08× |
 
 ## Changes after the initial comparison
 
@@ -888,3 +889,32 @@ median of 7.08 to 9.18 s and a19-p13 rose from 2.75 to 2.99 s.
 Disabling adaptation gave 6.97 s and 2.69 s respectively. The 65
 remaining timeouts account for 3900 s of the total, already more than
 three times the 1110.87 s budget.
+
+### Weighted comparison of a geometric sum
+
+`042694b` recovers a modular equality from the difference of two
+64-bit words. It checks every coefficient before using the equality to
+justify a guarded invariant. The new solve, geo2-ll2, took 1.29 s.
+The [witness](witnesses/README.md) and [audit](results/certificates-042694b.csv)
+cover the new proof and all 262 timed answers respectively (98 SAT,
+164 UNSAT). The four group ratios were 12.96×, 4.04×, 1.58× and
+1.34×, with 26 and 18 gains in the two hardest groups. Removing mann
+gives 1.78×.
+
+Four solves from the previous version timed out. Each completed in
+all [three repeated pairs](results/history-recheck-042694b-60.csv).
+Medians in seconds are shown below. This does not undo any deadline
+misses in the reported totals.
+
+| Model | c3066e1 | 042694b |
+| --- | ---: | ---: |
+| Problem13_label23 | 17.50 | 15.11 |
+| cv32e40x-p568 | 39.65 | 42.86 |
+| cv32e40x-p581 | 17.46 | 17.30 |
+| initial output miter 95 | 19.68 | 13.83 |
+
+32 common solves slowed down. Four qualified for [rechecks against
+036f363](results/recheck-042694b-60.csv). Three had higher medians
+on repeat, brp2.3 (7.14 to 9.35 s), qflexpress divfive p39 (0.46 to
+0.72 s) and a19-p13 (2.79 to 3.07 s). The fourth, xepic_a17-p6,
+went from 2.81 to 1.74 s in the repeat.
