@@ -423,6 +423,34 @@ impl IC3 {
     }
 }
 
+// A shallow counterexample on a wide constrained machine may cost less
+// than sequential correspondence even when it eliminates most latches.
+enum Probe {
+    Valid(Lit),
+    Shallow,
+}
+
+fn shallow(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<BlCex> {
+    if interrupted() {
+        return None;
+    }
+    let mut solver = cadical::CaDiCaL::new();
+    let mut unroll = TransysUnroll::new(ts);
+    ts.load_init(&mut solver);
+    for k in 0..=6 {
+        if interrupted() {
+            return None;
+        }
+        unroll.unroll_to(k);
+        unroll.load_trans(&mut solver, k, true);
+        if solver.solve_limited(&[unroll.lit_next(ts.bad[0], k)], 500) == Some(true) {
+            let trace = unroll.cex(&solver);
+            return (trace.replay_complete(ts, true) == Some(0)).then_some(trace);
+        }
+    }
+    None
+}
+
 // On very large weakly initialized circuits, constructing the first
 // frame and eliminating variables can cost more than the witness search.
 // Defer that work until the probe fails, retaining cancellation and tracers.
@@ -431,27 +459,38 @@ struct Deferred {
     #[deref]
     #[deref_mut]
     base: EngineBase,
-    pending: Option<(IC3Config, Transys, VarSymbols, Lit)>,
+    pending: Option<(IC3Config, Transys, VarSymbols, Probe)>,
     engine: Option<Box<IC3>>,
     renderer: Option<UiRenderer>,
 }
 
 pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn Engine> {
-    if cfg.adaptive
+    let probe = if cfg.adaptive
         && ts.rel.num_var() >= 250_000
         && ts.init.len() * 8 < ts.latch.len()
         && (32..=4096).contains(&ts.input.len())
         && ts.latch.len() <= 1024
         && ts.constraint.is_empty()
-        && let Some(valid) = validity_bit(&ts)
     {
+        validity_bit(&ts).map(Probe::Valid)
+    } else if cfg.adaptive
+        && ts.input.len() >= 4096
+        && ts.input.len() >= 4 * ts.latch.len()
+        && !ts.constraint.is_empty()
+        && ts.rel.num_var() <= 150_000
+    {
+        Some(Probe::Shallow)
+    } else {
+        None
+    };
+    if let Some(probe) = probe {
         cfg.validate();
         let mut options = cfg.clone();
         options.adapt(&ts);
         if options.adaptive {
             return Box::new(Deferred {
                 base: EngineBase::new(1),
-                pending: Some((cfg, ts, symbols, valid)),
+                pending: Some((cfg, ts, symbols, probe)),
                 engine: None,
                 renderer: None,
             });
@@ -462,10 +501,14 @@ pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn
 
 impl Engine for Deferred {
     fn check(&mut self) -> MpMcResult {
-        if let Some((mut cfg, ts, symbols, valid)) = self.pending.take() {
+        if let Some((mut cfg, ts, symbols, probe)) = self.pending.take() {
             let now = Instant::now();
             let interrupted = || self.ctrl.is_terminated() || cfg.time_limit_hit(now);
-            if let Some(trace) = explore(&ts, valid, interrupted) {
+            let result = match probe {
+                Probe::Valid(valid) => explore(&ts, valid, interrupted),
+                Probe::Shallow => shallow(&ts, interrupted),
+            };
+            if let Some(trace) = result {
                 let depth = trace.len() - 1;
                 log::info!("IC3 replayed a concrete trace at depth {depth} before preprocessing");
                 self.set_result(0, McResult::SAT(depth));
@@ -586,11 +629,30 @@ mod tests {
     }
 
     #[test]
+    fn shallow_probe_checks_the_last_input_constraint() {
+        let mut ts = Transys::new();
+        let x = ts.new_var();
+        let a = ts.new_var();
+        ts.add_input(a);
+        ts.add_latch(x, Some(Lit::FALSE), a.lit());
+        ts.bad.push(ts.rel.new_and([x.lit(), !a.lit()]));
+        assert!(shallow(&ts, || true).is_none());
+        assert_eq!(shallow(&ts, || false).unwrap().len(), 2);
+        ts.constraint.push(a.lit());
+        assert!(shallow(&ts, || false).is_none());
+    }
+
+    #[test]
     fn failed_probe_transfers_control_to_ic3() {
         let (ts, _) = circuit();
         let mut engine = Deferred {
             base: EngineBase::new(1),
-            pending: Some((IC3Config::default(), ts, VarSymbols::default(), Lit::FALSE)),
+            pending: Some((
+                IC3Config::default(),
+                ts,
+                VarSymbols::default(),
+                Probe::Valid(Lit::FALSE),
+            )),
             engine: None,
             renderer: None,
         };
