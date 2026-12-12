@@ -606,3 +606,25 @@ fn sparse_initialization_keeps_ctg_on_compact_input_relations() {
     dense.adapt(&ts);
     assert!(dense.inn && !dense.ctg);
 }
+
+#[test]
+fn wide_input_bus_keeps_the_concrete_transition_relation() {
+    let mut ts = Transys::new();
+    for _ in 0..512 {
+        let v = ts.new_var();
+        ts.add_input(v);
+    }
+    for i in 0..1024 {
+        let v = ts.new_var();
+        ts.add_latch(v, None, ts.input[i % 512].lit());
+    }
+    ts.bad.push(ts.latch[0].lit());
+    ts.constraint.push(ts.input[0].lit());
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    assert!(cfg.adaptive && !cfg.preproc.scorr && !cfg.preproc.frts);
+    let mut manual = IC3Config::default();
+    manual.adaptive = false;
+    manual.adapt(&ts);
+    assert!(manual.preproc.scorr && manual.preproc.frts);
+}

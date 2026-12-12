@@ -284,6 +284,13 @@ impl IC3Config {
         if self.inn
             || self.abs_cst
             || latches >= 4096
+            // Sparse constraints on a wide input bus leave many independent
+            // next-state values. Try blocking before paying for sequential
+            // equivalence and functional reduction of the entire circuit.
+            || (latches >= 1024
+                && (512..latches).contains(&inputs)
+                && constraints > 0
+                && constraints * 64 < latches)
             || cofactor::mirror_candidate(ts)
             || reachable::eligible(ts)
             || (constraints > 0 && ts.rel.num_var() > 128 * latches && latches >= 128)
