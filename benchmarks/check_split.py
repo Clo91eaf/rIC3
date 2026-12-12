@@ -106,7 +106,11 @@ def check(tools, model, proof, work):
             if not any(line.startswith("Networks are equivalent.") for line in output.splitlines()):
                 return 1
             continue
-        cnf = subprocess.check_output([tools / "aigtocnf", "-m", "--no-pg", path])
+        circuit = path
+        if path.stem == "Inductive" and os.environ.get("CHECK_PRODUCTS") == "1":
+            import check_product
+            circuit = check_product.strengthen(tools, path)
+        cnf = subprocess.check_output([tools / "aigtocnf", "-m", "--no-pg", circuit])
         split = hint if path.stem in {"Inductive", "Transition"} else None
         trials = cases(cnf, split)
         if path.stem == "Inductive" and os.environ.get("SPLIT_PHASES") == "1":
