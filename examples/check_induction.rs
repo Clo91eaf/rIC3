@@ -21,6 +21,9 @@ fn lit(l: u32) -> Lit {
     Var::new(index(l)).lit().not_if(l & 1 != 0)
 }
 
+#[path = "check_induction/interleaved.rs"]
+mod interleaved;
+
 struct Miter {
     n: usize,
     gates: Vec<[u32; 2]>,
@@ -68,7 +71,13 @@ impl Miter {
             if !clauses.contains(&[a ^ 1, b ^ 1]) {
                 continue;
             }
-            let (x, y) = if index(a) <= self.n { (a, b) } else { (b, a) };
+            // For two inputs prefer the later variable, which is
+            // normally the successor in a two-frame obligation.
+            let (x, y) = if index(a) <= self.n && (index(b) > self.n || index(a) > index(b)) {
+                (a, b)
+            } else {
+                (b, a)
+            };
             if (1..=self.n).contains(&index(x)) {
                 eq.insert(index(x), y ^ 1 ^ (x & 1));
             }
@@ -170,6 +179,9 @@ fn main() {
         .nth(1)
         .expect("check_induction Inductive.aig");
     let m = Miter::read(Aig::read_aiger(&fs::read(path).unwrap()).unwrap());
+    if m.gates.len() > 500_000 && interleaved::check(&m).is_some() {
+        return;
+    }
     if !check(&m) {
         std::process::exit(2)
     }

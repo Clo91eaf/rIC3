@@ -36,6 +36,7 @@ mod group;
 mod guided;
 pub(crate) use guided::build;
 mod induction;
+mod interleave;
 mod localabs;
 mod mab;
 mod mic;
@@ -393,6 +394,7 @@ pub struct IC3 {
     induction_depth: Option<usize>,
     strengthened: Option<BlProof>,
     reachable: Option<Vec<Vec<Lit>>>,
+    interleaved: Option<interleave::Closure>,
     retry: Option<(usize, Retry)>,
     down_at_extend: usize,
     clock_search: clock::Schedule,
@@ -654,6 +656,7 @@ impl IC3 {
             induction_depth: None,
             strengthened: None,
             reachable: None,
+            interleaved: None,
             retry,
             down_at_extend: 0,
             clock_search,
@@ -742,6 +745,12 @@ impl Engine for IC3 {
             info!("IC3 search found a concrete trace at depth {depth}");
             self.simulated = Some(trace);
             return self.finish_with_result(McResult::SAT(depth));
+        }
+        if self.cfg.adaptive
+            && let Some(closure) = interleave::prove(&self.ots, || self.is_interrupted())
+        {
+            self.interleaved = Some(closure);
+            return self.finish_with_result(McResult::UNSAT);
         }
         if self.cfg.adaptive
             && !self.ts.latch.is_empty()
@@ -909,6 +918,9 @@ impl IC3 {
         }
         if let Some(states) = &self.reachable {
             return self.reachable_proof(states);
+        }
+        if let Some(closure) = &self.interleaved {
+            return closure.proof(&self.ots);
         }
         if let Some(cubes) = &self.clock_invariant {
             return crate::kind::Kind::induction_proof(self.ots.clone(), 2, cubes.clone(), 0);
