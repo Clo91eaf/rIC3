@@ -18,6 +18,8 @@ The `master` branch of CIll is an actively developed version and highly unstable
 ### HWMCC
 rIC3 achieved first place in both the bit-level track and the word-level bit-vector track at the 2024 and 2025 Hardware Model Checking Competition ([HWMCC](https://hwmcc.github.io)).
 
+See the [single-thread IC3 benchmarks](benchmarks/README.md) for the adaptive search strategy, measurement scripts and per-model timings.
+
 
 ### rIC3 Tool Flow
 <p align="center">

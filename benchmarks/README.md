@@ -1,0 +1,123 @@
+# Single-thread IC3 on HWMCC 2025
+
+The [bit-level safety track](https://zenodo.org/records/17428464) has 330 circuits.
+The development sample takes every row with `config == "ric3"` and
+`time_real <= 1` in the published results. This gives 126 models, including
+33 SAT and 93 UNSAT. The published times only select models. Both builds
+run locally with `ric3 check MODEL --ui false ic3`. The sample favors models
+solved quickly by the competition configuration and was used to tune the
+heuristics. A short-budget comparison covers all 330 models.
+
+## Measurements
+
+We compared baseline `036f363` with `039a6f2` on a shared dual Xeon Gold
+6138 host using Rust 1.95.0 and release builds with LTO. The two suites ran
+concurrently, so wall times can vary with load. Each solver ran single-thread IC3.
+
+| Models | Budget per trial | Repetitions | Solved baseline → new | Baseline sum | New sum | Aggregate speedup | Median speedup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Sample of 126](results/sample.csv) | 60 s | 3 | 120 → 126 | 678.56 s | 63.22 s | 10.73× | 2.04× |
+| [All 330](results/all.csv) | 15 s | 1 | 143 → 179 | 3170.86 s | 2606.28 s | 1.22× | 1.00× |
+
+The three sample trials individually gave 10.42×, 10.01× and 10.92×.
+The candidate was faster on 107 models and slower on 19. The largest
+slowdown by elapsed time was `qspiflash_qflexpress_divfive-p39.aig`
+(0.52 s to 1.69 s). Much of the gain came from a few long baseline runs.
+For the 120 models both builds solved in all three trials, the aggregate
+speedup was 5.52×. Across the full sample the 33 SAT models sped up by
+21.90× in aggregate and the 93 UNSAT models by 5.67×.
+
+At 15 seconds the candidate solved every model the baseline solved and
+36 additional ones. Both timed out on 151 models, which account for 2265 s
+in each sum. On the 204 models outside the sample, solved counts rose from
+27 to 53 and the aggregate speedup was 1.12×. The sample result should not
+be extrapolated to the whole track or to the parallel portfolio.
+
+Recompute the summary from the checked-in timings without downloading models.
+
+```sh
+python3 benchmarks/hwmcc25.py report benchmarks/results/sample.csv
+python3 benchmarks/hwmcc25.py report benchmarks/results/all.csv
+```
+
+## Reproduce
+
+From the repository root, build both revisions with the same Rust toolchain
+and Cargo release profile. The following uses the repository's Nix environment.
+
+```sh
+work=$(mktemp -d)
+git worktree add --detach "$work/baseline" 036f363e3b8c6d023ffe209bad01273c16c22693
+(
+  cd "$work/baseline" &&
+  git submodule update --init --recursive &&
+  nix develop --command cargo build --locked --release
+)
+git submodule update --init --recursive
+nix develop --command cargo build --locked --release
+base="$work/baseline/target/release/ric3"
+new="$PWD/target/release/ric3"
+data="$work/data"
+mkdir -p "$data"
+(
+  set -e
+  cd "$data"
+  for file in hwmcc25-bitlevel-safety.csv hwmcc25-benchmarks-bitlevel-safety.tar.gz
+  do
+    curl -fL "https://zenodo.org/api/records/17428464/files/$file/content" -o "$file"
+  done
+  sha256sum -c <<'SUMS'
+ec80c62424b231bb4dd9505362c9a62519eaeb8ba4bc6357e105af1182525d4e  hwmcc25-bitlevel-safety.csv
+0b82c67999552f1848bf4880ae0cdb34a1b5237941088af73f29c307276c7c4e  hwmcc25-benchmarks-bitlevel-safety.tar.gz
+SUMS
+  tar xzf hwmcc25-benchmarks-bitlevel-safety.tar.gz
+)
+python3 benchmarks/hwmcc25.py run "$data" "$base" "$new" --jobs 12 --output sample.csv
+python3 benchmarks/hwmcc25.py run "$data" "$base" "$new" --suite all \
+  --jobs 24 --timeout 15 --repeat 1 --output all.csv
+```
+
+Use `--suite remaining` to run only the 204 models outside the sample.
+The runner uses only the Python standard library. Each job alternates which
+binary runs first across models and trials. Jobs run independent models in
+parallel. Wall time includes startup, parsing, preprocessing and solving.
+An external timeout costs the full budget. Errors, unknown answers and
+inconsistent verdicts abort the comparison. Each available SAT or UNSAT
+answer from the official CSV must agree with the local result. An empty
+`expected` field means the CSV supplied no definitive answer.
+
+For each binary, sum the median times per model, including timeouts.
+Divide the baseline sum by the candidate sum for aggregate speedup.
+The median of individual ratios gives each circuit equal weight.
+A model counts as solved only if the binary finishes every repetition.
+
+## Engine changes
+
+The default unbounded, single-property IC3 strategy selects preprocessing,
+generalization and abstraction from input, latch, constraint and initialization
+counts. On sparsely constrained systems it can also use the incremental
+CaDiCaL instance to look for witnesses at depths 5, 10, 20 and 40. The search
+has a conflict budget and may restrict inputs to stay constant for several
+steps. Only a satisfying trace can end the search early. All other outcomes
+leave proof frames and completed depths unchanged. To disable strategy
+selection and these probes, pass `ic3 --adaptive false`. This keeps the
+SAT allocation improvements and AIGER witness fixes.
+
+## Certificate validation
+
+Generate a certificate outside the timed runs and check it against the
+original circuit with [Certifaiger](https://github.com/Froleyks/certifaiger/tree/b540f0c595f07fc4e66c2f7e12de9ad97ce56888).
+With its `bin` directory on the path, a single check looks like this.
+
+```sh
+model="$data/bitlevel/safety/2019/goel/industry/cal14/cal14.aig"
+"$new" check "$model" --ui false --cert "$work/witness" ic3
+SEQUENTIAL=true check "$model" "$work/witness"
+```
+
+All 126 sample certificates passed independent checks. We also replayed the
+22 additional traces from the full run, covering all 55 SAT results there.
+For `cal78`, the default Kissat check of the transition relation was stopped
+because it was slow. We regenerated the nine Certifaiger obligations and
+proved eight UNSAT with Kissat and the remaining one with
+`yosys-abc -c 'read_aiger Transition.aig; fraig; sat'`.
