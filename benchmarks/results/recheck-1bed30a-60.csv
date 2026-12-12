@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,2.976726462948136
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,3.400756978080608
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,2.93159878696315
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,4.03637367207557
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,3.2163606110261753
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,2.9905383420409635
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,3.270376710104756
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,3.5530671790475026
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,3.6514128730632365
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,new,,UNSAT,0.7252029629889876
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,off,--adaptive false,UNSAT,0.5328927929513156
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,base,,UNSAT,0.5369855019962415
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,off,--adaptive false,UNSAT,0.564045857056044
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,base,,UNSAT,0.5763198200147599
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,new,,UNSAT,0.8161429329775274
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,base,,UNSAT,0.6793681060662493
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,new,,UNSAT,0.7437045340193436
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,off,--adaptive false,UNSAT,0.5619961109478027

@@ -43,6 +43,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [fa5d0bb](results/all-fa5d0bb-60.csv) | 160 | 256 | 96 | 0 | 74 | 11437.68 | 5645.46 | 2.03× |
 | [0be24b7](results/all-0be24b7-60.csv) | 162 | 261 | 99 | 0 | 69 | 11363.02 | 5379.91 | 2.11× |
 | [20cc4dd](results/all-20cc4dd-60.csv) | 163 | 263 | 100 | 0 | 67 | 11193.42 | 5034.23 | 2.22× |
+| [1bed30a](results/all-1bed30a-60.csv) | 161 | 263 | 102 | 0 | 67 | 11198.28 | 5025.08 | 2.23× |
 
 ## Changes after the initial comparison
 
@@ -784,3 +785,23 @@ All 12 flagged output miters still had slower medians, including miter 410
 at 5.78 vs 9.46 s. The other three were brp2.3 at 8.49 vs 11.43 s,
 fib_05 at 16.67 vs 19.07 s, and minepump product25 at 0.67 vs 0.87 s.
 With adaptation off the respective medians were 9.86, 13.86 and 0.69 s.
+
+### Avoiding one-way reset searches and mutating free initial states
+
+`1bed30a` avoids the bounded return probe when a register permanently
+leaves its initial value. It also looks for shift registers feeding
+the property. It mutates free bits in the initial state, favoring longer
+runs of high values at the driver. The 229-step ponylink trace was found
+in 2.78 s. The [audit](results/certificates-1bed30a.csv) covers 99 SAT
+and 164 UNSAT answers. The four groups sped up by 14.47×, 5.09×, 1.80×
+and 1.34× with 26 and 18 gains in the two hardest groups. Without mann,
+the ratio was 1.91×.
+
+The count of slower common solves fell from 49 to 30. No output miter
+met the [recheck threshold](results/recheck-1bed30a-60.csv). The two
+remaining flags were a19-p13 (2.99 vs 3.65 s, 3.22 s with adaptation
+off) and minepump product21 (0.58 vs 0.74 s, 0.56 s with adaptation off).
+Compared to `20cc4dd`, ponylink was gained and p568 timed out. Both
+versions solved p568 in all [three repeats](results/history-recheck-1bed30a-60.csv)
+with medians of 42.12 vs 43.53 s. These small changes in the total are
+within the variation seen on a single near-cutoff model.
