@@ -1,6 +1,7 @@
 //! Infer guarded bounds on aligned words. Simulation only proposes predicates.
 //! The proof is a subset closed under the dependencies of SAT induction queries.
 mod delta;
+mod product;
 
 use super::{
     IC3,

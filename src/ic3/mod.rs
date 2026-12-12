@@ -651,6 +651,11 @@ impl Engine for IC3 {
             }
         }
         self.extend();
+        if let Some(proof) = self.product_proof() {
+            info!("IC3 proved a modular product invariant");
+            self.strengthened = Some(proof);
+            return self.finish_with_result(McResult::UNSAT);
+        }
         if let Some(trace) = self
             .explicit_cex()
             .or_else(|| self.cycle_cex())

@@ -99,6 +99,38 @@ impl Transys {
     }
 
     fn from_aig_compact(aig: &Aig) -> (Transys, Gvec<Var>) {
+        // Keep carry sharing visible for arithmetic on register words.
+        // Inlining an adder into its parent can hide the partial products
+        // used by the IC3 polynomial check. Restrict this to dense products
+        // in relations with a separate input for each successor bit.
+        let n = aig.latchs.len();
+        if (160..=512).contains(&n)
+            && (n..=2 * n).contains(&aig.inputs.len())
+            && (8192..=100000).contains(&aig.num_nodes())
+            && aig.constraints.is_empty()
+            && aig.latchs[2..]
+                .iter()
+                .all(|l| aig.inputs.contains(&l.next.var()))
+        {
+            let registers: GHashSet<_> = aig.latchs.iter().map(|l| l.input).collect();
+            if aig
+                .nodes
+                .iter()
+                .filter(|node| {
+                    node.is_and()
+                        && registers.contains(&node.fanin0.var())
+                        && registers.contains(&node.fanin1.var())
+                })
+                .take(1024)
+                .count()
+                == 1024
+            {
+                let raw = Self::from_aig(aig, false);
+                if crate::transys::product::find_product_comparison(&raw, &|| false).is_some() {
+                    return (raw, aig.nodes_range_with_false().map(Var).collect());
+                }
+            }
+        }
         let (rel, map) = aig.cnf_compact();
         let map_var = |v: Var| {
             let mapped = map[*v];
