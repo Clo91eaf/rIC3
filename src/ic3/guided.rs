@@ -2,6 +2,7 @@
 //! A guessed validity bit drives backward unit propagation. Forward
 //! evaluation visits only the gates needed by those clauses. Incomplete
 //! assignments are guesses and must pass a full independent replay.
+mod batch;
 mod partition;
 mod slice;
 use super::{IC3, IC3Config};
@@ -318,6 +319,7 @@ fn explore_word(
     // Spend the first two steps entering the loop, then branch on
     // small positive values for the selected input word. Unassigned bits
     // default to zero. No inferred value is passed on to IC3.
+    let mut batch = None;
     let mut budget = if offset == 0 { 2048 } else { 4096 };
     while let Some((parent, depth)) = queue.pop_front() {
         if depth > 24 {
@@ -332,6 +334,11 @@ fn explore_word(
         p.reset();
         for &l in nodes[parent].state.iter() {
             p.set(l);
+        }
+        if ts.rel.num_var() >= 250_000 && (batch.is_some() || queue.len() >= 15) {
+            batch
+                .get_or_insert_with(|| batch::Batch::new(ts))
+                .seed(&mut p, &nodes, parent);
         }
         let word = if depth < 2 { 0 } else { offset };
         for v in ts.input().skip(word).take(29) {
