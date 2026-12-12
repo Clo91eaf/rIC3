@@ -75,6 +75,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [df30dc6](results/all-df30dc6-60.csv) | 165 | 286 | 121 | 0 | 44 | 11046.42 | 3758.42 | 2.94× |
 | [3c5910f](results/all-3c5910f-60.csv) | 164 | 286 | 122 | 0 | 44 | 11070.23 | 3705.29 | 2.99× |
 | [9a8fdcf](results/all-9a8fdcf-60.csv) | 163 | 288 | 125 | 0 | 42 | 11159.17 | 3770.81 | 2.96× |
+| [5c41f77](results/all-5c41f77-60.csv) | 166 | 290 | 124 | 0 | 40 | 11045.33 | 3477.76 | 3.18× |
 
 ## Changes after the initial comparison
 
@@ -1504,3 +1505,26 @@ went from 29.22 s to a timeout. Both default configurations solved
 all repeats with medians of 27.80 and 24.92 s. All three runs with
 adaptive search disabled timed out. The later successful trace for
 p73 is outside the timed result.
+
+5c41f77 defers the occupancy search until at least 1024 literal deletion
+attempts. It also tracks wide comparisons through conditional register
+copies. [All 102 traces and 188 proofs](results/certificates-5c41f77.csv)
+passed checking, including 287 byte-identical matches with validated files.
+The sample, its complement and the 106 harder models improved 18.32×,
+3.01× and 2.11× over 036f363. Of the latter group, 66 finished in time.
+All 288 models solved by 9a8fdcf remained solved.
+
+[Alternating trials against 9a8fdcf](results/occupancy-recheck-5c41f77-60.csv)
+reproduced the new solve on a16-p13, from three timeouts to a 3.24 s
+median. Medians on a16-p114, p38, p47 and p89 fell from 2.04–2.25 s to
+0.16–0.19 s. Waiting for 1024 attempts cost time on p32 and p76, from
+2.00 to 2.44 s and 2.21 to 3.70 s. The other new solve, [veer_axi p73](results/clock-recheck-5c41f77-60.csv),
+finished in 34.80 s. Both versions solved every repeat, with medians
+of 28.47 and 24.46 s.
+
+[No slowdown](results/recheck-5c41f77-60.csv) against 036f363 met both
+thresholds. [Repeating all 13 slower models](results/recheck-all-5c41f77-60.csv)
+gave five slower medians, totaling 0.041 s. Excluding the fastest source
+group, mann, leaves 2.70×. The 40 timeouts cost 2400 s, over twice the
+1104.53 s budget for 10×.
+The workspace suite passed 263 tests with four ignored.
