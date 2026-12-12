@@ -84,6 +84,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [71dc724](results/all-71dc724-60.csv) | 164 | 294 | 130 | 0 | 36 | 11135.04 | 3494.89 | 3.19× |
 | [eb74706](results/all-eb74706-60.csv) | 165 | 295 | 130 | 0 | 35 | 11067.12 | 3340.62 | 3.31× |
 | [9ff1cb2](results/all-9ff1cb2-60.csv) | 162 | 297 | 135 | 0 | 33 | 11130.21 | 3347.51 | 3.32× |
+| [86c0edb](results/all-86c0edb-60.csv) | 163 | 297 | 134 | 0 | 33 | 11111.36 | 3452.20 | 3.22× |
 
 ## Changes after the initial comparison
 
@@ -1752,3 +1753,38 @@ five retained higher medians, adding 0.045 s. The largest was loopv3
 at 0.016 s. For [cal86 and p133](results/recheck-9ff1cb2-60.csv) the
 full runs took 4.41 vs 5.51 s and 3.15 vs 4.01 s. The repeat medians
 were 4.11 vs 3.75 s and 2.52 vs 2.30 s. The table keeps the original runs.
+
+### 86c0edb
+
+[The full run](results/all-86c0edb-60.csv) retained all 163 baseline
+solves. Of 297 solves, [103 were counterexamples and 194 were safety
+proofs](results/certificates-86c0edb.csv). A separate certificate run with
+more time also verified Problem17_label44. Its timeout stays in the score.
+The original sample improved by 17.06× and the 204 other cases by 3.05×.
+The 106 hard cases improved by 2.20× with 73 solves. Timeouts cost 1980 s
+and completed solves cost 1472.20 s. The 10× budget was 1111.14 s.
+
+[Alternating with 9ff1cb2](results/ranked-recheck-86c0edb-60.csv),
+a16-p75 went from three timeouts to a median of 13.82 s. Its full run
+took 14.23 s. The other address proof, xepic_a18-p1, rose from 12.18
+to 12.64 s in repeats. With the smaller interleaving search threshold,
+bakery.3, brp2.3 and collision.1 went from 2.01, 4.12 and 0.60 s
+to 0.14, 0.21 and 0.11 s. Allowing terminal errors in the auxiliary
+projection changed the Problem05_label49+token_ring.06 median from
+24.95 to 25.07 s. It took 57.80 s in the full run.
+
+Problem17_label44 rose from 54.05 s to a timeout. During
+[three repeats](results/history-recheck-86c0edb-60.csv), both versions
+always solved it, but the median rose from 27.44 to 31.66 s. All three
+runs with adaptive strategies disabled timed out. This model uses
+backward closure over control predicates. Neither ranking slots nor
+enumerating interleavings contributed to the search on this model.
+In [other paired repeats](results/slow-recheck-86c0edb-60.csv),
+p743 and example_95 each showed a gap under 0.1 s after full runs
+differing by over 15 s. Ridecore_SLL retained a slowdown from 9.75
+to 10.73 s.
+
+Of [20 cases slower than 036f363](results/recheck-all-86c0edb-60.csv),
+seven retained higher medians. The positive differences summed to 0.044 s.
+The largest full-run baseline regression, p567, went from 11.92 versus
+13.81 s to 10.94 versus 7.06 s in repeats.

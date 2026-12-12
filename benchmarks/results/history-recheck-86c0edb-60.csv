@@ -1,0 +1,10 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,base,,UNSAT,28.354984901030548
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,new,,UNSAT,31.659261147025973
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,new,,UNSAT,29.32982050208375
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,base,,UNSAT,26.896019471925683
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,base,,UNSAT,27.43868720496539
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,new,,UNSAT,44.175662608933635
