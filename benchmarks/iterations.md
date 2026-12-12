@@ -39,6 +39,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [cd9fa3c](results/all-cd9fa3c-60.csv) | 163 | 258 | 95 | 0 | 72 | 11102.32 | 5281.34 | 2.10× |
 | [3913ba1](results/all-3913ba1-60.csv) | 160 | 251 | 94 | 3 | 76 | 11299.51 | 5870.72 | 1.92× |
 | [bdedf8f](results/all-bdedf8f-60.csv) | 157 | 256 | 99 | 0 | 74 | 11525.04 | 5689.53 | 2.03× |
+| [1d160e5](results/all-1d160e5-60.csv) | 162 | 260 | 98 | 0 | 70 | 11207.87 | 5228.38 | 2.14× |
 
 ## Changes after the initial comparison
 
@@ -697,3 +698,24 @@ miter 10 and gained none. Both versions solved both models in every
 from 51.43 to 36.24 s and from 23.86 to 25.80 s respectively. Turning
 adaptation off timed out all six times. These extra trials do not replace
 the two timeouts in the full comparison.
+
+### Short lookahead and large memories
+
+`1d160e5` uses a two-frame SAT window to find deep traces in relational
+models. A legal next state can have no legal successor. We therefore ask
+for a continuation before committing the first step, then try to reach
+the bad output from there. The original circuit verifies the entire trace.
+This found a depth-513 counterexample for floodmax.5_overflow in 1.20 s.
+For large weakly initialized circuits with narrow inputs, contextual
+generalization chooses how much effort to spend blocking CTGs.
+Rocket_1937 took 17.37 s and initial-output miter 10 took 39.03 s.
+
+Compared to `cd9fa3c` the candidate added floodmax and p568 (53.65 s)
+and lost none. The [audit](results/certificates-1d160e5.csv) covers
+98 SAT and 162 UNSAT answers. The four groups sped up by 14.59×,
+5.10×, 1.66× and 1.31×, with 23 and 17 extra solves in the two hardest
+groups. The ratio without mann was 1.83×. Of 36 slower common solves,
+three qualified for [repeats](results/recheck-1d160e5-60.csv).
+Collision took 0.99 vs 1.01 s, cal86 took 4.93 vs 5.34 s and p581
+took 43.04 vs 60.00 s. The latter timed out twice on both the candidate
+and the candidate with adaptation disabled, and once on the baseline.

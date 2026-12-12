@@ -1,0 +1,28 @@
+model,trial,variant,flags,result,seconds
+2019/beem/collision.1.prop1-func-interl.aig,0,base,,UNSAT,1.1616693929536268
+2019/beem/collision.1.prop1-func-interl.aig,0,new,,UNSAT,1.0122447819449008
+2019/beem/collision.1.prop1-func-interl.aig,0,off,--adaptive false,UNSAT,1.2885071110213175
+2019/beem/collision.1.prop1-func-interl.aig,1,new,,UNSAT,1.1805557709885761
+2019/beem/collision.1.prop1-func-interl.aig,1,off,--adaptive false,UNSAT,1.0774934819201007
+2019/beem/collision.1.prop1-func-interl.aig,1,base,,UNSAT,0.9919497360242531
+2019/beem/collision.1.prop1-func-interl.aig,2,off,--adaptive false,UNSAT,0.9861082358984277
+2019/beem/collision.1.prop1-func-interl.aig,2,base,,UNSAT,0.986097350018099
+2019/beem/collision.1.prop1-func-interl.aig,2,new,,UNSAT,0.9544401570456102
+2019/goel/industry/cal86/cal86.aig,0,new,,UNSAT,4.935602413024753
+2019/goel/industry/cal86/cal86.aig,0,off,--adaptive false,UNSAT,5.7360430440166965
+2019/goel/industry/cal86/cal86.aig,0,base,,UNSAT,5.617638709023595
+2019/goel/industry/cal86/cal86.aig,1,off,--adaptive false,UNSAT,7.022274121060036
+2019/goel/industry/cal86/cal86.aig,1,base,,UNSAT,4.927106603980064
+2019/goel/industry/cal86/cal86.aig,1,new,,UNSAT,5.338613152969629
+2019/goel/industry/cal86/cal86.aig,2,base,,UNSAT,4.763720702030696
+2019/goel/industry/cal86/cal86.aig,2,new,,UNSAT,5.450116936000995
+2019/goel/industry/cal86/cal86.aig,2,off,--adaptive false,UNSAT,5.282459902926348
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,off,--adaptive false,UNSAT,20.816241946071386
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,base,,UNSAT,43.04234596900642
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,new,,UNSAT,52.39334025501739
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,base,,UNSAT,32.371644041035324
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,base,,TIMEOUT,60
