@@ -34,6 +34,7 @@ mod mic;
 mod predprop;
 mod proofoblig;
 mod propagate;
+mod reachable;
 mod sim;
 mod solver;
 mod ui;
@@ -200,6 +201,8 @@ impl IC3Config {
         if self.inn
             || self.abs_cst
             || latches >= 4096
+            || reachable::eligible(ts)
+            || (constraints > 0 && ts.rel.num_var() > 128 * latches && latches >= 128)
             || (self.ctg_limit > 1 && ts.init.len() * 8 < latches && latches <= 512)
             || (constraints > 0
                 && inputs * 4 < latches
@@ -245,6 +248,7 @@ impl IC3Config {
 #[derive(Clone, Copy)]
 enum Retry {
     Basic,
+    InternalThenScorr,
     BasicThenScorr,
     Scorr,
 }
@@ -270,6 +274,7 @@ pub struct IC3 {
     localabs: LocalAbs,
     simulated: Option<BlCex>,
     induction_depth: Option<usize>,
+    reachable: Option<Vec<Vec<Lit>>>,
     retry: Option<(usize, Retry)>,
     ots: Transys,
     rst: Restore,
@@ -295,6 +300,7 @@ impl IC3 {
         cfg.preproc.scorr = matches!(retry, Some(Retry::Scorr));
         cfg.preproc.frts = false;
         cfg.ctg = matches!(retry, None | Some(Retry::Scorr));
+        cfg.inn = matches!(retry, Some(Retry::InternalThenScorr));
         cfg.abs_trans = false;
         cfg.abs_cst = false;
         cfg.dynamic = false;
@@ -306,9 +312,12 @@ impl IC3 {
         let mut fresh = Self::new(cfg, self.ots.clone(), std::mem::take(&mut self.symbols));
         std::mem::swap(&mut fresh.base, &mut self.base);
         std::mem::swap(&mut fresh.statistic, &mut self.statistic);
-        if matches!(retry, Some(Retry::BasicThenScorr)) {
-            fresh.retry = Some((fresh.statistic.num_mic + 2560, Retry::Scorr));
-        }
+        let budget = match retry {
+            Some(Retry::InternalThenScorr) => Some(1024),
+            Some(Retry::BasicThenScorr) => Some(2560),
+            _ => None,
+        };
+        fresh.retry = budget.map(|n| (fresh.statistic.num_mic + n, Retry::Scorr));
         fresh.renderer = self.renderer.take();
         fresh.completed_depth = self.completed_depth;
         *self = fresh;
@@ -405,7 +414,11 @@ impl IC3 {
         {
             cfg.dynamic = true;
             cfg.drop_po = false;
-            Some((1280, Retry::BasicThenScorr))
+            if ts.input.len() * 4 < ts.latch.len() {
+                Some((1280, Retry::InternalThenScorr))
+            } else {
+                Some((256, Retry::BasicThenScorr))
+            }
         } else if cfg.adaptive
             && !cfg.inn
             && ts.constraint.is_empty()
@@ -470,6 +483,7 @@ impl IC3 {
             localabs,
             simulated: None,
             induction_depth: None,
+            reachable: None,
             retry,
             auxiliary_var: Vec::new(),
             ots,
@@ -525,6 +539,14 @@ impl Engine for IC3 {
             info!("IC3 search found a concrete trace at depth {depth}");
             self.simulated = Some(trace);
             return self.finish_with_result(McResult::SAT(depth));
+        }
+        if self.cfg.adaptive
+            && reachable::eligible(&self.ots)
+            && let Some(states) = self.reachable_states()
+        {
+            info!("IC3 found a closed set of {} states", states.len());
+            self.reachable = Some(states);
+            return self.finish_with_result(McResult::UNSAT);
         }
         self.render_progress();
         'frames: loop {
@@ -617,6 +639,9 @@ impl Engine for IC3 {
 
 impl IC3 {
     pub fn proof(&mut self) -> BlProof {
+        if let Some(states) = &self.reachable {
+            return self.reachable_proof(states);
+        }
         if let Some(k) = self.induction_depth {
             return crate::kind::Kind::induction_proof(self.ots.clone(), k, LitVvec::new(), 0);
         }

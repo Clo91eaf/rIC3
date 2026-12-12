@@ -252,14 +252,14 @@ fn interrupted_induction_is_not_a_proof() {
 fn strategy_changes_preserve_progress_and_control() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     let control = engine.ctrl.clone();
-    engine.retry = Some((100, Retry::BasicThenScorr));
+    engine.retry = Some((100, Retry::InternalThenScorr));
     engine.statistic.num_mic = 100;
     assert_eq!(engine.complete_depth(1), None);
     engine.restart_concrete();
-    assert!(!engine.cfg.ctg && !engine.cfg.preproc.scorr);
-    assert!(matches!(engine.retry, Some((2660, Retry::Scorr))));
+    assert!(engine.cfg.inn && !engine.cfg.ctg && !engine.cfg.preproc.scorr);
+    assert!(matches!(engine.retry, Some((1124, Retry::Scorr))));
     engine.restart_concrete();
-    assert!(engine.cfg.ctg && engine.cfg.preproc.scorr);
+    assert!(!engine.cfg.inn && engine.cfg.ctg && engine.cfg.preproc.scorr);
     assert!(engine.retry.is_none());
     assert!(Arc::ptr_eq(&control, &engine.ctrl));
     assert_eq!(engine.completed_depth, Some(1));
@@ -304,4 +304,50 @@ fn induction_uses_a_proven_prefix_and_checks_every_missing_base_case() {
             assert!(engine.proof().proof.latch.len() > engine.ots.latch.len());
         }
     }
+}
+
+#[test]
+fn closed_set_covers_every_choice_and_checks_bad_before_blocking() {
+    let mut ts = Transys::new();
+    let input = ts.new_var();
+    ts.add_input(input);
+    let a = ts.new_var();
+    let b = ts.new_var();
+    ts.add_latch(a, Some(Lit::FALSE), input.lit());
+    ts.add_latch(b, Some(Lit::FALSE), input.lit());
+    ts.bad.push(ts.rel.new_xor(a.lit(), b.lit()));
+    let engine = ic3(usize::MAX, false, ts.clone());
+    let states = engine.reachable_states().unwrap();
+    assert_eq!(states.len(), 2);
+    assert!(states.contains(&vec![a.lit(), b.lit()]));
+    let proof = engine.reachable_proof(&states);
+    assert_eq!(proof.proof.latch.len(), 2);
+
+    // Both input choices lead to previously seen states, and one is bad.
+    ts.bad[0] = ts.rel.new_and([a.lit(), !input.lit()]);
+    let engine = ic3(usize::MAX, false, ts.clone());
+    assert!(engine.reachable_states().is_none());
+    ts.constraint.push(input.lit());
+    assert_eq!(
+        ic3(usize::MAX, false, ts.clone())
+            .reachable_states()
+            .unwrap()
+            .len(),
+        2
+    );
+    ts.init.remove(&a);
+    assert!(ic3(usize::MAX, false, ts).reachable_states().is_none());
+}
+
+#[test]
+fn closed_set_falls_back_on_budget_exhaustion() {
+    let mut ts = Transys::new();
+    for _ in 0..10 {
+        let i = ts.new_var();
+        ts.add_input(i);
+        let a = ts.new_var();
+        ts.add_latch(a, Some(Lit::FALSE), i.lit());
+    }
+    ts.bad.push(Lit::FALSE);
+    assert!(ic3(usize::MAX, false, ts).reachable_states().is_none());
 }

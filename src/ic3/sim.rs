@@ -171,7 +171,14 @@ impl IC3 {
             })
             .collect();
         let mut history = Vec::new();
-        for trial in 0..if deep { 10 } else { 1 } {
+        // A single constrained input has very few distinct schedules.
+        // Keep the initial mixed run and avoid repeated pulse sweeps.
+        let trials = if deep && sim.control_inputs.len() >= 2 {
+            10
+        } else {
+            1
+        };
+        for trial in 0..trials {
             history.clear();
             let mut state = initial.clone();
             let mut alive = !0u64;

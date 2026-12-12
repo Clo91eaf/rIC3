@@ -69,6 +69,8 @@ impl LocalAbs {
                 || cfg.abs_trans
                 || ts.constraint.is_empty()
                 || ts.constraint.len() * 16 > ts.latch.len()
+                // Large shift-register designs already get a deep simulation.
+                || (ts.latch.len() >= 512 && ts.input.len() * 4 < ts.latch.len())
             {
                 usize::MAX
             } else {

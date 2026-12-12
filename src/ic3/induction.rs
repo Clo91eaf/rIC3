@@ -12,19 +12,36 @@ impl IC3 {
     pub(super) fn try_induction(&mut self, depth: usize) -> Option<McResult> {
         let ts = &self.ots;
         if !self.cfg.adaptive
-            || depth != 16
             || self.completed_depth != Some(depth)
             || ts.constraint.is_empty()
             || ts.constraint.len() * 16 >= ts.latch.len()
-            || ts.input.len() * 4 >= ts.latch.len()
-            || ts.rel.num_var() > 500_000 / (2 * depth + 1)
+            || self.is_interrupted()
         {
             return None;
         }
-        self.induct_from_prefix(depth)
+        let size = ts.rel.num_var();
+        if depth == 0 && ts.latch.len() >= 128 && size > 128 * ts.latch.len() && size <= 500_000 / 5
+        {
+            // Large combinational cones make each lifting step expensive.
+            // Check a short window before generating the first obligations.
+            self.induct_from_prefix(depth, 4, 4, 3500)
+        } else if depth == 16
+            && ts.input.len() * 4 < ts.latch.len()
+            && size <= 500_000 / (2 * depth + 1)
+        {
+            self.induct_from_prefix(depth, 2 * depth, depth + 2, 65_000)
+        } else {
+            None
+        }
     }
 
-    fn induct_from_prefix(&mut self, depth: usize) -> Option<McResult> {
+    fn induct_from_prefix(
+        &mut self,
+        depth: usize,
+        end: usize,
+        first_step: usize,
+        budget: i32,
+    ) -> Option<McResult> {
         // No abstractions or input sampling are allowed in this solver.
         // Only unit initial conditions can be supplied as assumptions.
         let ts = &self.ots;
@@ -38,7 +55,7 @@ impl IC3 {
         solver.new_var();
         solver.add_clause(&[Lit::TRUE]);
         let mut unroll = TransysUnroll::new(ts);
-        for k in 0..=depth * 2 {
+        for k in 0..=end {
             if self.is_interrupted() {
                 break;
             }
@@ -48,12 +65,12 @@ impl IC3 {
             if k > depth {
                 // All predecessors are safe. If even an arbitrary start
                 // cannot reach bad at k, the property is k-inductive.
-                if k > depth + 1 && solver.solve_limited(&[bad], 65_000) == Some(false) {
+                if k >= first_step && solver.solve_limited(&[bad], budget) == Some(false) {
                     self.induction_depth = Some(k);
                     return Some(McResult::UNSAT);
                 }
                 init.push(bad);
-                if solver.solve_limited(&init, 65_000)? {
+                if solver.solve_limited(&init, budget)? {
                     let trace = unroll.cex(&solver);
                     if trace.replay_complete(ts, true) == Some(0) {
                         self.simulated = Some(trace);
