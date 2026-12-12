@@ -280,6 +280,21 @@ assignment. Both cases must reduce to zero or be proved UNSAT by CaDiCaL.
 An inconclusive result falls back to the original check. The other eight
 obligations are unchanged.
 
+The same `check_induction` executable also checks large reachable sets on
+interleaved circuits. It reads only the Inductive AIG. It matches the two
+membership circuits under a variable renaming and temporarily replaces
+their outputs by independent inputs. CaDiCaL checks that a violation
+requires a current member, a live successor, and exactly one selected
+action. It also checks that a good successor belonging to the set rules
+out a violation. The checker expands the current membership circuit into
+complete states and evaluates the next-state expressions forced by the
+obligation for all actions. It checks both membership and the remaining
+safety condition on each live successor. It rejects incomplete assignments
+and falls back if any required implication or gate match fails.
+For `pgm_protocol.8.prop6-func-interl`, enable both `TRANSITION_CHECK`
+and `INDUCTIVE_CHECK` as described above. Allow several minutes for this
+independent enumeration, outside the benchmark timer.
+
 For two banks of initialized controller bits, set `SPLIT_PHASES=1` to
 partition Inductive using the first bank. The checker requires UNSAT for
 each selected bit set individually and for all selected bits clear. These
