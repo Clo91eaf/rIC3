@@ -1,0 +1,10 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,0,base,,UNSAT,0.3547710150014609
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,0,new,,UNSAT,0.6119043970247731
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,0,off,--adaptive false,UNSAT,0.35806400200817734
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,1,new,,UNSAT,0.6108394630718976
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,1,off,--adaptive false,UNSAT,0.35567462793551385
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,1,base,,UNSAT,0.3590209539979696
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,2,off,--adaptive false,UNSAT,0.3564343659672886
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,2,base,,UNSAT,0.35793181706685573
+2024/sosylab/product-lines/minepump_spec2_product25.cil.aig,2,new,,UNSAT,0.6115843179868534

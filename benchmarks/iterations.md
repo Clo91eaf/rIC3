@@ -58,6 +58,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [5e6f1ef](results/all-5e6f1ef-60.csv) | 162 | 272 | 110 | 0 | 58 | 11202.45 | 4504.08 | 2.49× |
 | [0a8acff](results/all-0a8acff-60.csv) | 162 | 273 | 111 | 0 | 57 | 11245.71 | 4539.83 | 2.48× |
 | [26129c8](results/all-26129c8-60.csv) | 162 | 274 | 112 | 0 | 56 | 11198.89 | 4464.81 | 2.51× |
+| [60dcd3c](results/all-60dcd3c-60.csv) | 164 | 275 | 111 | 0 | 55 | 11144.09 | 4301.48 | 2.59× |
 
 ## Changes after the initial comparison
 
@@ -1119,3 +1120,22 @@ medians on a19-p13 (4.54 to 4.82 s) and minepump spec2 product25
 13 medians remained higher. Their positive differences summed to
 0.85 s. Those same two models accounted for 0.74 s. The 56 timeouts
 cost 3360 s, already three times the 1119.89 s target.
+
+
+## Trying concrete branches before partitioning
+
+For multi-exit programs, `60dcd3c` tries concrete execution of the
+second component before partitioning. Problem12_label00 fell from
+57.03 to 19.47 s. The only additional solve over 26129c8 was p568
+at 57.36 s. It does not use the changed branch order and remains
+close to the timeout. The [audit](results/certificates-60dcd3c.csv)
+covers 101 SAT and 174 UNSAT answers. The two hardest groups gained
+28 and 26 solves with speedups of 1.96× and 1.64×. Excluding mann
+gave 2.23×.
+
+The [flagged repeats](results/recheck-60dcd3c-60.csv) confirmed a
+minepump spec2 product25 regression from 0.358 to 0.612 s.
+[Repeating all 19 slower cases](results/recheck-all-60dcd3c-60.csv)
+gave nine higher medians, with positive differences totaling 0.361 s.
+The same minepump model rose from 0.369 to 0.619 s and took 0.365 s
+with adaptation disabled. The 55 timeouts alone cost 3300 s.
