@@ -263,3 +263,156 @@ impl IC3 {
         None
     }
 }
+
+// A long chain of zero-initialized registers feeding one monitor can
+// record the last N values of a signal. Try to keep its driver high for
+// N steps. This is just a score, not an assumption about the property.
+fn shift_monitor(ts: &Transys) -> Option<(Lit, usize)> {
+    let cone = ts.rel.fanins([ts.bad[0].var()]);
+    for monitor in ts.latch().filter(|v| cone.contains(v)) {
+        let root = ts.next(monitor.lit());
+        let support = ts.rel.fanins([root.var()]);
+        let stages: Vec<_> = ts.latch().filter(|v| support.contains(v)).collect();
+        if !(32..=512).contains(&stages.len())
+            || stages.iter().any(|&v| ts.init(v) != Some(Lit::FALSE))
+        {
+            continue;
+        }
+        let mut heads = stages
+            .iter()
+            .map(|v| ts.next(v.lit()))
+            .filter(|l| !support.contains(&l.var()));
+        if let Some(driver) = heads.next()
+            && heads.next().is_none()
+        {
+            return Some((driver, stages.len()));
+        }
+    }
+    None
+}
+
+impl IC3 {
+    pub(super) fn search_initial_states(&self) -> Option<BlCex> {
+        let ts = &self.ots;
+        if !self.cfg.adaptive
+            || !ts.constraint.is_empty()
+            || ts.input.len() > 16
+            || ts.latch.len() < 64
+            || ts.init.len() * 2 > ts.latch.len()
+            || ts.rel.num_var() > 32768
+            || ts.init.values().any(|l| l.try_constant().is_none())
+            || self.is_interrupted()
+        {
+            return None;
+        }
+        let (driver, width) = shift_monitor(ts)?;
+        let sim = Simulation::new(ts);
+        let mut rng = SmallRng::seed_from_u64(self.cfg.rseed);
+        let mut values = vec![0u64; ts.rel.num_var()];
+        let free: Vec<_> = ts
+            .latch()
+            .enumerate()
+            .filter_map(|(i, v)| ts.init(v).is_none().then_some(i))
+            .collect();
+        let mut best: Vec<_> = ts
+            .latch()
+            .map(|v| ts.init(v).map_or(0, |l| read(&values, l)))
+            .collect();
+        let mut record = 0;
+        let mut history = Vec::new();
+        let mut budget = 50000usize;
+        for round in 0..512 {
+            let mut trial = best.clone();
+            if round % 80 == 0 {
+                record = 0;
+                for &i in &free {
+                    trial[i] = rng.random();
+                }
+            } else {
+                // Each group of eight lanes flips a progressively smaller
+                // fraction of the free initial registers.
+                for &i in &free {
+                    let mut mask = rng.random::<u64>() & rng.random::<u64>();
+                    for k in 0..7 {
+                        mask &= rng.random::<u64>() | ((1u64 << (k * 8)) - 1);
+                    }
+                    trial[i] ^= mask;
+                }
+            }
+            let mut state = trial.clone();
+            let mut alive = u64::MAX;
+            history.clear();
+            for k in 0..=width + 1 {
+                if self.is_interrupted() {
+                    return None;
+                }
+                budget = budget.checked_sub(1)?;
+                for (&v, &x) in ts.latch.iter().zip(&state) {
+                    values[usize::from(v)] = x;
+                }
+                for i in ts.input() {
+                    values[usize::from(i)] = if round / 80 % 2 == 0 { 0 } else { rng.random() };
+                }
+                evaluate(&sim.rest, &mut values);
+                history.push(ts.input().map(|i| values[usize::from(i)]).collect());
+                let hit = read(&values, ts.bad[0]);
+                if hit != 0 {
+                    return sim.replay(&trial, &history, 1 << hit.trailing_zeros());
+                }
+                if k < width {
+                    let keep = alive & read(&values, driver);
+                    if keep == 0 {
+                        // Save a longest surviving lane, sometimes moving
+                        // to an equally good point to escape a plateau.
+                        if k > record || k == record && rng.random_ratio(1, 5) {
+                            let bit = alive.trailing_zeros();
+                            for (&x, y) in trial.iter().zip(&mut best) {
+                                *y = 0u64.wrapping_sub((x >> bit) & 1);
+                            }
+                            record = k;
+                        }
+                        break;
+                    }
+                    alive = keep;
+                }
+                for (word, &next) in state.iter_mut().zip(&sim.next) {
+                    *word = read(&values, next);
+                }
+            }
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn search_free_bits_for_a_long_run_then_replay() {
+    use crate::ic3::IC3Config;
+    let mut ts = Transys::new();
+    let mut free = vec![];
+    for _ in 0..40 {
+        let v = ts.new_var();
+        ts.add_latch(v, None, v.lit());
+        free.push(v.lit());
+    }
+    let driver = ts.rel.new_and(free[..4].iter().copied());
+    let mut stages = vec![];
+    let mut next = driver;
+    for _ in 0..32 {
+        let v = ts.new_var();
+        ts.add_latch(v, Some(Lit::FALSE), next);
+        stages.push(v.lit());
+        next = v.lit();
+    }
+    let monitor = ts.new_var();
+    let full = ts.rel.new_and(stages.iter().copied());
+    ts.add_latch(monitor, Some(Lit::FALSE), full);
+    ts.bad.push(monitor.lit());
+    assert_eq!(shift_monitor(&ts), Some((driver, 32)));
+    let engine = IC3::new(IC3Config::default(), ts.clone(), Default::default());
+    let trace = engine.search_initial_states().unwrap();
+    assert_eq!(trace.len(), 34);
+    assert_eq!(trace.replay_complete(&ts, true), Some(0));
+    ts.next.insert(stages[1].var(), free[0]);
+    assert_eq!(shift_monitor(&ts), None);
+}

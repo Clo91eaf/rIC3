@@ -655,6 +655,7 @@ impl Engine for IC3 {
             .explicit_cex()
             .or_else(|| self.cycle_cex())
             .or_else(|| self.simulate_cex())
+            .or_else(|| self.search_initial_states())
             .or_else(|| self.probe_words())
             .or_else(|| self.probe_wide_inputs())
             .or_else(|| {
