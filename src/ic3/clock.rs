@@ -254,6 +254,18 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
 }
 
 impl IC3 {
+    pub(super) fn clock_due(&self) -> bool {
+        if self.clock_search != Schedule::AtStall || self.wide_probe.is_some() {
+            return false;
+        }
+        // After a long safe prefix, try to remove the clock phase before
+        // spending the full first retry budget. Keep shallow path probes.
+        (self.cfg.inn && self.statistic.num_mic >= 512)
+            || (matches!(self.retry, Some((_, super::Retry::InternalThenScorr)))
+                && self.statistic.num_mic >= 256
+                && self.level() >= 12)
+    }
+
     pub(super) fn try_clock(&mut self) -> Option<()> {
         if std::mem::take(&mut self.clock_search) == Schedule::Disabled || self.is_interrupted() {
             return None;
@@ -283,6 +295,13 @@ impl IC3 {
         }));
         let mut inner = Self::new(cfg, w, VarSymbols::default());
         if diversify {
+            // When the reduced pair still needs independent inputs from
+            // both phases, try two shallow predecessor exclusions per literal.
+            if inner.ts.input.len() > ts.input.len() {
+                inner.cfg.mab = false;
+                inner.cfg.ctg_max = 2;
+                inner.cfg.ctg_limit = 2;
+            }
             inner.inf_solver.dcs.keep_binary_order = true;
             inner.lift.keep_binary_order();
         }

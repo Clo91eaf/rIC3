@@ -249,6 +249,28 @@ fn interrupted_induction_is_not_a_proof() {
 }
 
 #[test]
+fn early_clock_attempt_waits_for_depth_and_pending_lookahead() {
+    let mut engine = ic3(usize::MAX, false, counter(3));
+    engine.clock_search = clock::Schedule::AtStall;
+    engine.retry = Some((1280, Retry::InternalThenScorr));
+    for _ in 0..12 {
+        engine.extend();
+    }
+    engine.statistic.num_mic = 256;
+    assert!(!engine.clock_due());
+    engine.extend();
+    engine.statistic.num_mic = 255;
+    assert!(!engine.clock_due());
+    engine.statistic.num_mic = 256;
+    assert!(engine.clock_due());
+    engine.wide_probe = Some(Box::new(counter(3)));
+    assert!(!engine.clock_due());
+    engine.wide_probe = None;
+    engine.retry = Some((256, Retry::BasicThenScorr));
+    assert!(!engine.clock_due());
+}
+
+#[test]
 fn concentrated_stall_changes_generalization_after_correspondence() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     for _ in 0..=12 {

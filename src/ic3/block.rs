@@ -99,12 +99,7 @@ impl IC3 {
             if let Some(depth) = self.probe_cex() {
                 return BlockResult::Failure(depth);
             }
-            if self.clock_search == super::clock::Schedule::AtStall
-                && self.cfg.inn
-                && self.wide_probe.is_none()
-                && self.statistic.num_mic >= 512
-                && self.try_clock().is_some()
-            {
+            if self.clock_due() && self.try_clock().is_some() {
                 return BlockResult::Proved;
             }
             let Some(mut po) = self.obligations.pop(self.level()) else {
