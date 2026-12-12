@@ -1,31 +1,31 @@
 use crate::{
-    Engine, McResult, WlCex, WlEngine,
+    Engine, EngineBase, McCertificate, McResult, McState, McWlCertificate, MpMcResult, WlCex,
     config::EngineConfigBase,
-    impl_config_deref,
-    tracer::{Tracer, TracerIf},
     wltransys::{WlTransys, unroll::WlTransysUnroll},
 };
 use clap::Args;
+use derive_more::{Deref, DerefMut};
 use giputils::hash::GHashMap;
 use log::info;
 use serde::{Deserialize, Serialize};
 
-#[derive(Args, Clone, Debug, Serialize, Deserialize)]
+#[derive(Args, Clone, Debug, Serialize, Deserialize, Deref, DerefMut)]
 pub struct WlBMCConfig {
     #[command(flatten)]
     pub base: EngineConfigBase,
 }
 
-impl_config_deref!(WlBMCConfig);
-
+#[derive(Deref, DerefMut)]
 pub struct WlBMC {
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
     cfg: WlBMCConfig,
     #[allow(unused)]
     owts: WlTransys,
     uts: WlTransysUnroll,
     solver: bitwuzla::Bitwuzla,
     solver_k: usize,
-    tracer: Tracer,
 }
 
 impl WlBMC {
@@ -38,12 +38,12 @@ impl WlBMC {
             solver.assert(&l.teq(i));
         }
         Self {
+            base: EngineBase::new(1),
             cfg,
             owts,
             uts,
             solver,
             solver_k: 0,
-            tracer: Tracer::new(),
         }
     }
 
@@ -58,28 +58,32 @@ impl WlBMC {
 }
 
 impl Engine for WlBMC {
-    fn check(&mut self) -> McResult {
+    fn check(&mut self) -> MpMcResult {
         for k in (self.cfg.start..=self.cfg.end).step_by(self.cfg.step as usize) {
+            if self.ctrl.is_terminated() {
+                return self.finish_checking();
+            }
+            self.tracer.trace_state(0, McState::Running(Some(k)));
             self.uts.unroll_to(k);
             self.load_trans_to(k);
             let assump = self.uts.next(&self.uts.ts.bad[0], k);
             if self.solver.solve(&[assump]) {
-                self.tracer.trace_state(None, crate::McResult::SAT(k));
-                return McResult::SAT(k);
+                self.set_result(0, McResult::SAT(k));
+                if self.tracer.need_cert() {
+                    let cex = self.cex();
+                    self.tracer
+                        .trace_cert(&McCertificate::Wl(McWlCertificate::SAT(cex)));
+                }
+                return self.finish_checking();
             }
-            self.tracer
-                .trace_state(None, crate::McResult::Unknown(Some(k)));
+            self.set_result(0, McResult::Unknown(Some(k)));
         }
         info!("bmc reached bound {}, stopping search", self.cfg.end);
-        McResult::Unknown(Some(self.cfg.end))
-    }
-
-    fn add_tracer(&mut self, tracer: Box<dyn TracerIf>) {
-        self.tracer.add_tracer(tracer);
+        self.finish_checking()
     }
 }
 
-impl WlEngine for WlBMC {
+impl WlBMC {
     fn cex(&mut self) -> WlCex {
         let mut cex = self.uts.cex(&mut self.solver);
         let mut cache = GHashMap::new();
@@ -93,7 +97,7 @@ impl WlEngine for WlBMC {
             .iter()
             .map(|b| b.cached_apply(&|t| ilmap.get(t).cloned(), &mut cache))
             .collect();
-        cex.bad_id = bads
+        cex.prop = bads
             .into_iter()
             .position(|b| self.solver.sat_value(&b).is_some_and(|v| v.bool()))
             .unwrap();

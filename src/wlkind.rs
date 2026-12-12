@@ -1,32 +1,33 @@
 use crate::{
-    Engine, McResult, WlCex, WlEngine, WlProof,
+    Engine, EngineBase, McCertificate, McResult, McState, McWlCertificate, MpMcResult, WlCex,
+    WlProof,
     config::EngineConfigBase,
-    impl_config_deref,
-    tracer::{Tracer, TracerIf},
     wltransys::{WlTransys, unroll::WlTransysUnroll},
 };
 use clap::Args;
+use derive_more::{Deref, DerefMut};
 use giputils::hash::GHashMap;
-use log::{error, info};
+use log::info;
 use logicrs::fol::{FolOp, Sort, Term};
 use serde::{Deserialize, Serialize};
 
-#[derive(Args, Clone, Debug, Serialize, Deserialize)]
+#[derive(Args, Clone, Debug, Serialize, Deserialize, Deref, DerefMut)]
 pub struct WlKindConfig {
     #[command(flatten)]
     pub base: EngineConfigBase,
 }
 
-impl_config_deref!(WlKindConfig);
-
+#[derive(Deref, DerefMut)]
 pub struct WlKind {
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
     uts: WlTransysUnroll,
     cfg: WlKindConfig,
     solver: bitwuzla::Bitwuzla,
     solver_trans_k: usize,
     solver_bad_k: usize,
     owts: WlTransys,
-    tracer: Tracer,
 }
 
 impl WlKind {
@@ -36,13 +37,13 @@ impl WlKind {
         let uts = WlTransysUnroll::new(wts);
         let solver = bitwuzla::Bitwuzla::new();
         Self {
+            base: EngineBase::new(1),
             uts,
             cfg,
             solver,
             solver_trans_k: 0,
             solver_bad_k: 0,
             owts,
-            tracer: Tracer::new(),
         }
     }
 
@@ -67,25 +68,32 @@ impl WlKind {
 }
 
 impl Engine for WlKind {
-    fn check(&mut self) -> McResult {
+    fn check(&mut self) -> MpMcResult {
         let step = self.cfg.step as usize;
-        if step != 1 {
-            error!("k-induction step should be 1, got {step}");
-            panic!();
-        }
-        if self.cfg.start != 0 {
-            error!("k-induction start should be 0, got {}", self.cfg.start);
-            panic!();
-        }
+        assert!(step == 1, "k-induction step should be 1, got {step}");
+        assert!(
+            self.cfg.start == 0,
+            "k-induction start should be 0, got {}",
+            self.cfg.start
+        );
         for k in 0..=self.cfg.end {
+            if self.ctrl.is_terminated() {
+                return self.finish_checking();
+            }
+            self.tracer.trace_state(0, McState::Running(Some(k)));
             self.uts.unroll_to(k);
             self.load_trans_to(k);
             if k > 0 {
                 self.load_bad_to(k - 1);
                 let bad_at_k = self.uts.next(&self.uts.ts.bad[0], k);
                 if !self.solver.solve(&[bad_at_k]) {
-                    self.tracer.trace_state(None, crate::McResult::UNSAT);
-                    return McResult::UNSAT;
+                    self.set_result(0, McResult::UNSAT);
+                    if self.tracer.need_cert() {
+                        let proof = self.proof();
+                        self.tracer
+                            .trace_cert(&McCertificate::Wl(McWlCertificate::UNSAT(proof)));
+                    }
+                    return self.finish_checking();
                 }
             }
 
@@ -97,22 +105,22 @@ impl Engine for WlKind {
             assump.push(bad_at_k);
 
             if self.solver.solve(&assump) {
-                self.tracer.trace_state(None, crate::McResult::SAT(k));
-                return McResult::SAT(k);
+                self.set_result(0, McResult::SAT(k));
+                if self.tracer.need_cert() {
+                    let cex = self.cex();
+                    self.tracer
+                        .trace_cert(&McCertificate::Wl(McWlCertificate::SAT(cex)));
+                }
+                return self.finish_checking();
             }
-            self.tracer
-                .trace_state(None, crate::McResult::Unknown(Some(k)));
+            self.set_result(0, McResult::Unknown(Some(k)));
         }
         info!("kind reached bound {}, stopping search", self.cfg.end);
-        McResult::Unknown(Some(self.cfg.end))
-    }
-
-    fn add_tracer(&mut self, tracer: Box<dyn TracerIf>) {
-        self.tracer.add_tracer(tracer);
+        self.finish_checking()
     }
 }
 
-impl WlEngine for WlKind {
+impl WlKind {
     fn cex(&mut self) -> WlCex {
         let mut cex = self.uts.cex(&mut self.solver);
         let mut cache = GHashMap::new();
@@ -126,7 +134,7 @@ impl WlEngine for WlKind {
             .iter()
             .map(|b| b.cached_apply(&|t| ilmap.get(t).cloned(), &mut cache))
             .collect();
-        cex.bad_id = bads
+        cex.prop = bads
             .into_iter()
             .position(|b| self.solver.sat_value(&b).is_some_and(|v| v.bool()))
             .unwrap();
@@ -194,6 +202,9 @@ impl WlEngine for WlKind {
         }
         bads.push(!&aux_vars[0]);
         proof.bad = vec![Term::new_op_fold(FolOp::Or, bads)];
-        WlProof { proof }
+        WlProof {
+            proof,
+            prop: self.cfg.prop.unwrap_or(0),
+        }
     }
 }

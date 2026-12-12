@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
+    McState,
     bmc::{BMC, BMCConfig},
-    tracer::{StateTracerIf, state_channel_tracer},
+    tracer::{StateTracerIf, TracerIf, state_channel_tracer},
 };
 
 /// Two-bit counter from zero; bad when equal to `bad`.
@@ -40,8 +41,15 @@ fn ic3(end: usize, pred_prop: bool, ts: Transys) -> IC3 {
 fn run(mut engine: impl Engine) -> (McResult, Vec<McResult>) {
     let (tx, rx) = state_channel_tracer();
     engine.add_tracer(Box::new(tx));
-    let result = engine.check();
-    let events = rx.try_iter().map(|(_, result)| result).collect();
+    let result = engine.check()[0];
+    let events = rx
+        .try_iter()
+        .filter_map(|(_, state)| match state {
+            McState::Waiting => None,
+            McState::Running(d) => Some(McResult::Unknown(d)),
+            McState::Finished(res) => Some(res),
+        })
+        .collect();
     (result, events)
 }
 
@@ -67,8 +75,8 @@ impl TracerIf for TerminateAtDepth {}
 
 #[intertrait::cast_to]
 impl StateTracerIf for TerminateAtDepth {
-    fn trace_state(&mut self, _: Option<usize>, result: McResult) {
-        if result == McResult::Unknown(Some(self.1)) {
+    fn trace_state(&mut self, _: usize, state: McState) {
+        if state == McState::Running(Some(self.1)) {
             self.0.terminate();
         }
     }
@@ -78,12 +86,17 @@ impl StateTracerIf for TerminateAtDepth {
 fn termination_reports_the_last_completed_depth() {
     for pred_prop in [false, true] {
         let mut engine = ic3(usize::MAX, pred_prop, counter(3));
-        engine.add_tracer(Box::new(TerminateAtDepth(engine.get_ctrl(), 1)));
+        engine.add_tracer(Box::new(TerminateAtDepth(engine.get_ctrl(), 2)));
         let (result, events) = run(engine);
         assert_eq!(result, McResult::Unknown(Some(1)), "pred_prop={pred_prop}");
         assert_eq!(
             events,
-            vec![McResult::Unknown(Some(0)), McResult::Unknown(Some(1))]
+            vec![
+                McResult::Unknown(Some(0)),
+                McResult::Unknown(Some(1)),
+                McResult::Unknown(Some(2)),
+                McResult::Unknown(Some(1)),
+            ]
         );
     }
 }

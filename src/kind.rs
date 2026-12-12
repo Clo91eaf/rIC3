@@ -1,14 +1,14 @@
 use crate::{
-    BlCex, BlEngine, BlProof, Engine, McResult,
+    BlCex, BlProof, Engine, EngineBase, McBlCertificate, McCertificate, McResult, McState,
+    MpMcResult,
     config::{EngineConfig, EngineConfigBase, PreprocConfig},
-    impl_config_deref,
-    tracer::{Tracer, TracerIf},
     transys::{Transys, TransysIf, certify::Restore, nodep::NoDepTransys, unroll::TransysUnroll},
     utils::EngineCtrl,
 };
 use clap::{Args, Parser};
+use derive_more::{Deref, DerefMut};
 use giputils::TerminateCtrl;
-use log::{error, info};
+use log::info;
 use logicrs::{Lit, LitVec, Var, VarRange, satif::Satif};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -16,8 +16,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-#[derive(Args, Clone, Debug, Serialize, Deserialize)]
+#[derive(Args, Clone, Debug, Serialize, Deserialize, Deref, DerefMut)]
 pub struct KindConfig {
+    #[deref]
+    #[deref_mut]
     #[command(flatten)]
     pub base: EngineConfigBase,
 
@@ -37,8 +39,6 @@ pub struct KindConfig {
     pub local_proof: bool,
 }
 
-impl_config_deref!(KindConfig);
-
 impl Default for KindConfig {
     fn default() -> Self {
         let cfg = EngineConfig::parse_from(["", "kind"]);
@@ -48,22 +48,28 @@ impl Default for KindConfig {
 
 impl KindConfig {
     fn validate(&self) {
-        if self.step != 1 {
-            error!("k-induction step should be 1, got {}", self.step);
-            panic!();
-        }
-        if self.start != 0 {
-            error!("k-induction start should be 0, got {}", self.start);
-            panic!();
-        }
-        if self.local_proof && self.prop.is_none() {
-            error!("A property ID must be specified for local proof.");
-            panic!();
-        }
+        assert!(
+            self.step == 1,
+            "k-induction step should be 1, got {}",
+            self.step
+        );
+        assert!(
+            self.start == 0,
+            "k-induction start should be 0, got {}",
+            self.start
+        );
+        assert!(
+            !self.local_proof || self.prop.is_some(),
+            "A property ID must be specified for local proof."
+        );
     }
 }
 
+#[derive(Deref, DerefMut)]
 pub struct Kind {
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
     uts: TransysUnroll<NoDepTransys>,
     cfg: KindConfig,
     solver: Box<dyn Satif>,
@@ -72,8 +78,6 @@ pub struct Kind {
     ots: Transys,
     _ts: Box<NoDepTransys>,
     rst: Restore,
-    tracer: Tracer,
-    ctrl: Arc<KindCtrl>,
 }
 
 struct KindCtrl {
@@ -120,7 +124,14 @@ impl Kind {
         }
         let mut solver: Box<dyn Satif> = Box::new(cadical::CaDiCaL::new());
         let solver_ctrl = solver.get_terminate_ctrl();
+        let ctrl = Arc::new(KindCtrl {
+            base: EngineCtrl::new(),
+            solver: Mutex::new(solver_ctrl),
+        });
+        let mut base = EngineBase::new(ts.num_prop());
+        base.ctrl = ctrl;
         Self {
+            base,
             uts,
             cfg,
             solver,
@@ -129,11 +140,6 @@ impl Kind {
             ots,
             _ts: ts,
             rst,
-            tracer: Tracer::new(),
-            ctrl: Arc::new(KindCtrl {
-                base: EngineCtrl::new(),
-                solver: Mutex::new(solver_ctrl),
-            }),
         }
     }
 
@@ -165,11 +171,12 @@ impl Kind {
 }
 
 impl Engine for Kind {
-    fn check(&mut self) -> McResult {
+    fn check(&mut self) -> MpMcResult {
         for k in self.cfg.start..=self.cfg.end {
             if self.ctrl.is_terminated() {
-                return McResult::Unknown(k.checked_sub(1));
+                return self.finish_checking();
             }
+            self.tracer.trace_state(0, McState::Running(Some(k)));
             self.uts.unroll_to(k);
             self.load_trans_to(k);
             if k > 0 {
@@ -177,13 +184,18 @@ impl Engine for Kind {
                 let bad = self.get_bad(k);
                 let Some(res) = self.solver.try_solve(&[bad], vec![]) else {
                     if self.ctrl.is_terminated() {
-                        return McResult::Unknown(k.checked_sub(1));
+                        return self.finish_checking();
                     }
                     continue;
                 };
                 if !res {
-                    self.tracer.trace_state(None, McResult::UNSAT);
-                    return McResult::UNSAT;
+                    self.set_result(0, McResult::UNSAT);
+                    if self.tracer.need_cert() {
+                        let proof = self.proof();
+                        self.tracer
+                            .trace_cert(&McCertificate::Bl(McBlCertificate::UNSAT(proof)));
+                    }
+                    return self.finish_checking();
                 }
             }
             if !self.cfg.skip_bmc {
@@ -191,37 +203,34 @@ impl Engine for Kind {
                 assump.push(self.get_bad(k));
                 let Some(res) = self.solver.try_solve(&assump, vec![]) else {
                     if self.ctrl.is_terminated() {
-                        return McResult::Unknown(k.checked_sub(1));
+                        return self.finish_checking();
                     }
                     continue;
                 };
                 if res {
-                    self.tracer.trace_state(None, McResult::SAT(k));
-                    return McResult::SAT(k);
+                    self.set_result(0, McResult::SAT(k));
+                    if self.tracer.need_cert() {
+                        let cex = self.cex();
+                        self.tracer
+                            .trace_cert(&McCertificate::Bl(McBlCertificate::SAT(cex)));
+                    }
+                    return self.finish_checking();
                 }
             }
-            self.tracer.trace_state(None, McResult::Unknown(Some(k)));
+            self.set_result(0, McResult::Unknown(Some(k)));
         }
         info!("kind reached bound {}, stopping search", self.cfg.end);
-        McResult::Unknown(Some(self.cfg.end))
-    }
-
-    fn add_tracer(&mut self, tracer: Box<dyn TracerIf>) {
-        self.tracer.add_tracer(tracer);
-    }
-
-    fn get_ctrl(&self) -> Arc<dyn TerminateCtrl> {
-        self.ctrl.clone()
+        self.finish_checking()
     }
 }
 
-impl BlEngine for Kind {
+impl Kind {
     fn proof(&mut self) -> BlProof {
-        if self.cfg.simple_path {
-            //TODO: support certifaiger with simple path constraint
-            error!("k-induction with simple path constraint not support certifaiger");
-            panic!();
-        }
+        //TODO: support certifaiger with simple path constraint
+        assert!(
+            !self.cfg.simple_path,
+            "k-induction with simple path constraint not support certifaiger"
+        );
         let mut ts = self.ots.clone();
         let eqi = self.rst.eq_invariant();
         let mut certifaiger_dnf = vec![];
@@ -334,16 +343,14 @@ impl BlEngine for Kind {
         bads.push(!aux_latchs[0]);
         proof.bad = LitVec::from(proof.rel.new_or(bads));
         assert_eq!(proof.input.len() + proof.latch.len(), sum + k);
-        BlProof { proof }
+        BlProof {
+            proof,
+            prop: self.cfg.prop.unwrap_or(0),
+        }
     }
 
     fn cex(&mut self) -> BlCex {
-        let mut cex = self.uts.cex(self.solver.as_ref());
-        cex = self.rst.restore_cex(&cex);
-        cex.exact_state(&self.ots, true);
-        if let Some(prop) = self.cfg.prop {
-            cex.bad_id = prop;
-        }
-        cex
+        let cex = self.uts.cex(self.solver.as_ref());
+        self.rst.restore_cex(&cex)
     }
 }

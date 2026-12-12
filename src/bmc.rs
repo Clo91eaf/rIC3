@@ -1,12 +1,12 @@
 use crate::{
-    BlCex, BlEngine, Engine, McResult,
+    BlCex, Engine, EngineBase, McBlCertificate, McCertificate, McResult, McState, MpMcResult,
     config::{EngineConfig, EngineConfigBase, PreprocConfig},
-    impl_config_deref,
-    tracer::{ExtractorIf, Tracer, TracerIf},
+    tracer::ExtractorIf,
     transys::{Transys, TransysIf, certify::Restore, nodep::NoDepTransys, unroll::TransysUnroll},
     utils::EngineCtrl,
 };
 use clap::{Args, Parser};
+use derive_more::{Deref, DerefMut};
 use giputils::TerminateCtrl;
 use log::info;
 use logicrs::{LitVec, satif::Satif};
@@ -18,8 +18,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[derive(Args, Clone, Debug, Serialize, Deserialize)]
+#[derive(Args, Clone, Debug, Serialize, Deserialize, Deref, DerefMut)]
 pub struct BMCConfig {
+    #[deref]
+    #[deref_mut]
     #[command(flatten)]
     pub base: EngineConfigBase,
 
@@ -40,8 +42,6 @@ pub struct BMCConfig {
     pub dyn_step: bool,
 }
 
-impl_config_deref!(BMCConfig);
-
 impl Default for BMCConfig {
     fn default() -> Self {
         let cfg = EngineConfig::parse_from(["", "bmc"]);
@@ -49,7 +49,11 @@ impl Default for BMCConfig {
     }
 }
 
+#[derive(Deref, DerefMut)]
 pub struct BMC {
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
     _ts: Box<NoDepTransys>,
     uts: TransysUnroll<NoDepTransys>,
     cfg: BMCConfig,
@@ -58,15 +62,14 @@ pub struct BMC {
     rst: Restore,
     step: usize,
     rng: StdRng,
-    tracer: Tracer,
     extractor: Option<Box<dyn ExtractorIf>>,
     invariant: Vec<LitVec>,
-    ctrl: Arc<BmcCtrl>,
+    solver_ctrl: Arc<Mutex<Box<dyn TerminateCtrl>>>,
 }
 
 struct BmcCtrl {
     base: EngineCtrl,
-    solver: Mutex<Box<dyn TerminateCtrl>>,
+    solver: Arc<Mutex<Box<dyn TerminateCtrl>>>,
 }
 
 impl TerminateCtrl for BmcCtrl {
@@ -99,14 +102,21 @@ impl BMC {
             Box::new(cadical::CaDiCaL::new())
         };
         solver.set_seed(rng.random());
-        let solver_ctrl = solver.get_terminate_ctrl();
+        let solver_ctrl = Arc::new(Mutex::new(solver.get_terminate_ctrl()));
+        let ctrl = Arc::new(BmcCtrl {
+            base: EngineCtrl::new(),
+            solver: solver_ctrl.clone(),
+        });
         ts.load_init(solver.as_mut());
         let step = if cfg.dyn_step {
             (10_000_000 / (*ts.max_var() as usize + ts.rel.clauses().len())).max(1)
         } else {
             cfg.step as usize
         };
+        let mut base = EngineBase::new(ts.num_prop());
+        base.ctrl = ctrl;
         Self {
+            base,
             _ts: ts,
             uts,
             step,
@@ -115,13 +125,9 @@ impl BMC {
             solver_k: 0,
             rst,
             rng,
-            tracer: Tracer::new(),
             extractor: None,
             invariant: Vec::new(),
-            ctrl: Arc::new(BmcCtrl {
-                base: EngineCtrl::new(),
-                solver: Mutex::new(solver_ctrl),
-            }),
+            solver_ctrl,
         }
     }
 
@@ -153,7 +159,7 @@ impl BMC {
     }
 
     fn reset_solver(&mut self) {
-        let mut solver_ctrl = self.ctrl.solver.lock().unwrap();
+        let mut solver_ctrl = self.solver_ctrl.lock().unwrap();
         self.solver = if self.cfg.kissat {
             Box::new(kissat::Kissat::new())
         } else {
@@ -169,21 +175,22 @@ impl BMC {
 }
 
 impl Engine for BMC {
-    fn check(&mut self) -> McResult {
+    fn check(&mut self) -> MpMcResult {
         let start = Instant::now();
         for k in (self.cfg.start..=self.cfg.end).step_by(self.step) {
             if self.ctrl.is_terminated() {
-                return McResult::Unknown(k.checked_sub(1));
+                return self.finish_checking();
             }
             let mut time_limit = self.cfg.step_time_limit;
             if let Some(limit) = self.cfg.time_limit {
                 let time = start.elapsed().as_secs();
                 if start.elapsed().as_secs() >= limit {
-                    return McResult::Unknown(k.checked_sub(1));
+                    return self.finish_checking();
                 }
                 let remain = limit - time;
                 time_limit = Some(time_limit.map_or(remain, |tl| tl.min(remain)));
             }
+            self.tracer.trace_state(0, McState::Running(Some(k)));
             self.extract_invariant();
             self.uts.unroll_to(k);
             self.extend_slv_to(k);
@@ -202,44 +209,36 @@ impl Engine for BMC {
             };
             let Some(r) = r else {
                 if self.ctrl.is_terminated() {
-                    return McResult::Unknown(k.checked_sub(1));
+                    return self.finish_checking();
                 }
                 continue;
             };
             if r {
-                self.tracer.trace_state(None, crate::McResult::SAT(k));
-                return McResult::SAT(k);
+                self.set_result(0, McResult::SAT(k));
+                if self.tracer.need_cert() {
+                    let cex = self.cex();
+                    self.tracer
+                        .trace_cert(&McCertificate::Bl(McBlCertificate::SAT(cex)));
+                }
+                return self.finish_checking();
             }
-            self.tracer
-                .trace_state(None, crate::McResult::Unknown(Some(k)));
+            self.set_result(0, McResult::Unknown(Some(k)));
             if self.cfg.kissat {
                 self.reset_solver();
             }
         }
         info!("bmc reached bound {}, stopping search", self.cfg.end);
-        McResult::Unknown(Some(self.cfg.end))
-    }
-
-    fn add_tracer(&mut self, tracer: Box<dyn TracerIf>) {
-        self.tracer.add_tracer(tracer);
+        self.finish_checking()
     }
 
     fn set_extractor(&mut self, extractor: Box<dyn ExtractorIf>) {
         self.extractor = Some(extractor);
     }
-
-    fn get_ctrl(&self) -> Arc<dyn TerminateCtrl> {
-        self.ctrl.clone()
-    }
 }
 
-impl BlEngine for BMC {
+impl BMC {
     fn cex(&mut self) -> BlCex {
-        let mut cex = self.uts.cex(self.solver.as_ref());
-        cex = cex.map(|l| self.rst.restore(l));
-        for s in cex.state.iter_mut() {
-            *s = self.rst.restore_eq_state(s);
-        }
-        cex
+        let cex = self.uts.cex(self.solver.as_ref());
+        self.rst.restore_cex(&cex)
     }
 }

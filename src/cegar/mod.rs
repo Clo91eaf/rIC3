@@ -2,35 +2,34 @@ mod uf;
 
 use self::uf::Uf;
 use crate::{
-    BlEngine, Engine, McResult, WlCex, WlEngine, WlProof,
+    Engine, EngineBase, McCertificate, McResult, McState, McWlCertificate, MpMcResult, WlCex,
+    WlProof,
     config::EngineConfigBase,
     ic3::{IC3, IC3Config},
-    impl_config_deref,
-    tracer::{Tracer, TracerIf},
-    utils::EngineCtrl,
     wltransys::{WlTransys, bitblast::BitblastMap},
 };
 use clap::Args;
+use derive_more::{Deref, DerefMut};
 use giputils::TerminateCtrl;
 use log::info;
 use logicrs::VarSymbols;
 use serde::{Deserialize, Serialize};
 use std::{sync::Arc, time::Instant};
 
-#[derive(Args, Clone, Debug, Serialize, Deserialize)]
+#[derive(Args, Clone, Debug, Serialize, Deserialize, Deref, DerefMut)]
 pub struct CegarConfig {
     #[command(flatten)]
     pub base: EngineConfigBase,
 }
 
-impl_config_deref!(CegarConfig);
-
+#[derive(Deref, DerefMut)]
 pub struct Cegar {
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
     cfg: CegarConfig,
     abstractor: Option<Box<dyn CegarAbstractor>>,
     model: ActiveModel,
-    tracer: Tracer,
-    ctrl: Arc<EngineCtrl>,
     start: Instant,
 }
 
@@ -44,15 +43,14 @@ impl Cegar {
     pub fn new(cfg: CegarConfig, wts: WlTransys) -> Self {
         let mut abstractor: Box<dyn CegarAbstractor> = Box::new(Uf::new(wts));
         let abstract_wts = abstractor.abstract_wts();
-        let ctrl = Arc::new(EngineCtrl::new());
+        let base = EngineBase::new(1);
         let start = Instant::now();
-        let model = Self::build_model(&cfg, abstract_wts, &ctrl, start);
+        let model = Self::build_model(&cfg, abstract_wts, &base.ctrl, start);
         Self {
+            base,
             cfg,
             abstractor: Some(abstractor),
             model,
-            tracer: Tracer::new(),
-            ctrl,
             start,
         }
     }
@@ -62,7 +60,7 @@ impl Cegar {
     fn build_model(
         cfg: &CegarConfig,
         wts: WlTransys,
-        ctrl: &Arc<EngineCtrl>,
+        ctrl: &Arc<dyn TerminateCtrl>,
         start: Instant,
     ) -> ActiveModel {
         let (ts, bb_map) = wts.bitblast_to_ts();
@@ -79,12 +77,21 @@ impl Cegar {
 }
 
 impl Engine for Cegar {
-    fn check(&mut self) -> McResult {
+    fn check(&mut self) -> MpMcResult {
+        self.tracer.trace_state(0, McState::Running(None));
         loop {
-            let res = self.model.ic3.check();
+            let res = self.model.ic3.check()[0];
             if !res.is_sat() || self.abstractor.is_none() {
-                self.tracer.trace_state(None, res);
-                return res;
+                self.set_result(0, res);
+                if self.tracer.need_cert() && !res.is_unknown() {
+                    let cert = match res {
+                        McResult::UNSAT => McWlCertificate::UNSAT(self.proof()),
+                        McResult::SAT(_) => McWlCertificate::SAT(self.cex()),
+                        McResult::Unknown(_) => unreachable!(),
+                    };
+                    self.tracer.trace_cert(&McCertificate::Wl(cert));
+                }
+                return self.finish_checking();
             }
             let bl_cex = self.model.ic3.cex();
             let cex = self.model.bb_map.restore_cex(&bl_cex);
@@ -106,22 +113,15 @@ impl Engine for Cegar {
         }
     }
 
-    fn add_tracer(&mut self, tracer: Box<dyn TracerIf>) {
-        self.tracer.add_tracer(tracer);
-    }
-
     fn statistic(&mut self) {
         self.model.ic3.statistic();
     }
-
-    fn get_ctrl(&self) -> Arc<dyn TerminateCtrl> {
-        self.ctrl.clone()
-    }
 }
 
-impl WlEngine for Cegar {
+impl Cegar {
     fn proof(&mut self) -> WlProof {
-        let proof = self.model.ic3.proof();
+        let mut proof = self.model.ic3.proof();
+        proof.prop = self.cfg.prop.unwrap_or(0);
         let proof = self.model.bb_map.restore_proof(&self.model.wts, &proof);
         match self.abstractor.as_ref() {
             Some(abstractor) => abstractor.proof(proof),

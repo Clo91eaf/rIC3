@@ -1,14 +1,14 @@
 use crate::wltransys::WlTransys;
+use derive_more::{Deref, DerefMut};
 use giputils::hash::{GHashMap, GHashSet};
 use logicrs::fol::{Term, TermValue, Value};
 use serde::{Deserialize, Serialize};
-use std::ops::{Deref, DerefMut};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct WlCex {
     pub input: Vec<Vec<TermValue>>,
     pub state: Vec<Vec<TermValue>>,
-    pub bad_id: usize,
+    pub prop: usize,
 }
 
 impl WlCex {
@@ -60,7 +60,7 @@ impl WlCex {
                 .iter()
                 .map(|frame| frame.iter().filter(|v| f(v.t())).cloned().collect())
                 .collect(),
-            bad_id: self.bad_id,
+            prop: self.prop,
         }
     }
 
@@ -82,25 +82,12 @@ impl WlCex {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Deref, DerefMut)]
 pub struct WlProof {
+    #[deref]
+    #[deref_mut]
     pub proof: WlTransys,
-}
-
-impl Deref for WlProof {
-    type Target = WlTransys;
-
-    #[inline]
-    fn deref(&self) -> &Self::Target {
-        &self.proof
-    }
-}
-
-impl DerefMut for WlProof {
-    #[inline]
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.proof
-    }
+    pub prop: usize,
 }
 
 #[derive(Clone, Default)]

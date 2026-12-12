@@ -2,16 +2,16 @@ use crate::{
     gipsat::DagCnfSolver,
     transys::{Transys, TransysIf, unroll::TransysUnroll},
 };
+use derive_more::{Deref, DerefMut};
 use giputils::hash::GHashMap;
 use logicrs::{Lit, LitVec, LitVvec, Var, VarVMap, satif::Satif};
 use serde::{Deserialize, Serialize};
-use std::ops::{Deref, DerefMut};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct BlCex {
     pub input: Vec<LitVec>,
     pub state: Vec<LitVec>,
-    pub bad_id: usize,
+    pub prop: usize,
 }
 
 impl BlCex {
@@ -32,7 +32,7 @@ impl BlCex {
         Self {
             input,
             state,
-            bad_id: self.bad_id,
+            prop: self.prop,
         }
     }
 
@@ -42,7 +42,7 @@ impl BlCex {
         Self {
             input,
             state,
-            bad_id: self.bad_id,
+            prop: self.prop,
         }
     }
 
@@ -52,7 +52,7 @@ impl BlCex {
         Self {
             input,
             state,
-            bad_id: self.bad_id,
+            prop: self.prop,
         }
     }
 
@@ -62,7 +62,7 @@ impl BlCex {
         Self {
             input,
             state,
-            bad_id: self.bad_id,
+            prop: self.prop,
         }
     }
 
@@ -72,7 +72,7 @@ impl BlCex {
         Self {
             input,
             state,
-            bad_id: self.bad_id,
+            prop: self.prop,
         }
     }
 
@@ -125,7 +125,7 @@ impl BlCex {
         }
         assert!(solver.solve(&[]));
         *self = uts.cex(&solver);
-        self.bad_id = ts
+        self.prop = ts
             .bad
             .iter()
             .position(|&b| {
@@ -138,7 +138,7 @@ impl BlCex {
 
     pub fn lift(&mut self, ts: &Transys, additional_target: Option<impl Fn(usize) -> LitVec>) {
         let mut slv = DagCnfSolver::new(&ts.rel);
-        let mut last_target = LitVec::from(ts.bad[self.bad_id]);
+        let mut last_target = LitVec::from(ts.bad[self.prop]);
         for k in (0..self.len()).rev() {
             let assump: LitVec = self.input[k]
                 .iter()
@@ -158,30 +158,17 @@ impl BlCex {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Deref, DerefMut)]
 pub struct BlProof {
+    #[deref]
+    #[deref_mut]
     pub proof: Transys,
-}
-
-impl Deref for BlProof {
-    type Target = Transys;
-
-    #[inline]
-    fn deref(&self) -> &Self::Target {
-        &self.proof
-    }
-}
-
-impl DerefMut for BlProof {
-    #[inline]
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.proof
-    }
+    pub prop: usize,
 }
 
 impl BlProof {
     pub fn new(p: Transys) -> Self {
-        Self { proof: p }
+        Self { proof: p, prop: 0 }
     }
 
     pub fn merge(&mut self, other: &Self, ts: &Transys) {
@@ -334,6 +321,7 @@ impl Restore {
     }
 
     pub fn restore_proof(&self, mut proof: BlProof, ts: &Transys) -> BlProof {
+        let prop = proof.prop;
         let mut res = ts.clone();
         proof.constraint.clear();
         res.merge(&proof, |v| self.bvmap.get(&v).copied());
@@ -341,7 +329,7 @@ impl Restore {
         for cube in eqi {
             res.bad.push(res.rel.new_and(cube));
         }
-        BlProof { proof: res }
+        BlProof { proof: res, prop }
     }
 
     pub fn forward_cex(&self, cex: &BlCex) -> BlCex {

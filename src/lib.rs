@@ -21,20 +21,26 @@ pub mod wltransys;
 
 use crate::{
     config::EngineConfig,
-    tracer::{ExtractorIf, TracerIf},
+    tracer::{ExtractorIf, Tracer, TracerIf},
     transys::{
         Transys,
         certify::{BlCex, BlProof},
     },
+    utils::EngineCtrl,
     wltransys::{
         WlTransys,
         cert::{WlCex, WlProof},
     },
 };
+use derive_more::{Deref, DerefMut};
 use enum_as_inner::EnumAsInner;
 use giputils::TerminateCtrl;
 use serde::{Deserialize, Serialize};
-use std::{ops::BitOr, sync::Arc};
+use std::{
+    cmp::Ordering,
+    ops::{BitOr, Deref, DerefMut},
+    sync::Arc,
+};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, EnumAsInner)]
 pub enum McResult {
@@ -49,6 +55,20 @@ pub enum McResult {
 impl Default for McResult {
     fn default() -> Self {
         McResult::Unknown(None)
+    }
+}
+
+impl PartialOrd for McResult {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        use McResult::*;
+        match (self, other) {
+            (UNSAT, UNSAT) => Some(Ordering::Equal),
+            (UNSAT, SAT(_)) | (SAT(_), UNSAT) => None,
+            (UNSAT, Unknown(_)) | (SAT(_), Unknown(_)) => Some(Ordering::Greater),
+            (Unknown(_), UNSAT) | (Unknown(_), SAT(_)) => Some(Ordering::Less),
+            (SAT(a), SAT(b)) => (a == b).then_some(Ordering::Equal),
+            (Unknown(a), Unknown(b)) => Some(a.cmp(b)),
+        }
     }
 }
 
@@ -69,29 +89,18 @@ impl BitOr for McResult {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Deref, DerefMut)]
 pub struct MpMcResult(Vec<McResult>);
 
 impl MpMcResult {
     pub fn new(size: usize) -> Self {
         Self(vec![McResult::default(); size])
     }
-
-    pub fn iter(&self) -> impl Iterator<Item = &McResult> {
-        self.0.iter()
-    }
 }
 
-impl std::ops::Index<usize> for MpMcResult {
-    type Output = McResult;
-    fn index(&self, index: usize) -> &Self::Output {
-        &self.0[index]
-    }
-}
-
-impl std::ops::IndexMut<usize> for MpMcResult {
-    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
-        &mut self.0[index]
+impl From<McResult> for MpMcResult {
+    fn from(result: McResult) -> Self {
+        Self(vec![result])
     }
 }
 
@@ -99,6 +108,15 @@ impl FromIterator<McResult> for MpMcResult {
     fn from_iter<I: IntoIterator<Item = McResult>>(iter: I) -> Self {
         Self(iter.into_iter().collect())
     }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, EnumAsInner)]
+pub enum McState {
+    #[default]
+    Waiting,
+    /// Verifying at optional depth
+    Running(Option<usize>),
+    Finished(McResult),
 }
 
 #[derive(Clone, Debug, EnumAsInner, Serialize, Deserialize)]
@@ -113,11 +131,51 @@ pub enum McWlCertificate {
     SAT(WlCex),
 }
 
-pub trait Engine: Send {
-    fn check(&mut self) -> McResult;
+#[derive(Clone, Debug, EnumAsInner)]
+pub enum McCertificate {
+    Bl(McBlCertificate),
+    Wl(McWlCertificate),
+}
 
-    fn add_tracer(&mut self, _tracer: Box<dyn TracerIf>) {
-        panic!("unsupport add tracer");
+pub struct EngineBase {
+    pub result: MpMcResult,
+    pub tracer: Tracer,
+    pub ctrl: Arc<dyn TerminateCtrl>,
+}
+
+impl EngineBase {
+    pub fn new(num_prop: usize) -> Self {
+        Self {
+            tracer: Tracer::new(),
+            ctrl: Arc::new(EngineCtrl::new()),
+            result: MpMcResult::new(num_prop),
+        }
+    }
+
+    pub fn set_result(&mut self, prop: usize, res: McResult) {
+        if res > self.result[prop] {
+            self.result[prop] = res;
+            if !res.is_unknown() {
+                self.tracer.trace_state(prop, McState::Finished(res));
+            }
+        }
+    }
+
+    pub fn finish_checking(&mut self) -> MpMcResult {
+        for (prop, &res) in self.result.iter().enumerate() {
+            if res.is_unknown() {
+                self.tracer.trace_state(prop, McState::Finished(res));
+            }
+        }
+        self.result.clone()
+    }
+}
+
+pub trait Engine: Send + Deref<Target = EngineBase> + DerefMut {
+    fn check(&mut self) -> MpMcResult;
+
+    fn add_tracer(&mut self, tracer: Box<dyn TracerIf>) {
+        self.tracer.add_tracer(tracer);
     }
 
     fn set_extractor(&mut self, _extractor: Box<dyn ExtractorIf>) {}
@@ -127,55 +185,7 @@ pub trait Engine: Send {
     fn statistic(&mut self) {}
 
     fn get_ctrl(&self) -> Arc<dyn TerminateCtrl> {
-        panic!("unsupport get_ctrl");
-    }
-}
-
-pub trait BlEngine: Engine {
-    fn proof(&mut self) -> BlProof {
-        panic!("unsupport proof");
-    }
-
-    fn cex(&mut self) -> BlCex {
-        panic!("unsupport counterexample");
-    }
-
-    fn certificate(&mut self, res: McResult) -> McBlCertificate {
-        match res {
-            McResult::UNSAT => McBlCertificate::UNSAT(self.proof()),
-            McResult::SAT(_) => McBlCertificate::SAT(self.cex()),
-            McResult::Unknown(_) => panic!(),
-        }
-    }
-}
-
-pub trait WlEngine: Engine {
-    fn proof(&mut self) -> WlProof {
-        panic!("unsupport proof");
-    }
-
-    fn cex(&mut self) -> WlCex {
-        panic!("unsupport counterexample");
-    }
-
-    fn certificate(&mut self, res: McResult) -> McWlCertificate {
-        match res {
-            McResult::UNSAT => McWlCertificate::UNSAT(self.proof()),
-            McResult::SAT(_) => McWlCertificate::SAT(self.cex()),
-            McResult::Unknown(_) => panic!(),
-        }
-    }
-}
-
-pub trait MpEngine: Engine {
-    fn check(&mut self) -> MpMcResult;
-
-    fn cex(&mut self, _prop: usize) -> BlCex {
-        panic!("unsupport counterexample");
-    }
-
-    fn proof(&mut self, _prop: usize) -> BlProof {
-        panic!("unsupport proof");
+        self.ctrl.clone()
     }
 }
 
@@ -183,7 +193,7 @@ pub fn create_bl_engine(
     cfg: EngineConfig,
     ts: Transys,
     sym: logicrs::VarSymbols,
-) -> Box<dyn BlEngine> {
+) -> Box<dyn Engine> {
     match cfg {
         EngineConfig::IC3(cfg) => Box::new(ic3::IC3::new(cfg, ts, sym)),
         EngineConfig::Kind(cfg) => Box::new(kind::Kind::new(cfg, ts)),
@@ -194,7 +204,7 @@ pub fn create_bl_engine(
     }
 }
 
-pub fn create_wl_engine(cfg: EngineConfig, ts: WlTransys) -> Box<dyn WlEngine> {
+pub fn create_wl_engine(cfg: EngineConfig, ts: WlTransys) -> Box<dyn Engine> {
     match cfg {
         EngineConfig::WlBMC(cfg) => Box::new(wlbmc::WlBMC::new(cfg, ts)),
         EngineConfig::WlKind(cfg) => Box::new(wlkind::WlKind::new(cfg, ts)),

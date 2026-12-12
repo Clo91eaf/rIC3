@@ -1,26 +1,21 @@
-use std::sync::Arc;
-
 use crate::{
-    BlEngine, Engine, McResult, MpMcResult,
+    Engine, EngineBase, McState, MpMcResult,
     config::{EngineConfigBase, PreprocConfig},
     ic3::{IC3, IC3Config},
-    impl_config_deref,
-    tracer::{Tracer, TracerIf},
-    transys::{
-        Transys,
-        certify::{BlCex, BlProof, Restore},
-    },
-    utils::EngineCtrl,
+    transys::{Transys, TransysIf, certify::Restore},
 };
 use clap::{ArgAction, Args};
+use derive_more::{Deref, DerefMut};
 use giputils::logger::with_log_level;
-use log::{LevelFilter, error};
+use log::LevelFilter;
 use logicrs::VarSymbols;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-#[derive(Args, Clone, Debug, Serialize, Deserialize)]
+#[derive(Args, Clone, Debug, Serialize, Deserialize, Deref, DerefMut)]
 pub struct MultiPropConfig {
+    #[deref]
+    #[deref_mut]
     #[command(flatten)]
     base: EngineConfigBase,
 
@@ -32,33 +27,32 @@ pub struct MultiPropConfig {
     parallel: bool,
 }
 
-impl_config_deref!(MultiPropConfig);
-
 impl MultiPropConfig {
     pub fn validate(&self) {
-        if self.prop.is_some() {
-            error!("Cannot specify prop in a multi-prop engine.");
-            panic!();
-        }
+        assert!(
+            self.prop.is_none(),
+            "Cannot specify prop in a multi-prop engine."
+        );
     }
 }
 
+#[derive(Deref, DerefMut)]
 pub struct MultiProp {
-    ots: Transys,
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
+    // ots: Transys,
     ts: Transys,
-    rst: Restore,
+    // rst: Restore,
     ic3: Vec<IC3>,
     ic3_cfg: IC3Config,
-    tracer: Tracer,
     parallel: bool,
-    results: MpMcResult,
-    ctrl: Arc<EngineCtrl>,
 }
 
 impl MultiProp {
     pub fn new(cfg: MultiPropConfig, ts: Transys) -> Self {
         cfg.validate();
-        let ots = ts.clone();
+        // let ots = ts.clone();
         let rst = Restore::new(&ts);
         let (mut ts, mut rst) = ts.preproc(&cfg.preproc, rst);
         ts.remove_gate_init(&mut rst);
@@ -69,86 +63,51 @@ impl MultiProp {
         ic3_cfg.preproc.frts = false;
         ic3_cfg.preproc.scorr = false;
         let parallel = cfg.parallel;
+        let base = EngineBase::new(ts.num_prop());
         Self {
-            ots,
-            results: MpMcResult::new(ts.bad.len()),
+            base,
+            // ots,
             ts,
-            rst,
+            // rst,
             ic3: Vec::new(),
             ic3_cfg,
-            tracer: Tracer::new(),
             parallel,
-            ctrl: Arc::new(EngineCtrl::new()),
         }
     }
 }
 
 impl Engine for MultiProp {
-    fn check(&mut self) -> McResult {
+    fn check(&mut self) -> MpMcResult {
+        for i in 0..self.ts.num_prop() {
+            self.tracer.trace_state(i, McState::Running(None));
+        }
         if self.parallel {
             let results: Vec<_> = with_log_level(LevelFilter::Warn, || {
-                (0..self.ts.bad.len())
+                (0..self.ts.num_prop())
                     .into_par_iter()
                     .map(|i| {
                         let mut cfg = self.ic3_cfg.clone();
                         cfg.prop = Some(i);
                         let mut ic3 = IC3::new(cfg, self.ts.clone(), VarSymbols::default());
-                        let result = ic3.check();
+                        let result = ic3.check()[0];
                         (ic3, result)
                     })
                     .collect()
             });
             for (bad, (ic3, result)) in results.into_iter().enumerate() {
                 self.ic3.push(ic3);
-                self.results[bad] = result;
-                match result {
-                    McResult::UNSAT => (),
-                    McResult::SAT(_) => return result,
-                    McResult::Unknown(_) => unreachable!(),
-                }
+                self.set_result(bad, result);
             }
         } else {
-            for i in 0..self.ts.bad.len() {
+            for i in 0..self.ts.num_prop() {
                 let mut cfg = self.ic3_cfg.clone();
                 cfg.prop = Some(i);
                 let mut ic3 = IC3::new(cfg, self.ts.clone(), VarSymbols::default());
-                let result = ic3.check();
+                let result = ic3.check()[0];
                 self.ic3.push(ic3);
-                self.results[i] = result;
-                match result {
-                    McResult::UNSAT => (),
-                    McResult::SAT(_) => return result,
-                    McResult::Unknown(_) => unreachable!(),
-                }
+                self.set_result(i, result);
             }
         }
-        McResult::UNSAT
-    }
-
-    fn add_tracer(&mut self, tracer: Box<dyn TracerIf>) {
-        self.tracer.add_tracer(tracer);
-    }
-
-    fn get_ctrl(&self) -> Arc<dyn giputils::TerminateCtrl> {
-        self.ctrl.clone()
-    }
-}
-
-impl BlEngine for MultiProp {
-    fn proof(&mut self) -> BlProof {
-        let mut proof = BlProof {
-            proof: self.ts.clone(),
-        };
-        for ic3 in self.ic3.iter_mut() {
-            let subp = ic3.proof();
-            proof.merge(&subp, &self.ts);
-        }
-        self.rst.restore_proof(proof, &self.ots)
-    }
-
-    fn cex(&mut self) -> BlCex {
-        let bid = self.results.iter().position(|r| r.is_sat()).unwrap();
-        let cex = self.ic3[bid].cex();
-        self.rst.restore_cex(&cex)
+        self.finish_checking()
     }
 }

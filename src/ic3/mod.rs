@@ -1,21 +1,20 @@
 use crate::{
-    BlCex, BlEngine, BlProof, Engine, McResult,
+    BlCex, BlProof, Engine, EngineBase, McBlCertificate, McCertificate, McResult, McState,
+    MpMcResult,
     config::{EngineConfig, EngineConfigBase, PreprocConfig},
     gipsat::{SolverStatistic, TransysSolver},
     ic3::{block::BlockResult, localabs::LocalAbs, predprop::PredProp},
-    impl_config_deref,
-    tracer::{Tracer, TracerIf},
     transys::{
         Transys, TransysCtx, TransysIf, certify::Restore, lift::TsLift, unroll::TransysUnroll,
     },
     ui::UiRenderer,
-    utils::EngineCtrl,
 };
 use activity::Activity;
 use clap::{ArgAction, Args, Parser};
+use derive_more::{Deref, DerefMut};
 use frame::Frames;
 use giputils::{TerminateCtrl, logger::IntervalLogger, ptr::Grc};
-use log::{Level, debug, error, info, trace};
+use log::{Level, debug, info, trace};
 use logicrs::{Lit, LitOrdVec, LitVec, LitVvec, Var, VarMap, VarSymbols, satif::Satif};
 use proofoblig::{ProofObligation, ProofObligationQueue};
 use rand::{SeedableRng, rngs::StdRng};
@@ -40,8 +39,10 @@ mod utils;
 #[cfg(test)]
 mod tests;
 
-#[derive(Args, Clone, Debug, Serialize, Deserialize)]
+#[derive(Args, Clone, Debug, Serialize, Deserialize, Deref, DerefMut)]
 pub struct IC3Config {
+    #[deref]
+    #[deref_mut]
     #[command(flatten)]
     pub base: EngineConfigBase,
 
@@ -120,8 +121,6 @@ pub struct IC3Config {
     pub local_proof: bool,
 }
 
-impl_config_deref!(IC3Config);
-
 impl Default for IC3Config {
     fn default() -> Self {
         let cfg = EngineConfig::parse_from(["", "ic3"]);
@@ -131,43 +130,38 @@ impl Default for IC3Config {
 
 impl IC3Config {
     fn validate(&self) {
-        if self.dynamic && self.drop_po {
-            error!("cannot enable both dynamic and drop-po");
-            panic!();
-        }
-        if self.mab && self.drop_po {
-            error!("cannot enable both mab and drop-po");
-            panic!();
-        }
+        assert!(
+            !(self.dynamic && self.drop_po),
+            "cannot enable both dynamic and drop-po"
+        );
+        assert!(
+            !(self.mab && self.drop_po),
+            "cannot enable both mab and drop-po"
+        );
         if self.inn {
             let pre = "cannot enable both inn and";
-            if self.abs_cst || self.abs_trans {
-                error!("{pre} (abs_cst or abs_trans)");
-                panic!();
-            }
-            if self.pred_prop {
-                error!("{pre} pred-prop");
-                panic!();
-            }
+            assert!(
+                !(self.abs_cst || self.abs_trans),
+                "{pre} (abs_cst or abs_trans)"
+            );
+            assert!(!self.pred_prop, "{pre} pred-prop");
         }
-        if self.full_bad {
-            error!("full-bad can't be used now");
-            panic!();
-        }
+        assert!(!self.full_bad, "full-bad can't be used now");
         if self.local_proof {
-            if !self.pred_prop {
-                error!("local-proof should used with pred-prop");
-                panic!();
-            }
-            if self.prop.is_none() {
-                error!("A property ID must be specified for local proof.");
-                panic!();
-            }
+            assert!(self.pred_prop, "local-proof should used with pred-prop");
+            assert!(
+                self.prop.is_some(),
+                "A property ID must be specified for local proof."
+            );
         }
     }
 }
 
+#[derive(Deref, DerefMut)]
 pub struct IC3 {
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
     cfg: IC3Config,
     ts: Grc<Transys>,
     #[allow(unused)]
@@ -190,10 +184,8 @@ pub struct IC3 {
 
     rng: StdRng,
     filog: IntervalLogger,
-    tracer: Tracer,
     /// Largest depth shown to have no counterexample.
     completed_depth: Option<usize>,
-    ctrl: Arc<EngineCtrl>,
     renderer: Option<UiRenderer>,
 }
 
@@ -212,12 +204,27 @@ impl IC3 {
     fn complete_depth(&mut self, depth: usize) -> Option<McResult> {
         self.completed_depth = Some(depth);
         let result = McResult::Unknown(Some(depth));
-        self.tracer.trace_state(None, result);
+        self.set_result(0, result);
         if depth < self.cfg.end {
             return None;
         }
         info!("IC3 reached bound {depth}, stopping search");
-        Some(self.finish_progress(result))
+        self.finish_progress(result);
+        Some(result)
+    }
+
+    fn finish_with_result(&mut self, result: McResult) -> MpMcResult {
+        self.set_result(0, result);
+        if self.tracer.need_cert() && !result.is_unknown() {
+            let cert = match result {
+                McResult::UNSAT => McBlCertificate::UNSAT(self.proof()),
+                McResult::SAT(_) => McBlCertificate::SAT(self.cex()),
+                McResult::Unknown(_) => unreachable!(),
+            };
+            self.tracer.trace_cert(&McCertificate::Bl(cert));
+        }
+        self.finish_progress(result);
+        self.finish_checking()
     }
 
     #[inline]
@@ -298,6 +305,7 @@ impl IC3 {
         let localabs = LocalAbs::new(&ts, &cfg);
         let mab = mab::CtxMab::new(cfg.mab_alpha, cfg.mab_lambda);
         Self {
+            base: EngineBase::new(1),
             cfg,
             ts,
             symbols,
@@ -318,9 +326,7 @@ impl IC3 {
             mab,
             rng,
             filog: Default::default(),
-            tracer: Tracer::new(),
             completed_depth: None,
-            ctrl: Arc::new(EngineCtrl::new()),
             renderer: None,
         }
     }
@@ -334,26 +340,27 @@ impl IC3 {
 
     /// Replaces the termination control, so that an engine wrapping several IC3
     /// instances can stop any of them through one handle.
-    pub fn set_ctrl(&mut self, ctrl: Arc<EngineCtrl>) {
+    pub fn set_ctrl(&mut self, ctrl: Arc<dyn TerminateCtrl>) {
         self.ctrl = ctrl;
     }
 }
 
 impl Engine for IC3 {
-    fn check(&mut self) -> McResult {
-        if !self.prep_prop_base() {
-            return self.finish_progress(McResult::SAT(0));
-        }
-        // With a predicate property the base check covers depth 0, and level k
-        // then covers depth k + 1.
-        if self.predprop.is_some()
-            && let Some(result) = self.complete_depth(0)
-        {
-            return result;
+    fn check(&mut self) -> MpMcResult {
+        if self.predprop.is_some() {
+            self.tracer.trace_state(0, McState::Running(Some(0)));
+            if !self.prep_prop_base() {
+                return self.finish_with_result(McResult::SAT(0));
+            }
+            if self.complete_depth(0).is_some() {
+                return self.finish_checking();
+            }
         }
         self.extend();
         self.render_progress();
         loop {
+            let depth = self.level() + usize::from(self.predprop.is_some());
+            self.tracer.trace_state(0, McState::Running(Some(depth)));
             let start = Instant::now();
             debug!("blocking phase begin");
             loop {
@@ -367,7 +374,7 @@ impl Engine for IC3 {
                 };
                 if let Some(result) = terminal {
                     self.statistic.block.overall_time += start.elapsed();
-                    return self.finish_progress(result);
+                    return self.finish_with_result(result);
                 }
                 if let Some((bad, inputs)) = self.get_bad() {
                     debug!("bad state found in frame {}", self.level());
@@ -389,8 +396,8 @@ impl Engine for IC3 {
             self.statistic.block.overall_time += start.elapsed();
             self.filog.log(Level::Info, self.frame.statistic(true));
             let depth = self.level() + usize::from(self.predprop.is_some());
-            if let Some(result) = self.complete_depth(depth) {
-                return result;
+            if self.complete_depth(depth).is_some() {
+                return self.finish_checking();
             }
             self.extend();
             self.render_progress();
@@ -398,15 +405,11 @@ impl Engine for IC3 {
             let propagate = self.propagate(None);
             self.statistic.propagate.overall_time += start.elapsed();
             if propagate {
-                return self.finish_progress(McResult::UNSAT);
+                return self.finish_with_result(McResult::UNSAT);
             }
             self.propagate_to_inf();
             self.render_progress();
         }
-    }
-
-    fn add_tracer(&mut self, tracer: Box<dyn TracerIf>) {
-        self.tracer.add_tracer(tracer);
     }
 
     fn set_ui(&mut self, renderer: UiRenderer) {
@@ -430,14 +433,10 @@ impl Engine for IC3 {
         info!("{statistic:#?}");
         info!("{:#?}", self.statistic);
     }
-
-    fn get_ctrl(&self) -> Arc<dyn TerminateCtrl> {
-        self.ctrl.clone()
-    }
 }
 
-impl BlEngine for IC3 {
-    fn proof(&mut self) -> BlProof {
+impl IC3 {
+    pub fn proof(&mut self) -> BlProof {
         let mut proof = self.ots.clone();
         if let Some(iv) = self.rst.init_var() {
             let piv = proof.add_init_var();
@@ -462,10 +461,13 @@ impl BlEngine for IC3 {
         let invariants = proof.rel.new_or(certifaiger_dnf);
         let bad = proof.rel.new_or(proof.bad);
         proof.bad = LitVec::from(proof.rel.new_or([invariants, bad]));
-        BlProof { proof }
+        BlProof {
+            proof,
+            prop: self.cfg.prop.unwrap_or(0),
+        }
     }
 
-    fn cex(&mut self) -> BlCex {
+    pub fn cex(&mut self) -> BlCex {
         let mut res = if let Some(res) = self.localabs.cex() {
             res
         } else {

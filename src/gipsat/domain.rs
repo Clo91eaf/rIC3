@@ -1,9 +1,11 @@
 use super::DagCnfSolver;
+use derive_more::{Deref, DerefMut};
 use logicrs::{DagCnf, Lit, Var, VarAssign, VarSet};
-use std::ops::{Deref, DerefMut};
 
-#[derive(Clone)]
+#[derive(Clone, Deref, DerefMut)]
 pub struct Domain {
+    #[deref]
+    #[deref_mut]
     domain: VarSet,
     pub fixed: u32,
 }
@@ -15,8 +17,8 @@ impl Domain {
         Self { domain, fixed: 1 }
     }
 
-    pub fn reserve(&mut self, var: Var) {
-        self.domain.reserve(var);
+    pub fn extend_to(&mut self, var: Var) {
+        self.domain.extend_to(var);
     }
 
     #[inline]
@@ -59,22 +61,6 @@ impl Domain {
     #[inline]
     pub fn len(&self) -> u32 {
         self.domain.len()
-    }
-}
-
-impl Deref for Domain {
-    type Target = VarSet;
-
-    #[inline]
-    fn deref(&self) -> &Self::Target {
-        &self.domain
-    }
-}
-
-impl DerefMut for Domain {
-    #[inline]
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.domain
     }
 }
 

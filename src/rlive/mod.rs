@@ -1,17 +1,21 @@
 use crate::{
-    BlCex, BlEngine, Engine, McResult,
+    BlCex, Engine, EngineBase, McBlCertificate, McCertificate, McResult, McState, MpMcResult,
     config::{EngineConfig, EngineConfigBase, PreprocConfig},
     ic3::{IC3, IC3Config},
-    impl_config_deref,
     transys::{Transys, TransysIf, certify::Restore},
 };
 use clap::{Args, Parser};
-use log::{LevelFilter, debug, error, warn};
+use derive_more::{Deref, DerefMut};
+use log::{LevelFilter, debug, warn};
 use logicrs::{Lit, LitOrdVec, LitVec, Var, VarSymbols};
 use serde::{Deserialize, Serialize};
 use std::mem::take;
 
+#[derive(Deref, DerefMut)]
 pub struct Rlive {
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
     #[allow(unused)]
     cfg: RliveConfig,
     ts: Transys,
@@ -24,16 +28,16 @@ pub struct Rlive {
     rst: Restore,
 }
 
-#[derive(Args, Clone, Debug, Serialize, Deserialize)]
+#[derive(Args, Clone, Debug, Serialize, Deserialize, Deref, DerefMut)]
 pub struct RliveConfig {
+    #[deref]
+    #[deref_mut]
     #[command(flatten)]
     pub base: EngineConfigBase,
 
     #[command(flatten)]
     pub preproc: PreprocConfig,
 }
-
-impl_config_deref!(RliveConfig);
 
 impl Rlive {
     #[inline]
@@ -92,7 +96,7 @@ impl Rlive {
         let mut ic3 = IC3::new(self.rcfg.clone(), rts, VarSymbols::new());
         let prev_level = log::max_level();
         log::set_max_level(LevelFilter::Warn);
-        let res = ic3.check();
+        let res = ic3.check()[0];
         log::set_max_level(prev_level);
         if let McResult::UNSAT = res {
             return Ok(ic3.invariant());
@@ -129,10 +133,7 @@ impl Rlive {
 impl Rlive {
     pub fn new(cfg: RliveConfig, mut ts: Transys) -> Self {
         warn!("rlive is unstable, use with caution");
-        if ts.justice.is_empty() {
-            error!("rlive requires justice property");
-            panic!();
-        }
+        assert!(!ts.justice.is_empty(), "rlive requires justice property");
         let mut rst = Restore::new(&ts);
         ts.normalize_justice();
         if cfg.preproc.preproc {
@@ -152,6 +153,7 @@ impl Rlive {
             EngineConfig::parse_from("ic3 --no-pred-prop --full-bad --no-preproc".split(' '));
         let rcfg = rcfg.into_ic3().unwrap();
         Self {
+            base: EngineBase::new(1),
             cfg,
             ts,
             rcfg: rcfg.clone(),
@@ -166,29 +168,38 @@ impl Rlive {
 }
 
 impl Engine for Rlive {
-    fn check(&mut self) -> McResult {
+    fn check(&mut self) -> MpMcResult {
+        self.tracer.trace_state(0, McState::Running(None));
         loop {
             let mut ts = self.ts.clone();
             ts.bad = take(&mut ts.justice);
             let mut ic3 = IC3::new(self.rcfg.clone(), ts, VarSymbols::new());
             let prev_level = log::max_level();
             log::set_max_level(LevelFilter::Warn);
-            let res = ic3.check();
+            let res = ic3.check()[0];
             log::set_max_level(prev_level);
             if let McResult::UNSAT = res {
-                return McResult::UNSAT;
+                assert!(!self.tracer.need_cert(), "rlive unsupport proof");
+                self.set_result(0, McResult::UNSAT);
+                return self.finish_checking();
             }
             let cex = ic3.cex();
             assert!(self.level() == 0);
             self.add_trace(cex);
             if !self.block() {
-                return McResult::SAT(0);
+                self.set_result(0, McResult::SAT(0));
+                if self.tracer.need_cert() {
+                    let cex = self.cex();
+                    self.tracer
+                        .trace_cert(&McCertificate::Bl(McBlCertificate::SAT(cex)));
+                }
+                return self.finish_checking();
             }
         }
     }
 }
 
-impl BlEngine for Rlive {
+impl Rlive {
     fn cex(&mut self) -> BlCex {
         BlCex::concat(self.cex.clone()).map_var(|v| self.rst.restore_var(v))
     }

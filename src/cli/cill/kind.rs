@@ -2,7 +2,7 @@ use std::ops::Deref;
 
 use logicrs::{Lit, LitVec, LitVvec, Var, VarRange, satif::Satif};
 use rIC3::{
-    BlEngine, Engine, McResult,
+    Engine, EngineBase, McBlCertificate, McCertificate, McResult, McState, MpMcResult,
     transys::{
         Transys, TransysIf,
         certify::{BlCex, BlProof, Restore},
@@ -10,7 +10,11 @@ use rIC3::{
     },
 };
 
+#[derive(derive_more::Deref, derive_more::DerefMut)]
 pub struct CIllKind {
+    #[deref]
+    #[deref_mut]
+    pub base: EngineBase,
     prop: usize,
     uts: TransysUnroll<Transys>,
     _ts: Box<Transys>,
@@ -33,6 +37,7 @@ impl CIllKind {
         uts.enable_simple_path();
         let solver: Box<dyn Satif> = Box::new(kissat::Kissat::new());
         Self {
+            base: EngineBase::new(1),
             prop,
             uts,
             _ts: ts,
@@ -85,8 +90,9 @@ impl CIllKind {
 }
 
 impl Engine for CIllKind {
-    fn check(&mut self) -> McResult {
+    fn check(&mut self) -> MpMcResult {
         let k = 3;
+        self.tracer.trace_state(0, McState::Running(Some(k)));
         self.uts.unroll_to(k);
         self.load_trans_to(k);
         self.load_cex_assume();
@@ -95,14 +101,21 @@ impl Engine for CIllKind {
         self.solver.add_clause(&[bad]);
         let res = self.solver.solve(&[]);
         if !res {
-            return McResult::UNSAT;
+            self.set_result(0, McResult::UNSAT);
+            if self.tracer.need_cert() {
+                let proof = self.proof();
+                self.tracer
+                    .trace_cert(&McCertificate::Bl(McBlCertificate::UNSAT(proof)));
+            }
+            return self.finish_checking();
         }
-        McResult::Unknown(Some(k))
+        self.set_result(0, McResult::Unknown(Some(k)));
+        self.finish_checking()
     }
 }
 
-impl BlEngine for CIllKind {
-    fn proof(&mut self) -> BlProof {
+impl CIllKind {
+    pub fn proof(&mut self) -> BlProof {
         let mut ts = self.ots.clone();
         let eqi = self.rst.eq_invariant();
         let mut certifaiger_dnf = vec![];
@@ -218,10 +231,13 @@ impl BlEngine for CIllKind {
         bads.push(!aux_latchs[0]);
         proof.bad = LitVec::from(proof.rel.new_or(bads));
         assert!(proof.input.len() + proof.latch.len() == sum + k);
-        BlProof { proof }
+        BlProof {
+            proof,
+            prop: self.prop,
+        }
     }
 
-    fn cex(&mut self) -> BlCex {
+    pub fn cex(&mut self) -> BlCex {
         let mut cex = self.uts.cex(self.solver.as_ref());
         let f = |k: usize| {
             if k < self.uts.num_unroll {
@@ -230,7 +246,7 @@ impl BlEngine for CIllKind {
                 LitVec::new()
             }
         };
-        cex.bad_id = self.prop;
+        cex.prop = self.prop;
         cex.lift(&self.uts, Some(f));
         cex = self.rst.restore_cex(&cex);
         cex
