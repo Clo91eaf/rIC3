@@ -143,7 +143,11 @@ changes. They do not isolate the contribution of each algorithm.
   checks guarded equalities after initialization. [Bounds](../src/ic3/bounds.rs)
   adds candidate comparisons and conserved sums to the induction hypothesis.
 * [Synchronized controllers](../src/ic3/cofactor/ring.rs) use phase-specific
-  register relations and sampled inputs. [Bounded return](../src/ic3/cofactor/cut.rs)
+  register relations and sampled inputs. The [phase analysis](../src/ic3/cofactor/ring/history.rs)
+  removes disabled logic, then replays SAT counterexamples to reject false
+  matches. A [decision diagram](../src/ic3/cofactor/ring/history/shared.rs)
+  can establish equivalence over a shared bus when SAT runs out of conflicts.
+  [Bounded return](../src/ic3/cofactor/cut.rs)
   allows different schedules between synchronization points and checks
   safety on every intermediate step. A permanent exit from reset disables
   the latter heuristic.
@@ -216,6 +220,11 @@ export CERTIFAIGER_BIN="$(dirname "$(command -v certifaiger)")"
 export YOSYS_ABC="$(command -v yosys-abc)"
 benchmarks/check_split.py "$model" "$work/witness"
 ```
+
+For especially large arithmetic cones, [the miter 95 example](witnesses/README.md)
+shows how to factor a single phase case. Every proposed substitution and
+signal equivalence is itself a proof obligation. The decomposition tests
+run with `python3 -B benchmarks/test_check_factors.py`.
 
 The checker is also accepted as the third positional argument of
 `check_results.py`. The label `valid_split_9` in certificate audits

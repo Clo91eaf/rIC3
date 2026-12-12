@@ -87,6 +87,7 @@ def check(tools, model, proof, work):
         unsafe = src.readline().strip() == b"1"
     if unsafe:
         return subprocess.call([tools / "check", model, proof])
+    hints = os.environ.get("INDUCTION_HINTS")
     hint = reset_hint(proof)
     full = work / "obligations.aig"
     subprocess.run([tools / "certifaiger", model, proof, full], check=True)
@@ -110,10 +111,29 @@ def check(tools, model, proof, work):
         trials = cases(cnf, split)
         if path.stem == "Inductive" and os.environ.get("SPLIT_PHASES") == "1":
             trials = phase_cases(cnf, phase_hints(proof))
+        use_factors = None
+        if path.stem == "Inductive" and hints:
+            import gzip
+            import json
+            import check_factors
+            with gzip.open(hints) as src:
+                signal = json.load(src)["condition"]
+            # A positive mapped input is the same assumption used by
+            # the phase case. Never infer it from the order of the cases.
+            for line in cnf.split(b"p cnf ", 1)[0].splitlines():
+                words = line.split()
+                if (len(words) == 4 and words[:3] == [b"c", str(signal).encode(), b"->"]
+                        and int(words[-1]) > 0):
+                    use_factors = [int(words[-1])]
+                    break
         for unit, data in trials:
             trial = path.with_suffix(".cnf")
             trial.write_bytes(data)
             print("Checking", path.stem, "unit", unit, flush=True)
+            if use_factors is not None and unit == use_factors:
+                check_factors.check(path, signal, hints)
+                print("Verified factored case", unit, flush=True)
+                continue
             result = subprocess.run([tools / "kissat", "-q", trial])
             if result.returncode != 20:
                 return 1
