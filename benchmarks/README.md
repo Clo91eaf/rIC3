@@ -54,7 +54,12 @@ the remaining 204.
 
 ```sh
 python3 benchmarks/history.py 6fb0d71 3874d11 2bd6b4b 9c4ad72 df30dc6
+python3 benchmarks/history.py eb74706 9ff1cb2 86c0edb --by-source
 ```
+
+Use `--by-source` to compare the eight source directories across years.
+Each model contributes once to its source, including all timeouts.
+Models in the same directory may share circuits or properties.
 
 Add `--data "$data"` after downloading the competition CSV below to also
 see the 106 models that official rIC3 took over 60 seconds to solve or

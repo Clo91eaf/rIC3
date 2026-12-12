@@ -16,7 +16,15 @@ def load(revision):
     return {row["model"]: row for row in rows}
 
 
-def subsets(names, data):
+def sources(names):
+    groups = {}
+    for name in names:
+        _, source, _ = name.split("/", 2)
+        groups.setdefault(source, set()).add(name)
+    yield from sorted(groups.items())
+
+
+def subsets(names, data, by_source=False):
     with (RESULTS / "sample.csv").open() as file:
         sample = {r["model"] for r in csv.DictReader(file)}
     if len(sample) != 126 or not sample <= names:
@@ -33,6 +41,8 @@ def subsets(names, data):
             r["benchmark"] for r in rows
             if r["result"].upper() not in {"SAT", "UNSAT"} or float(r["time_real"]) > 60
         }
+    if by_source:
+        yield from sources(names)
 
 
 @dataclass
@@ -68,14 +78,14 @@ def summary(models, runs):
     return result
 
 
-def report(revisions, data=None):
+def report(revisions, data=None, by_source=False):
     if len(set(revisions)) != len(revisions) or len(revisions) < 2:
         raise ValueError("provide at least two distinct revisions")
     runs = [load(rev) for rev in revisions]
     print("Candidate solves across revisions. Ratios use each run's own baseline.")
     print("group                  all  some  none  any loss  always slower  always flagged  speedups")
     details = set()
-    for label, models in subsets(set(runs[0]), data):
+    for label, models in subsets(set(runs[0]), data, by_source):
         stat = summary(models, runs)
         ratios = []
         for run in runs:
@@ -101,5 +111,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("revisions", nargs="+")
     parser.add_argument("--data", type=Path, help="include group based on official ric3 times")
+    parser.add_argument("--by-source", action="store_true",
+                        help="group all years by the source directory in the HWMCC manifest")
     args = parser.parse_args()
-    report(args.revisions, args.data)
+    report(args.revisions, args.data, args.by_source)
