@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2019/beem/bakery.3.prop1-func-interl.aig,0,base,,UNSAT,2.1749638119945303
+2019/beem/bakery.3.prop1-func-interl.aig,0,new,,UNSAT,2.1492651470471174
+2019/beem/bakery.3.prop1-func-interl.aig,0,off,--adaptive false,UNSAT,2.053246250958182
+2019/beem/bakery.3.prop1-func-interl.aig,1,new,,UNSAT,2.4985863730544224
+2019/beem/bakery.3.prop1-func-interl.aig,1,off,--adaptive false,UNSAT,2.7673811309505254
+2019/beem/bakery.3.prop1-func-interl.aig,1,base,,UNSAT,2.366499081021175
+2019/beem/bakery.3.prop1-func-interl.aig,2,off,--adaptive false,UNSAT,2.6086193959927186
+2019/beem/bakery.3.prop1-func-interl.aig,2,base,,UNSAT,2.896387587999925
+2019/beem/bakery.3.prop1-func-interl.aig,2,new,,UNSAT,2.7903818959603086
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,new,,UNSAT,0.431496700970456
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,off,--adaptive false,UNSAT,0.46784242196008563
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,base,,UNSAT,0.5178301410051063
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,off,--adaptive false,UNSAT,0.4867005859268829
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,base,,UNSAT,0.5460688819875941
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,new,,UNSAT,0.5642073639901355
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,base,,UNSAT,0.512191892019473
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,new,,UNSAT,0.5509537080070004
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,off,--adaptive false,UNSAT,0.46526457101572305

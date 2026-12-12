@@ -69,6 +69,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [35104cf](results/all-35104cf-60.csv) | 162 | 282 | 120 | 0 | 48 | 11186.50 | 4099.45 | 2.73× |
 | [7cbefc8](results/all-7cbefc8-60.csv) | 162 | 281 | 119 | 0 | 49 | 11259.43 | 4355.92 | 2.58× |
 | [6fb0d71](results/all-6fb0d71-60.csv) | 164 | 284 | 120 | 0 | 46 | 11097.21 | 3763.06 | 2.95× |
+| [3874d11](results/all-3874d11-60.csv) | 161 | 285 | 124 | 0 | 45 | 11247.03 | 3901.00 | 2.88× |
 
 ## Changes after the initial comparison
 
@@ -1346,3 +1347,31 @@ six median times increased. The positive differences totaled 0.069 s with
 fib_23 the largest at 0.028 vs 0.055 s. The 46 timeouts cost 2760 s alone,
 compared with the 1109.72 s total needed for 10×. The workspace tests
 passed 249 cases with four ignored.
+
+## Word equalities at control locations
+
+3874d11 checks whether a union of regions distinguished by control position
+and small data values forms an inductive invariant. Within each region a
+partition of 32-bit words keeps track of equalities that survive merges.
+On mem_slave_tlm.4 this produced a proof in 22.04 s. The other 284 models
+solved by 6fb0d71 remained solved. [Witness checks](results/certificates-3874d11.csv)
+covered 101 counterexamples and 184 proofs. Of the 106 models that took
+official rIC3 more than a minute or remained unresolved, this run solved 62.
+The paired baseline solved none of those 106 within 60 s.
+
+Two cases met the regression threshold. [Three alternating trials](results/recheck-3874d11-60.csv)
+reduced the gaps on bakery.3 and minepump_spec2_product21 to 0.132 and
+0.033 s respectively. In a [separate repeat of all 21 slower cases](results/recheck-all-3874d11-60.csv)
+nine median differences were positive, totaling 0.201 s. The largest was
+minepump at 1.156 vs 1.282 s. Despite gaining one solve, this run cost
+137.94 s more than the previous full run. Both baseline and candidate totals
+grew, so the two aggregate measurements alone do not isolate the cost of
+the word abstraction.
+
+We separately [repeated the five cases](results/history-slower-3874d11-60.csv)
+that took at least ten seconds longer than in the 6fb0d71 run. The base
+column here denotes 6fb0d71. Both versions solved each case in every trial.
+Two remained slower by median, cal188 (15.64 to 18.19 s) and cv32e40x p256
+(29.58 to 38.22 s). The other three were faster, cal206 (23.17 to 19.83 s),
+arbitrated_top_n4_w128_d128_e0 (17.25 to 14.56 s) and p568 (26.04 to
+18.94 s). All five witnesses were byte-identical across versions.

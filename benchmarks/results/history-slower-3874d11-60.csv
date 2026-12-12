@@ -1,0 +1,46 @@
+model,trial,variant,flags,result,seconds
+2019/goel/industry/cal188/cal188.aig,0,base,,UNSAT,17.008720438927412
+2019/goel/industry/cal188/cal188.aig,0,new,,UNSAT,18.192901928909123
+2019/goel/industry/cal188/cal188.aig,0,off,--adaptive false,TIMEOUT,60
+2019/goel/industry/cal188/cal188.aig,1,new,,UNSAT,16.300037987995893
+2019/goel/industry/cal188/cal188.aig,1,off,--adaptive false,TIMEOUT,60
+2019/goel/industry/cal188/cal188.aig,1,base,,UNSAT,14.579186977003701
+2019/goel/industry/cal188/cal188.aig,2,off,--adaptive false,TIMEOUT,60
+2019/goel/industry/cal188/cal188.aig,2,base,,UNSAT,15.642536986037157
+2019/goel/industry/cal188/cal188.aig,2,new,,UNSAT,18.829139966983348
+2019/goel/industry/cal206/cal206.aig,0,new,,UNSAT,22.078670519054867
+2019/goel/industry/cal206/cal206.aig,0,off,--adaptive false,TIMEOUT,60
+2019/goel/industry/cal206/cal206.aig,0,base,,UNSAT,23.168458778993227
+2019/goel/industry/cal206/cal206.aig,1,off,--adaptive false,TIMEOUT,60
+2019/goel/industry/cal206/cal206.aig,1,base,,UNSAT,20.629652622970752
+2019/goel/industry/cal206/cal206.aig,1,new,,UNSAT,18.09265232703183
+2019/goel/industry/cal206/cal206.aig,2,base,,UNSAT,26.185854608076625
+2019/goel/industry/cal206/cal206.aig,2,new,,UNSAT,19.82783158298116
+2019/goel/industry/cal206/cal206.aig,2,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,0,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,0,base,,SAT,17.586626849952154
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,0,new,,SAT,18.03966498200316
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,1,base,,SAT,14.938012119033374
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,1,new,,SAT,14.559290598030202
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,1,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,2,new,,SAT,12.721391424885951
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,2,off,--adaptive false,TIMEOUT,60
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w128_d128_e0.aig,2,base,,SAT,17.251262718928047
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,0,base,,UNSAT,29.581329511012882
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,0,new,,UNSAT,41.78169484203681
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,1,new,,UNSAT,38.21684866899159
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,1,base,,UNSAT,43.70225080603268
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,2,base,,UNSAT,17.96150374598801
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,2,new,,UNSAT,16.74372847098857
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,0,new,,UNSAT,24.047797700972296
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,0,base,,UNSAT,26.034743961063214
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,1,base,,UNSAT,22.28811078495346
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,1,new,,UNSAT,18.326847771997564
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,2,base,,UNSAT,26.24900582700502
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,2,new,,UNSAT,18.938026970950887
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,2,off,--adaptive false,TIMEOUT,60
