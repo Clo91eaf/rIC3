@@ -501,6 +501,63 @@ enum Probe {
     Valid(Lit),
     Slice(Lit),
     Shallow,
+    Walk,
+}
+
+// Keep just two frames resident. A locally legal input can lead to a
+// state with no legal inputs, so ask for a legal continuation as well.
+// Only commit the first frame, then try to reach bad from its successor.
+fn walk(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<BlCex> {
+    if interrupted() {
+        return None;
+    }
+    let mut state = LitVec::new();
+    for v in ts.latch() {
+        if let Some(init) = ts.init(v) {
+            state.push(v.lit().not_if(!init.try_constant()?));
+        }
+    }
+    let mut solver = cadical::CaDiCaL::new();
+    let mut u = TransysUnroll::new(ts);
+    u.unroll();
+    u.load_trans(&mut solver, 0, true);
+    u.load_trans(&mut solver, 1, true);
+    let mut trace = BlCex::new();
+    let mut seen = GHashSet::default();
+    for _ in 0..1024 {
+        if interrupted() {
+            return None;
+        }
+        state.push(u.lit_next(ts.bad[0], 1));
+        if solver.solve_limited(&state, 5000)? {
+            let tail = u.cex(&solver);
+            trace.state.extend(tail.state);
+            trace.input.extend(tail.input);
+            return (trace.replay_complete(ts, true) == Some(0)).then_some(trace);
+        }
+        state.pop();
+        if !solver.solve_limited(&state, 5000)? {
+            return None;
+        }
+        let current: LitVec = ts
+            .latch()
+            .map(|v| solver.sat_value_lit(v))
+            .collect::<Option<_>>()?;
+        if !seen.insert(current.clone()) {
+            return None;
+        }
+        trace.state.push(current);
+        trace.input.push(
+            ts.input()
+                .map(|v| solver.sat_value_lit(v))
+                .collect::<Option<_>>()?,
+        );
+        state = ts
+            .latch()
+            .map(|v| Some(v.lit().not_if(!solver.sat_value(ts.next(v.lit()))?)))
+            .collect::<Option<_>>()?;
+    }
+    None
 }
 
 pub(super) fn shallow(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<BlCex> {
@@ -556,6 +613,14 @@ pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn
     {
         validity_bit(&ts).map(Probe::Slice)
     } else if cfg.adaptive
+        && (1..=4).contains(&ts.constraint.len())
+        && (128..=2048).contains(&ts.latch.len())
+        && ts.init.len() == ts.latch.len()
+        && ts.input.len() >= 2 * ts.latch.len()
+        && ts.rel.num_var() <= 65_536
+    {
+        Some(Probe::Walk)
+    } else if cfg.adaptive
         && ts.input.len() >= 4096
         && ts.input.len() >= 4 * ts.latch.len()
         && !ts.constraint.is_empty()
@@ -593,6 +658,7 @@ impl Engine for Deferred {
                 Probe::Slice(valid) => slice::search(&ts, valid, interrupted)
                     .or_else(|| dispatch(&ts, valid, interrupted)),
                 Probe::Shallow => shallow(&ts, interrupted),
+                Probe::Walk => walk(&ts, interrupted),
             };
             if let Some(trace) = result {
                 let depth = trace.len() - 1;
@@ -739,6 +805,30 @@ mod tests {
         assert!(explore(&ts, valid, || true).is_none());
         ts.constraint.push(!ts.input[32].lit());
         assert!(explore(&ts, valid, || false).is_none());
+    }
+
+    #[test]
+    fn two_frame_walk_obeys_constraints_through_the_last_step() {
+        let mut ts = Transys::new();
+        let input = ts.new_var();
+        ts.add_input(input);
+        ts.constraint.push(input.lit());
+        let mut last = input.lit();
+        for _ in 0..64 {
+            let q = ts.new_var();
+            ts.add_latch(q, Some(Lit::FALSE), last);
+            last = q.lit();
+        }
+        ts.bad.push(last);
+        assert!(walk(&ts, || true).is_none());
+        let trace = walk(&ts, || false).unwrap();
+        assert_eq!(trace.len(), 65);
+        assert_eq!(trace.replay_complete(&ts, true), Some(0));
+        ts.constraint.push(!last);
+        assert!(walk(&ts, || false).is_none());
+        ts.constraint.clear();
+        ts.constraint.push(!input.lit());
+        assert!(walk(&ts, || false).is_none());
     }
 
     #[test]
