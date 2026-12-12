@@ -32,6 +32,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [25f4a85](results/all-25f4a85-60.csv) | 163 | 250 | 87 | 0 | 80 | 11187.16 | 5911.96 | 1.89× |
 | [a5b7276](results/all-a5b7276-60.csv) | 160 | 251 | 91 | 0 | 79 | 11406.53 | 6195.24 | 1.84× |
 | [9afe26e](results/all-9afe26e-60.csv) | 161 | 252 | 91 | 0 | 78 | 11292.81 | 5811.22 | 1.94× |
+| [865185f](results/all-865185f-60.csv) | 161 | 254 | 93 | 0 | 76 | 11309.73 | 5828.78 | 1.94× |
 
 ## Changes after the initial comparison
 
@@ -552,3 +553,22 @@ the older build solved LUI twice and the candidate three times, with
 timeout-capped medians of 43.33 and 31.76 s. Each solved SLL twice
 with medians of 38.65 and 41.03 s. Both are sensitive to load near the
 deadline. Disabling adaptation timed out on all six runs.
+
+### History registers for a controller period
+
+`865185f` tracks which data is live in each phase. When local register
+equalities are insufficient, the proof can sample inputs and live state
+in auxiliary registers and express later data as functions of those samples.
+Simulation proposes equivalent gates and SAT checks both implications.
+Miter 10 finished in 39.58 s and miter 82 in 33.56 s. Neither had a
+published answer in the competition CSV. Both passed all nine Certifaiger
+obligations. For miter 82 we also checked the unsplit inductive obligation
+separately from the phase partition. See the [94 SAT and 160 UNSAT
+certificate hashes](results/certificates-865185f.csv).
+
+Compared to `9afe26e` no solved model was lost, but total candidate time
+increased by 17.56 s. The speedups over the paired baseline by difficulty
+were 15.22×, 3.77×, 1.44× and 1.30×, with 19 and 17 additional solves
+in the two hardest groups. There were 28 slower common solves. For
+[a19-p13](results/recheck-865185f-60.csv), the median times were 2.95 s
+for the baseline, 3.24 s for the candidate and 2.93 s with adaptation off.
