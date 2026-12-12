@@ -40,6 +40,7 @@ mod predprop;
 mod proofoblig;
 mod propagate;
 mod reachable;
+mod reset;
 mod sim;
 mod solver;
 mod ternary;
@@ -624,6 +625,7 @@ impl Engine for IC3 {
             .cofactor_proof()
             .or_else(|| self.ternary_proof())
             .or_else(|| self.bounds_proof())
+            .or_else(|| self.reset_proof())
             .or_else(|| self.projected_proof())
         {
             info!("IC3 proved a strengthened invariant");
