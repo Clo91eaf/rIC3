@@ -77,6 +77,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [9a8fdcf](results/all-9a8fdcf-60.csv) | 163 | 288 | 125 | 0 | 42 | 11159.17 | 3770.81 | 2.96× |
 | [5c41f77](results/all-5c41f77-60.csv) | 166 | 290 | 124 | 0 | 40 | 11045.33 | 3477.76 | 3.18× |
 | [212f7e1](results/all-212f7e1-60.csv) | 167 | 290 | 123 | 0 | 40 | 11056.99 | 3544.16 | 3.12× |
+| [72a41af](results/all-72a41af-60.csv) | 164 | 290 | 126 | 0 | 40 | 11081.96 | 3631.72 | 3.05× |
 
 ## Changes after the initial comparison
 
@@ -1549,3 +1550,22 @@ On Problem05_label47+token_ring.13 the median rose from 6.89 to 7.53 s.
 [No slower case](results/recheck-212f7e1-60.csv) against 036f363 met both
 thresholds. [Repeating all 15](results/recheck-all-212f7e1-60.csv) gave
 seven slower medians, totaling 0.046 s, with loopv3 the largest at 0.017 s.
+
+72a41af tries word differences after the trace probes and splits the
+induction step by all control codes. It matched the 290 solved models
+and [all certificate hashes](results/certificates-72a41af.csv) of
+212f7e1. Speedups were 17.17× on the sample, 2.89× outside it and
+2.05× on the hard group (66 of 106 solved). The 40 timeouts cost
+2400 s and the 290 solved models cost 1231.72 s. Both exceed the
+1108.20 s budget for 10×.
+
+[cal86](results/recheck-72a41af-60.csv) rose from 5.26 to 6.52 s,
+then fell from 4.77 to 4.30 s on repeated medians against 036f363.
+[Repeating all 15 slower models](results/recheck-all-72a41af-60.csv)
+left 11 slower medians totaling 0.174 s of excess time, led by p133
+at 0.118 s. [Against 212f7e1](results/offset-recheck-72a41af-60.csv),
+Problem05_label49+token_ring.06 finished twice instead of once in
+three trials, with the full run still charged 60 s. The median for
+Problem05_label47+token_ring.13 rose from 8.21 to 13.14 s. This trace
+finishes before the difference probe. [Six more alternating pairs](results/trace-recheck-72a41af-60.csv)
+on that model gave medians of 4.96 s for both versions.

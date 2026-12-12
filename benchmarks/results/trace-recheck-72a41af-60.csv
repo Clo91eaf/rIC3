@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,0,base,,SAT,4.910849810927175
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,0,new,,SAT,4.948604582925327
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,1,new,,SAT,4.91301666398067
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,1,base,,SAT,4.976742731989361
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,2,base,,SAT,4.877236327971332
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,2,new,,SAT,4.964967150008306
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,3,new,,SAT,4.900642861961387
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,3,base,,SAT,4.9403715369990095
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,4,base,,SAT,5.0392766810255125
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,4,new,,SAT,6.218695876072161
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,5,new,,SAT,5.507666773046367
+2024/sosylab/combinations/Problem05_label47+token_ring.13.cil-2.aig,5,base,,SAT,7.2311082649976015
