@@ -23,6 +23,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [bf3de48](results/all-bf3de48-60.csv) | 164 | 232 | 68 | 0 | 98 | 11106.00 | 6890.43 | 1.61× |
 | [6ef8d39](results/all-6ef8d39-60.csv) | 163 | 234 | 71 | 0 | 96 | 11077.37 | 6716.12 | 1.65× |
 | [12a5954](results/all-12a5954-60.csv) | 165 | 235 | 70 | 0 | 95 | 11072.09 | 6699.44 | 1.65× |
+| [cbd1d9a](results/all-cbd1d9a-60.csv) | 161 | 237 | 76 | 0 | 93 | 11258.40 | 6504.76 | 1.73× |
 | [df42786](results/all-df42786-60.csv) | 161 | 238 | 77 | 0 | 92 | 11175.96 | 6408.02 | 1.74× |
 | [d2bb893](results/all-d2bb893-60.csv) | 161 | 240 | 79 | 0 | 90 | 11284.07 | 6429.26 | 1.76× |
 | [9e426b2](results/all-9e426b2-60.csv) | 163 | 243 | 80 | 0 | 87 | 11158.93 | 6279.41 | 1.78× |
@@ -363,6 +364,15 @@ baseline. For `cv32e40x-p581`, the candidate timed out twice and took
 59.91 s once. All baseline trials solved, with median 31.67 s. A complete
 single run with zero lost solves therefore understates the risk near
 the cutoff. Subsequent full comparisons use a shared file lock.
+
+`cbd1d9a` introduces guarded word comparisons. We reran it after
+`7364c86` under the same lock. It gained rast p14, p17 and p20 over
+`12a5954` and lost `exit.3`, which returned in `df42786`. All 92 SAT and
+145 UNSAT witnesses matched [previous checks](results/certificates-cbd1d9a.csv).
+The two hardest groups gained 16 and 7 solves over the paired baseline.
+Of 28 slower common solves, [three warranted repeats](results/recheck-cbd1d9a-60.csv).
+Median baseline and candidate times were 5.53 and 5.59 s for cal100,
+0.47 and 0.81 s for qflexpress p39, and 29.14 and 36.39 s for p581.
 
 The serial repeat of `df42786` ran after `d2bb893`. It retained all 161
 baseline solves and added 77, with 15 gains over 60 s and 8 in the
