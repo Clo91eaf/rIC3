@@ -68,6 +68,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [06bddf3](results/all-06bddf3-60.csv) | 162 | 281 | 119 | 0 | 49 | 11197.67 | 4061.52 | 2.76× |
 | [35104cf](results/all-35104cf-60.csv) | 162 | 282 | 120 | 0 | 48 | 11186.50 | 4099.45 | 2.73× |
 | [7cbefc8](results/all-7cbefc8-60.csv) | 162 | 281 | 119 | 0 | 49 | 11259.43 | 4355.92 | 2.58× |
+| [6fb0d71](results/all-6fb0d71-60.csv) | 164 | 284 | 120 | 0 | 46 | 11097.21 | 3763.06 | 2.95× |
 
 ## Changes after the initial comparison
 
@@ -1327,3 +1328,21 @@ increased slightly, from 23.19 to 23.92 s and from 22.90 to 23.21 s.
 The timeouts did not reproduce. Disabling adaptive mode timed out in
 all six runs. The paired runs establish a difference between these
 two builds under this load, but do not isolate the binary watch change.
+
+## State predicates specialized to one phase
+
+6fb0d71 keeps all 7cbefc8 answers. It recovered p144 at 35.19 s and
+veer_axi p71 at 38.05 s. p743 also finished at 39.59 s. Its proof matched
+the previous untimed witness byte for byte, so the change in timing alone
+does not show a new proof strategy on p743. In the two hardest groups the
+candidate gained 34 and 27 answers over 036f363 at 2.30× and 1.74×.
+[All 284 answers](results/certificates-6fb0d71.csv) were checked, including
+101 counterexamples and 183 proofs. The p71 witness matched an independently
+verified development build witness exactly.
+
+No result crossed the [regression threshold](results/recheck-6fb0d71-60.csv).
+In the [repeats of all 13 slower cases](results/recheck-all-6fb0d71-60.csv),
+six median times increased. The positive differences totaled 0.069 s with
+fib_23 the largest at 0.028 vs 0.055 s. The 46 timeouts cost 2760 s alone,
+compared with the 1109.72 s total needed for 10×. The workspace tests
+passed 249 cases with four ignored.
