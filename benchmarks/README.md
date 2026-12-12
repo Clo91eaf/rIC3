@@ -45,6 +45,28 @@ python3 benchmarks/hwmcc25.py report benchmarks/results/sample.csv
 python3 benchmarks/hwmcc25.py report benchmarks/results/all.csv
 ```
 
+## Check stability across full runs
+
+The following command audits each run against the same manifest and its
+certificate table. It prints speedups against each run's paired baseline
+in revision order, with separate rows for the original 126 models and
+the remaining 204.
+
+```sh
+python3 benchmarks/history.py 6fb0d71 3874d11 2bd6b4b 9c4ad72
+```
+
+Add `--data "$data"` after downloading the competition CSV below to also
+see the 106 models that official rIC3 took over 60 seconds to solve or
+left unresolved. This group overlaps the 204 models outside the sample.
+The columns count distinct models solved in all, some or none of the runs.
+Any loss means a paired baseline answered within the deadline and that
+candidate timed out. Always slower counts every positive time difference
+that persisted across all runs. Always flagged uses the threshold in
+`recheck.py` in each run. TO costs 60 seconds. These are successive code
+revisions on the same inputs. Use the alternating repeats linked in
+[iterations.md](iterations.md) for comparisons at fixed revisions.
+
 ## Reproduce
 
 From the repository root, build both revisions with the same Rust toolchain
