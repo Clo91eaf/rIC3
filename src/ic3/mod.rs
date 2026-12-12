@@ -368,7 +368,7 @@ pub struct IC3 {
 
 impl IC3 {
     fn deep_stall(&self, recent: usize) -> bool {
-        self.level() >= 12 && recent >= 4096 && recent >= self.statistic.num_down.div_ceil(2)
+        self.solvers.len() > 12 && recent >= 4096 && recent >= self.statistic.num_down.div_ceil(2)
     }
 
     // A stall on a single deep frame is unlikely to improve by adding
@@ -414,7 +414,12 @@ impl IC3 {
         cfg.abs_trans = false;
         cfg.abs_cst = false;
         cfg.dynamic = false;
-        cfg.drop_po = true;
+        // At a deep frame dominated by unsuccessful literal deletion,
+        // vary the generalization effort after sequential simplification.
+        cfg.mab =
+            cfg.preproc.scorr && self.deep_stall(self.statistic.num_down - self.down_at_extend);
+        cfg.preproc.frts = cfg.mab;
+        cfg.drop_po = !cfg.mab;
         info!(
             "IC3 restarting concrete search with scorr={}",
             cfg.preproc.scorr

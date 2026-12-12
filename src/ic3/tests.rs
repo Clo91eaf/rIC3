@@ -249,6 +249,21 @@ fn interrupted_induction_is_not_a_proof() {
 }
 
 #[test]
+fn concentrated_stall_changes_generalization_after_correspondence() {
+    let mut engine = ic3(usize::MAX, false, counter(3));
+    for _ in 0..=12 {
+        engine.extend();
+    }
+    engine.retry = Some((1280, Retry::InternalThenScorr));
+    engine.statistic.num_down = 4096;
+    assert!(engine.retry_probe().is_none());
+    engine.restart_concrete();
+    assert!(engine.cfg.mab && engine.cfg.preproc.scorr && engine.cfg.preproc.frts);
+    assert!(!engine.cfg.drop_po);
+    assert_eq!(engine.check()[0], McResult::SAT(3));
+}
+
+#[test]
 fn strategy_changes_preserve_progress_and_control() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     let control = engine.ctrl.clone();
