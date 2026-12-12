@@ -10,6 +10,29 @@ use crate::{
 use cadical::CaDiCaL;
 use logicrs::{Lit, LitVec, LitVvec, Var, VarLMap, VarSymbols, satif::Satif};
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(super) enum Schedule {
+    #[default]
+    Disabled,
+    BeforeBlocking,
+    AtStall,
+}
+
+impl Schedule {
+    pub(super) fn for_system(self, ts: &Transys) -> Self {
+        if self != Self::Disabled
+            && ts.latch.len() >= 4096
+            && !ts.constraint.is_empty()
+            && ts.rel.num_var() <= 300_000
+            && ts.init.values().all(|l| l.try_constant().is_some())
+        {
+            self
+        } else {
+            Self::Disabled
+        }
+    }
+}
+
 fn idx(l: Lit) -> usize {
     usize::from(l.var())
 }
@@ -163,7 +186,7 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
 
 impl IC3 {
     pub(super) fn try_clock(&mut self) -> Option<()> {
-        if !std::mem::take(&mut self.clock_pending) || self.is_interrupted() {
+        if std::mem::take(&mut self.clock_search) == Schedule::Disabled || self.is_interrupted() {
             return None;
         }
         let ts = &self.ots;
@@ -207,6 +230,35 @@ impl IC3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn early_search_is_reserved_for_broad_predecessors_in_automatic_mode() {
+        let mut ts = Transys::new();
+        for _ in 0..128 {
+            let v = ts.new_var();
+            ts.add_input(v);
+        }
+        for _ in 0..4096 {
+            let v = ts.new_var();
+            ts.add_latch(v, Some(Lit::FALSE), v.lit());
+        }
+        let clk = ts.latch[0];
+        ts.next.insert(clk, !clk.lit());
+        ts.constraint
+            .push(ts.rel.new_xnor(clk.lit(), ts.input[0].lit()));
+        let flag = ts.latch[1];
+        ts.bad.push(flag.lit());
+        let schedule = |mut cfg: IC3Config| cfg.adapt(&ts).for_system(&ts);
+        assert_eq!(schedule(IC3Config::default()), Schedule::AtStall);
+        let broad = ts.rel.new_and(ts.latch[2..].iter().map(|v| v.lit()));
+        ts.next.insert(flag, broad);
+        let mut cfg = IC3Config::default();
+        assert_eq!(cfg.adapt(&ts).for_system(&ts), Schedule::BeforeBlocking);
+        assert!(!cfg.adaptive);
+        let mut manual = IC3Config::default();
+        manual.adaptive = false;
+        assert_eq!(manual.adapt(&ts).for_system(&ts), Schedule::Disabled);
+    }
 
     #[test]
     fn both_phases_and_closure_are_required() {

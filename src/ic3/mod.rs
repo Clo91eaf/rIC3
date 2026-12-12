@@ -157,7 +157,7 @@ fn compact_input_relation(ts: &Transys) -> bool {
 }
 
 impl IC3Config {
-    fn adapt(&mut self, ts: &Transys) {
+    fn adapt(&mut self, ts: &Transys) -> clock::Schedule {
         self.adaptive &= self.end == usize::MAX
             && self.prop.is_none()
             && ts.bad.len() == 1
@@ -179,7 +179,7 @@ impl IC3Config {
             && self.ctg_max == 3
             && self.ctg_limit == 1;
         if !self.adaptive {
-            return;
+            return clock::Schedule::Disabled;
         }
         let latches = ts.latch.len();
         let inputs = ts.input.len();
@@ -242,7 +242,7 @@ impl IC3Config {
             self.preproc.scorr = false;
             self.preproc.frts = false;
             self.adaptive = false;
-            return;
+            return clock::Schedule::Disabled;
         }
         // When a narrow property expands to most registers in one step,
         // restarting after a few difficult cubes loses much of the same
@@ -265,7 +265,9 @@ impl IC3Config {
                     self.preproc.scorr = false;
                     self.preproc.frts = false;
                     self.adaptive = false;
-                    return;
+                    // The very first predecessor can reach most registers.
+                    // Try eliminating a clock phase before that expansion.
+                    return clock::Schedule::BeforeBlocking;
                 }
             }
         }
@@ -310,6 +312,7 @@ impl IC3Config {
             "adaptive IC3: inn={} ctg={} scorr={} frts={}",
             self.inn, self.ctg, self.preproc.scorr, self.preproc.frts
         );
+        clock::Schedule::AtStall
     }
 
     fn validate(&self) {
@@ -373,7 +376,7 @@ pub struct IC3 {
     reachable: Option<Vec<Vec<Lit>>>,
     retry: Option<(usize, Retry)>,
     down_at_extend: usize,
-    clock_pending: bool,
+    clock_search: clock::Schedule,
     clock_invariant: Option<LitVvec>,
     wide_probe: Option<Box<Transys>>,
     ots: Transys,
@@ -541,7 +544,7 @@ impl IC3 {
 impl IC3 {
     pub fn new(mut cfg: IC3Config, mut ts: Transys, symbols: VarSymbols) -> Self {
         cfg.validate();
-        cfg.adapt(&ts);
+        let clock_search = cfg.adapt(&ts).for_system(&ts);
         // On wide constrained circuits, defer expensive sequential
         // equivalence checks until both generalizers have been tried.
         let retry = if cfg.adaptive
@@ -634,11 +637,7 @@ impl IC3 {
             reachable: None,
             retry,
             down_at_extend: 0,
-            clock_pending: cfg.adaptive
-                && ots.latch.len() >= 4096
-                && !ots.constraint.is_empty()
-                && ots.rel.num_var() <= 300_000
-                && ots.init.values().all(|l| l.try_constant().is_some()),
+            clock_search,
             clock_invariant: None,
             cfg,
             wide_probe,
@@ -680,6 +679,9 @@ impl Engine for IC3 {
             }
         }
         self.extend();
+        if self.clock_search == clock::Schedule::BeforeBlocking && self.try_clock().is_some() {
+            return self.finish_with_result(McResult::UNSAT);
+        }
         if let Some((depth, path)) = self.affine_trace() {
             info!("IC3 verified a counterexample with affine segments at depth {depth}");
             let result = McResult::SAT(depth);

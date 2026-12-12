@@ -99,7 +99,7 @@ impl IC3 {
             if let Some(depth) = self.probe_cex() {
                 return BlockResult::Failure(depth);
             }
-            if self.clock_pending
+            if self.clock_search == super::clock::Schedule::AtStall
                 && self.cfg.inn
                 && self.wide_probe.is_none()
                 && self.statistic.num_mic >= 512
