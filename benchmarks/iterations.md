@@ -52,6 +52,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [c40b9b5](results/all-c40b9b5-60.csv) | 164 | 267 | 103 | 0 | 63 | 11102.31 | 4643.66 | 2.39× |
 | [101bc09](results/all-101bc09-60.csv) | 162 | 268 | 106 | 0 | 62 | 11164.41 | 4724.48 | 2.36× |
 | [120d123](results/all-120d123-60.csv) | 161 | 267 | 106 | 0 | 63 | 11257.03 | 4809.11 | 2.34× |
+| [a105175](results/all-a105175-60.csv) | 160 | 269 | 109 | 0 | 61 | 11205.32 | 4674.12 | 2.40× |
 
 ## Changes after the initial comparison
 
@@ -990,3 +991,27 @@ gave 26.67 s, timeout and 54.92 s for the previous version, and
 27.27 s, 47.08 s and 41.74 s for this version. Disabling adaptation
 timed out three times. The constrained model does not use the changed
 cache threshold. The lost solve remains in the full run.
+
+### Closing exceptions to post-reset register correspondence
+
+`a105175` splits register classes on counterexamples to their equality
+at reset exit. For large sets of candidate pairs it learns exclusions
+from the entry image, then checks each exclusion again on the active
+transition relation. On cal222 this took 8.62 s. All nine certificate
+obligations passed, including a split inductive check and ABC equivalence
+for the transition. The [audit](results/certificates-a105175.csv)
+covers 99 SAT and 170 UNSAT answers.
+
+All previous solves returned. The other gain was p568 at 50.40 s.
+The four group ratios were 14.28×, 5.60×, 1.80× and 1.51×. The two
+hardest groups gained 26 and 23 solves. Excluding mann gives 2.05×.
+With 61 timeouts, the charge for timeouts alone is 3660 s against
+the 1120.53 s target.
+
+Of 28 common solves that slowed down, five triggered
+[rechecks](results/recheck-a105175-60.csv). The median for cal86
+improved from 4.11 to 3.78 s. Four remained slower. Times rose
+from 2.64 to 2.85 s for a19-p13, from 0.48 to 0.68 s and from
+0.36 to 0.41 s for minepump spec2 products 21 and 25, and from
+0.51 to 0.68 s for spec3 product 38. With adaptation disabled,
+medians for these four were 2.60, 0.48, 0.37 and 0.51 s.
