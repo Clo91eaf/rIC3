@@ -13,6 +13,8 @@ struct Window {
     keep: Vec<Var>,
     sample: Lit,
     depth: usize,
+    phase: Vec<Lit>,
+    controls: Vec<Lit>,
 }
 
 impl Window {
@@ -35,6 +37,8 @@ impl Window {
             return None;
         }
         let mut conditions: Vec<_> = inputs.iter().take(3).map(|v| v.lit()).collect();
+        let controls = conditions.clone();
+        let mut phase = vec![];
         let mut check = cadical::CaDiCaL::new();
         ts.load_trans(&mut check, true);
         for &l in &conditions {
@@ -56,6 +60,7 @@ impl Window {
             if check.solve_limited(&[l, !next], 2000) != Some(false)
                 || check.solve_limited(&[!l, next], 2000) != Some(false)
             {
+                phase.push(l);
                 conditions.push(ts.rel.new_xor(l, next));
             }
         }
@@ -65,6 +70,8 @@ impl Window {
             keep,
             sample,
             depth,
+            phase,
+            controls,
         })
     }
 
@@ -78,13 +85,108 @@ impl Window {
         }
     }
 
+    // Bits which sometimes change during a nominal stall may be a
+    // counter. Check the guessed order, and any associated input values,
+    // on one arbitrary legal sampled transition. No reachability, range
+    // or clock assumptions enter these SAT checks.
+    fn stages(&self, stop: &impl Fn() -> bool) -> Option<Vec<Vec<Lit>>> {
+        if self.phase.is_empty()
+            || self.phase.len() > 8
+            || self
+                .phase
+                .iter()
+                .any(|l| self.ts.init(l.var()) != Some(Lit::FALSE))
+        {
+            return None;
+        }
+        let mut solver = cadical::CaDiCaL::new();
+        self.ts.load_trans(&mut solver, true);
+        solver.add_clause(&[self.sample]);
+        let n = self.phase.len();
+        let mut stages: Vec<Vec<Lit>> = (0..self.depth.min(1 << n))
+            .map(|v| {
+                self.phase
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &l)| l.not_if(v >> (n - 1 - i) & 1 == 0))
+                    .collect()
+            })
+            .collect();
+        for i in 1..stages.len() {
+            if stop() {
+                return None;
+            }
+            let mut a: Vec<_> = stages[i].iter().map(|&l| self.ts.next(l)).collect();
+            if solver.solve_limited(&a, 2000) != Some(true) {
+                return None;
+            }
+            let controls: Vec<_> = self
+                .controls
+                .iter()
+                .filter_map(|l| solver.sat_value_lit(l.var()))
+                .collect();
+            // A nonzero phase must be entered from its predecessor.
+            // A control value is optional and used only if forced.
+            for j in 0..n {
+                a.push(!stages[i - 1][j]);
+                if solver.solve_limited(&a, 2000) != Some(false) {
+                    return None;
+                }
+                a.pop();
+            }
+            for l in controls {
+                a.push(!l);
+                if solver.solve_limited(&a, 2000) == Some(false) {
+                    stages[i - 1].push(l);
+                }
+                a.pop();
+            }
+        }
+        Some(stages)
+    }
+
+    fn excludes_bad(&self, stop: &impl Fn() -> bool) -> Option<bool> {
+        if let Some(stages) = self.stages(stop) {
+            let mut solver = cadical::CaDiCaL::new();
+            self.encode(&mut solver, &stages, stop)?;
+            for stage in stages.iter().rev() {
+                if stop() {
+                    return None;
+                }
+                let mut a: Vec<_> = stage[..self.phase.len()]
+                    .iter()
+                    .map(|&l| self.at(l, self.depth))
+                    .collect();
+                if solver.solve_limited(&a, 90000)? {
+                    return Some(false);
+                }
+                for l in &mut a {
+                    *l = !*l;
+                }
+                solver.add_clause(&a);
+            }
+            // States outside the guessed range are still possible.
+            if stop() {
+                return None;
+            }
+            return solver.solve_limited(&[], 90000).map(|sat| !sat);
+        }
+        let mut solver = kissat::Kissat::new();
+        self.encode(&mut solver, &[], stop)?;
+        solver.solve_bounded(1_000_000, stop).map(|sat| !sat)
+    }
+
     // Active frames form a suffix. With fewer than depth samples,
     // the first active frame must agree with init on the projection.
     // With a full history it may be arbitrary. A real counterexample
     // would satisfy this query by taking its last depth samples.
-    fn excludes_bad(&self, stop: &impl Fn() -> bool) -> Option<bool> {
+    fn encode(
+        &self,
+        solver: &mut impl Satif,
+        stages: &[Vec<Lit>],
+        stop: &impl Fn() -> bool,
+    ) -> Option<()> {
         let ts = &self.ts;
-        let mut solver = kissat::Kissat::new();
         solver.new_var_to(Var::new(ts.rel.num_var() * (self.depth + 1)));
         solver.add_clause(&[Lit::TRUE]);
         // Build from the bad output backwards, exposing the mandatory
@@ -127,8 +229,25 @@ impl Window {
                     solver.add_clause(&[on, b.not_if(!i.try_constant()?)]);
                 }
             }
+            // The projection starts at phase zero, so a final phase x
+            // implies at least x active samples. The verified predecessor
+            // rule fixes the phase and forced inputs at each of those steps.
+            let distance = self.depth - k;
+            for x in distance..stages.len() {
+                clause.clear();
+                clause.extend(
+                    stages[x][..self.phase.len()]
+                        .iter()
+                        .map(|&l| !self.at(l, self.depth)),
+                );
+                for v in std::iter::once(on).chain(stages[x - distance].iter().copied().map(at)) {
+                    clause.push(v);
+                    solver.add_clause(&clause);
+                    clause.pop();
+                }
+            }
         }
-        solver.solve_bounded(1_000_000, stop).map(|sat| !sat)
+        Some(())
     }
 
     // History slot 1 is the most recent sample. Shift only when the
@@ -235,6 +354,45 @@ mod tests {
         ts.add_latch(history, Some(Lit::FALSE), ts.input[0].lit());
         ts.bad.push(b.lit());
         ts
+    }
+
+    #[test]
+    fn phase_split_keeps_resets_and_uncovered_values() {
+        let mut ts = Transys::new();
+        let input = ts.new_var();
+        ts.add_input(input);
+        let hi = ts.new_var();
+        let lo = ts.new_var();
+        let next_hi = ts.rel.new_xor(hi.lit(), lo.lit());
+        let next_hi = ts.rel.new_and([input.lit(), next_hi]);
+        let next_lo = ts.rel.new_and([input.lit(), !lo.lit()]);
+        ts.add_latch(hi, Some(Lit::FALSE), next_hi);
+        ts.add_latch(lo, Some(Lit::FALSE), next_lo);
+        ts.bad.push(ts.rel.new_and([hi.lit(), lo.lit()]));
+        let mut w = Window {
+            ts,
+            keep: vec![hi, lo],
+            phase: vec![hi.lit(), lo.lit()],
+            controls: vec![input.lit()],
+            sample: Lit::TRUE,
+            depth: 3,
+        };
+        let stages = w.stages(&|| false).unwrap();
+        assert_eq!(stages.len(), 3);
+        assert_eq!(stages[0], vec![!hi.lit(), !lo.lit(), input.lit()]);
+        // All three enumerated phases are safe. Phase 3 is omitted from
+        // that split but must be caught by the final unrestricted query.
+        assert_eq!(w.excludes_bad(&|| false), Some(false));
+        w.ts.bad[0] = w.ts.rel.new_and([hi.lit(), !lo.lit()]);
+        assert_eq!(w.excludes_bad(&|| false), Some(false));
+        w.ts.bad[0] = Lit::FALSE;
+        assert_eq!(w.excludes_bad(&|| false), Some(true));
+        w.phase.reverse();
+        assert!(w.stages(&|| false).is_none());
+        assert_eq!(w.excludes_bad(&|| false), Some(true));
+        w.phase.reverse();
+        w.ts.add_init(lo, Lit::TRUE);
+        assert!(w.stages(&|| false).is_none());
     }
 
     #[test]
