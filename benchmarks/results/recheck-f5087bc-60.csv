@@ -1,0 +1,37 @@
+model,trial,variant,flags,result,seconds
+2019/goel/industry/cal122/cal122.aig,0,base,,UNSAT,6.073632486979477
+2019/goel/industry/cal122/cal122.aig,0,new,,UNSAT,6.0375851599965245
+2019/goel/industry/cal122/cal122.aig,0,off,--adaptive false,UNSAT,6.309928828035481
+2019/goel/industry/cal122/cal122.aig,1,new,,UNSAT,7.432274049962871
+2019/goel/industry/cal122/cal122.aig,1,off,--adaptive false,UNSAT,5.812696486944333
+2019/goel/industry/cal122/cal122.aig,1,base,,UNSAT,5.765666613937356
+2019/goel/industry/cal122/cal122.aig,2,off,--adaptive false,UNSAT,6.730032372986898
+2019/goel/industry/cal122/cal122.aig,2,base,,UNSAT,5.808352442923933
+2019/goel/industry/cal122/cal122.aig,2,new,,UNSAT,5.886186432093382
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,new,,UNSAT,1.3502105000661686
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,off,--adaptive false,UNSAT,0.7920415899716318
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,base,,UNSAT,0.8124272369313985
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,off,--adaptive false,UNSAT,0.8243276299908757
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,base,,UNSAT,0.8385422659339383
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,new,,UNSAT,1.3670211569406092
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,base,,UNSAT,0.8128036319976673
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,new,,UNSAT,1.348336510010995
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,off,--adaptive false,UNSAT,0.7695472569903359
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,0,off,--adaptive false,UNSAT,1.1021694339578971
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,0,base,,UNSAT,1.1137517760507762
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,0,new,,UNSAT,1.384275448974222
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,1,base,,UNSAT,1.1321126410039142
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,1,new,,UNSAT,1.4736514069372788
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,1,off,--adaptive false,UNSAT,1.1348157250322402
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,2,new,,UNSAT,1.3436541670234874
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,2,off,--adaptive false,UNSAT,1.0853888420388103
+2019/wolf/2019C/dblclockfft_butterfly_ck2_r0-p229.aig,2,base,,UNSAT,1.1097628589486703
+2020/mann/rast-p0.aig,0,base,,UNSAT,23.236131457029842
+2020/mann/rast-p0.aig,0,new,,UNSAT,24.140204368974082
+2020/mann/rast-p0.aig,0,off,--adaptive false,UNSAT,21.14695273700636
+2020/mann/rast-p0.aig,1,new,,UNSAT,23.945505197974853
+2020/mann/rast-p0.aig,1,off,--adaptive false,UNSAT,24.176282606087625
+2020/mann/rast-p0.aig,1,base,,UNSAT,20.87949090998154
+2020/mann/rast-p0.aig,2,off,--adaptive false,UNSAT,20.71479692403227
+2020/mann/rast-p0.aig,2,base,,UNSAT,20.82270051795058
+2020/mann/rast-p0.aig,2,new,,UNSAT,22.400359069928527

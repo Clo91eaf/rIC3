@@ -1,0 +1,55 @@
+model,trial,variant,flags,result,seconds
+2019/goel/industry/cal154/cal154.aig,0,base,,UNSAT,4.986740933964029
+2019/goel/industry/cal154/cal154.aig,0,new,,UNSAT,5.68659928208217
+2019/goel/industry/cal154/cal154.aig,0,off,--adaptive false,UNSAT,6.388477080967277
+2019/goel/industry/cal154/cal154.aig,1,new,,UNSAT,6.0358135959832
+2019/goel/industry/cal154/cal154.aig,1,off,--adaptive false,UNSAT,7.281155464006588
+2019/goel/industry/cal154/cal154.aig,1,base,,UNSAT,8.00881891604513
+2019/goel/industry/cal154/cal154.aig,2,off,--adaptive false,UNSAT,8.498436246998608
+2019/goel/industry/cal154/cal154.aig,2,base,,UNSAT,8.499811251997016
+2019/goel/industry/cal154/cal154.aig,2,new,,UNSAT,6.952497438993305
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,new,,UNSAT,1.174754070932977
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,off,--adaptive false,UNSAT,0.7532843040535226
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,0,base,,UNSAT,0.7980698690516874
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,off,--adaptive false,UNSAT,0.8531758470926434
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,base,,UNSAT,0.9087884060572833
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,1,new,,UNSAT,1.6785020870156586
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,base,,UNSAT,1.2998666819185019
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,new,,UNSAT,1.7407508930191398
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p160.aig,2,off,--adaptive false,UNSAT,1.0189923979341984
+2020/mann/rast-p0.aig,0,off,--adaptive false,UNSAT,27.623585797962733
+2020/mann/rast-p0.aig,0,base,,UNSAT,32.072270398028195
+2020/mann/rast-p0.aig,0,new,,UNSAT,40.05888841697015
+2020/mann/rast-p0.aig,1,base,,UNSAT,33.37131188099738
+2020/mann/rast-p0.aig,1,new,,UNSAT,32.66791587800253
+2020/mann/rast-p0.aig,1,off,--adaptive false,UNSAT,25.854988442035392
+2020/mann/rast-p0.aig,2,new,,UNSAT,35.039565517916344
+2020/mann/rast-p0.aig,2,off,--adaptive false,UNSAT,30.67430983495433
+2020/mann/rast-p0.aig,2,base,,UNSAT,32.624504778999835
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,0,base,,SAT,1.302830241038464
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,0,new,,SAT,0.7976900190114975
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,0,off,--adaptive false,SAT,1.5120974910678342
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,1,new,,SAT,1.0292975399643183
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,1,off,--adaptive false,SAT,1.8953077249461785
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,1,base,,SAT,1.9079790660180151
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,2,off,--adaptive false,SAT,1.8526198309846222
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,2,base,,SAT,4.8534515330102295
+2024/sosylab/product-lines/minepump_spec4_product39.cil.aig,2,new,,SAT,1.529142303043045
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,off,--adaptive false,UNSAT,41.64272855094168
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,0,base,,UNSAT,49.002681278041564
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,off,--adaptive false,UNSAT,52.73539707495365
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,base,,UNSAT,57.20434071996715
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,1,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,base,,UNSAT,38.38542326702736
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p581.aig,2,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,0,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,0,base,,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,0,new,,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,1,base,,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,1,new,,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,1,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,2,new,,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,2,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-func/nla-digbench-scaling/sqrt1-ll_valuebound100.aig,2,base,,TIMEOUT,60

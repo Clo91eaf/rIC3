@@ -13,6 +13,8 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [039a6f2](results/all-60.csv) | 164 | 185 | 23 | 2 | 143 | 11196.09 | 9350.03 | 1.20× |
 | [c65dd83](results/all-c65dd83-60.csv) | 167 | 202 | 36 | 1 | 127 | 11009.93 | 8362.40 | 1.32× |
 | [799ad7d](results/all-799ad7d-60.csv) | 163 | 211 | 48 | 0 | 119 | 11164.84 | 7791.71 | 1.43× |
+| [3851c61](results/all-3851c61-60.csv) | 162 | 214 | 53 | 1 | 115 | 11192.11 | 7625.07 | 1.47× |
+| [f5087bc](results/all-f5087bc-60.csv) | 159 | 217 | 58 | 0 | 113 | 11367.40 | 7561.26 | 1.50× |
 
 ## Changes after the initial comparison
 
@@ -31,6 +33,56 @@ in-suite comparisons. They cannot establish performance on unseen designs.
   14.25 s. Probes only report a counterexample after checking the full
   trace against the original transition system. Unsuccessful probes
   contribute no lemmas or depth claims.
+
+* `3851c61` limits SAT restarts during generalization and propagation,
+  schedules retries with different preprocessing and abstraction settings,
+  and probes concrete inputs near 32-bit boundary values.
+* `f5087bc` tries k-induction on the original transition relation after
+  IC3 has established a safe prefix. It checks any additional base cases
+  before accepting an inductive step. This solved the two butterfly ck3
+  properties. New simulation patterns vary control signals independently
+  and tag data by cycle. The long shift register failed at depth 256.
+
+## Breakdown for f5087bc
+
+| Published time | Models | Both solved | New only | Baseline only | Neither | Slower on common solves | Speedup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ≤1 s | 126 | 119 | 7 | 0 | 0 | 30 | 11.27× |
+| >1 to 60 s | 98 | 40 | 43 | 0 | 15 | 5 | 2.70× |
+| >60 s | 50 | 0 | 7 | 0 | 43 | 0 | 1.14× |
+| Unsolved | 56 | 0 | 1 | 0 | 55 | 0 | 1.02× |
+
+The 113 double timeouts cost 6780 s, or 89.7% of candidate time. The
+159 common solves sped up 3.05× in aggregate. The median speedup across
+all 330 was 1.18×. The 10× goal would require at most 1136.74 s in total.
+
+### Regression checks
+
+Each row below gives the median in seconds for three fresh trials. The
+screen selects losses and slowdowns of at least 20% and 0.5 s. The
+last column disables adaptive features in the candidate.
+
+| [3851c61](results/recheck-3851c61-60.csv) | Baseline | Candidate | Adaptive off |
+| --- | ---: | ---: | ---: |
+| cal154 | 8.009 | 6.036 | 7.281 |
+| ck1-p160 | 0.909 | 1.679 | 0.853 |
+| rast-p0 | 32.625 | 35.040 | 27.624 |
+| minepump product39 | 1.908 | 1.029 | 1.853 |
+| cv32e40x-p581 | 49.003 | 60 | 52.735 |
+| sqrt1-ll_valuebound100 | 60 | 60 | 60 |
+
+| [f5087bc](results/recheck-f5087bc-60.csv) | Baseline | Candidate | Adaptive off |
+| --- | ---: | ---: | ---: |
+| cal122 | 5.808 | 6.038 | 6.310 |
+| ck1-p160 | 0.813 | 1.350 | 0.792 |
+| ck2-p229 | 1.114 | 1.384 | 1.102 |
+| rast-p0 | 20.879 | 23.946 | 21.147 |
+
+The p160 regression reproduced in both rounds. The p581 regression
+reproduced on `3851c61`. Both versions timed out on it in the
+`f5087bc` comparison. The only lost solve on `3851c61`, sqrt1, took
+59.80 s on the baseline and timed out on both in the median recheck.
+A double timeout cannot establish whether a regression has gone away.
 
 ## Breakdown for 799ad7d
 
@@ -103,3 +155,18 @@ do
   yosys-abc -c "read_aiger $part.aig; fraig; sat" | grep '^UNSATISFIABLE' || exit 1
 done
 ```
+
+## Independent validation of 3851c61 and f5087bc
+
+Each definitive result was regenerated with the corresponding release
+binary. The manifests include SHA-256 hashes of the regenerated witnesses.
+A previous successful check was reused only for a byte-identical witness
+on the same model with the same verdict. Other witnesses went through
+Certifaiger. As above, `valid_abc_9` identifies proofs whose nine
+obligations were discharged by ABC, including the updated proof for
+`494_miter` after the default check reached its deadline.
+
+| Release | SAT | UNSAT | Reused checks | Total validated |
+| --- | ---: | ---: | ---: | ---: |
+| [3851c61](results/certificates-3851c61.csv) | 82 | 132 | 170 | 214 |
+| [f5087bc](results/certificates-f5087bc.csv) | 83 | 134 | 216 | 217 |
