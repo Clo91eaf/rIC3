@@ -155,6 +155,11 @@ whole formula. If `YOSYS_ABC` is set, ABC checks the entire Transition
 output against zero with `&cec -m`. SAT witnesses use Certifaiger's
 regular replay path.
 
+For two banks of initialized controller bits, set `SPLIT_PHASES=1` to
+partition Inductive using the first bank. The checker requires UNSAT for
+each selected bit set individually and for all selected bits clear. These
+cases cover every assignment even when several bits can be set at once.
+
 ```sh
 export CERTIFAIGER_BIN="$(dirname "$(command -v certifaiger)")"
 export YOSYS_ABC="$(command -v yosys-abc)"

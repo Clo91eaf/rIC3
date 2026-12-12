@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Certifaiger safety obligations with a complete case split on one variable."""
+"""Check Certifaiger safety obligations with exhaustive SAT case splits."""
 
 import os
 import subprocess
@@ -25,6 +25,44 @@ def reset_hint(proof):
             x, y, *_ = map(int, next(src).split())
             edges[x] = y
     return next((x for x, y in edges.items() if edges.get(y) == 1), None)
+
+
+def phase_hints(proof):
+    # In a paired controller each bank has half the initialized control
+    # latches. A different layout merely changes which variables we split.
+    with proof.open("rb") as src:
+        kind, _, inputs, latches, *_ = src.readline().split()
+        if kind != b"aag":
+            return []
+        for _ in range(int(inputs)):
+            next(src)
+        controls = []
+        for _ in range(int(latches)):
+            x, y, *init = map(int, next(src).split())
+            if y != 1 and (not init or init[0] in (0, 1)):
+                controls.append(x)
+    return controls[:len(controls) // 2] if len(controls) <= 96 else []
+
+
+def phase_cases(dimacs, hints):
+    header, body = dimacs.split(b"p cnf ", 1)
+    sizes, clauses = body.split(b"\n", 1)
+    variables, count = map(int, sizes.split())
+    mapping = {}
+    for line in header.splitlines():
+        parts = line.split()
+        if len(parts) == 4 and parts[0] == b"c" and parts[2] == b"->":
+            mapping[int(parts[1])] = int(parts[3])
+    indices = [mapping[x] for x in hints if 1 <= mapping.get(x, 0) <= variables]
+    if not indices:
+        yield None, dimacs
+        return
+    # Every assignment either has a set bit or all bits clear. No
+    # assumption about exclusivity or reachability is needed.
+    for units in [[i] for i in indices] + [[-i for i in indices]]:
+        prefix = f"p cnf {variables} {count + len(units)}\n".encode()
+        prefix += b"".join(f"{i} 0\n".encode() for i in units)
+        yield units, prefix + clauses
 
 
 def cases(dimacs, hint):
@@ -69,7 +107,10 @@ def check(tools, model, proof, work):
             continue
         cnf = subprocess.check_output([tools / "aigtocnf", "-m", "--no-pg", path])
         split = hint if path.stem in {"Inductive", "Transition"} else None
-        for unit, data in cases(cnf, split):
+        trials = cases(cnf, split)
+        if path.stem == "Inductive" and os.environ.get("SPLIT_PHASES") == "1":
+            trials = phase_cases(cnf, phase_hints(proof))
+        for unit, data in trials:
             trial = path.with_suffix(".cnf")
             trial.write_bytes(data)
             print("Checking", path.stem, "unit", unit, flush=True)
