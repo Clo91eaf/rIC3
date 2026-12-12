@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2019/goel/industry/cal86/cal86.aig,0,base,,UNSAT,7.402654665987939
+2019/goel/industry/cal86/cal86.aig,0,new,,UNSAT,5.793393966043368
+2019/goel/industry/cal86/cal86.aig,0,off,--adaptive false,UNSAT,8.349388464936055
+2019/goel/industry/cal86/cal86.aig,1,new,,UNSAT,5.110756954061799
+2019/goel/industry/cal86/cal86.aig,1,off,--adaptive false,UNSAT,6.833557149046101
+2019/goel/industry/cal86/cal86.aig,1,base,,UNSAT,5.631193327950314
+2019/goel/industry/cal86/cal86.aig,2,off,--adaptive false,UNSAT,7.018431510077789
+2019/goel/industry/cal86/cal86.aig,2,base,,UNSAT,5.810670407023281
+2019/goel/industry/cal86/cal86.aig,2,new,,UNSAT,4.168256930075586
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,6.897443655994721
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,5.7350651090964675
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,14.084346360061318
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,3.424646605970338
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,4.848296217038296
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,4.017186183016747
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,4.158759240992367
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,5.67844830697868
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,4.613409627927467

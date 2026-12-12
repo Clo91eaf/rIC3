@@ -63,6 +63,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [50060f3](results/all-50060f3-60.csv) | 161 | 278 | 117 | 0 | 52 | 11270.06 | 4348.35 | 2.59× |
 | [e61d637](results/all-e61d637-60.csv) | 164 | 275 | 111 | 0 | 55 | 11223.98 | 4388.67 | 2.56× |
 | [37269d9](results/all-37269d9-60.csv) | 162 | 276 | 114 | 0 | 54 | 11311.18 | 4306.82 | 2.63× |
+| [00737e8](results/all-00737e8-60.csv) | 163 | 278 | 115 | 0 | 52 | 11254.48 | 4169.07 | 2.70× |
 
 ## Changes after the initial comparison
 
@@ -1234,3 +1235,27 @@ Among the [flagged slowdowns](results/recheck-37269d9-60.csv) against
 In [three repeats for all 26 slower models](results/recheck-all-37269d9-60.csv),
 eight medians stayed higher. The positive differences totaled 0.320 s,
 of which a19-p13 accounted for 0.241 s.
+
+## Equivalence sweeps and incremental assignment
+
+`00737e8` contains the SAT change from `bbdaff5` and the matching
+update in control region search. Solvers skip the clause sweep until
+they register the first nontrivial equivalence. A data move changes
+only one row of the assignment problem. The search now retains the
+optimal assignment and column potentials at each queued state. This
+trades extra memory for a single augmenting path per successor.
+
+The [audit](results/certificates-00737e8.csv) covers all 101 SAT and
+177 UNSAT answers. For Problem19_label01 a separate certificate run
+produced a byte-identical copy of the previously verified proof.
+All solves from 37269d9 returned. Problem19_label01 and p568 also
+finished at 43.45 and 32.94 s. Both are sensitive to host load.
+The hardest groups gained 30 and 27 solves, at 2.05× and 1.69×.
+xsokoban level 73 took 5.61 s. All seven previous xsokoban timeouts
+remained unresolved.
+
+The [flagged repeats](results/recheck-00737e8-60.csv) confirmed a19-p13
+at 4.85 vs 5.68 s but did not confirm cal86. In a separate
+[repeat of all 18 slower models](results/recheck-all-00737e8-60.csv)
+five medians remained higher, totaling 0.078 s of positive differences.
+a19-p13 did not regress in that repeat.
