@@ -195,7 +195,7 @@ pub fn create_bl_engine(
     sym: logicrs::VarSymbols,
 ) -> Box<dyn Engine> {
     match cfg {
-        EngineConfig::IC3(cfg) => Box::new(ic3::IC3::new(cfg, ts, sym)),
+        EngineConfig::IC3(cfg) => ic3::build(cfg, ts, sym),
         EngineConfig::Kind(cfg) => Box::new(kind::Kind::new(cfg, ts)),
         EngineConfig::BMC(cfg) => Box::new(bmc::BMC::new(cfg, ts)),
         EngineConfig::MultiProp(cfg) => Box::new(mp::MultiProp::new(cfg, ts)),

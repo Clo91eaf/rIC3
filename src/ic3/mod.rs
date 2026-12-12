@@ -29,6 +29,8 @@ mod cofactor;
 mod cycle;
 mod explicit;
 mod frame;
+mod guided;
+pub(crate) use guided::build;
 mod induction;
 mod localabs;
 mod mab;

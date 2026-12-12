@@ -6,7 +6,7 @@ use crate::{
 };
 use giputils::hash::{GHashMap, GHashSet};
 use log::{debug, info};
-use logicrs::{Lit, LitVec, Var, satif::Satif};
+use logicrs::{LitVec, Var, satif::Satif};
 use rand::seq::SliceRandom;
 
 // Schedule one query per batch of generalizations. The variable budget
@@ -287,13 +287,7 @@ impl IC3 {
     // is a guess and is never asserted in the proof search.
     fn sample_valid_path(&self) -> Option<BlCex> {
         let ts = &self.ots;
-        let reset = ts
-            .latch()
-            .find(|&v| ts.init(v) == Some(Lit::FALSE) && ts.next(v.lit()) == Lit::TRUE)?;
-        let valid = ts.latch().find(|&v| {
-            let deps = ts.rel.dep(ts.next(v.lit()).var());
-            ts.init(v) == Some(Lit::FALSE) && deps.contains(&v) && deps.contains(&reset)
-        })?;
+        let valid_next = super::guided::validity_bit(ts)?;
         let mut solver = cadical::CaDiCaL::new();
         ts.load_trans(&mut solver, true);
         let mut state = LitVec::new();
@@ -311,7 +305,7 @@ impl IC3 {
             let hit = solver.solve_limited(&state, CONFLICT_BUDGET)?;
             if !hit {
                 state.pop();
-                state.push(ts.next(valid.lit()));
+                state.push(valid_next);
                 if !solver.solve_limited(&state, CONFLICT_BUDGET)? {
                     return None;
                 }

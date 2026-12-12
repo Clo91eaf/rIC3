@@ -1,0 +1,425 @@
+//! Follow candidate transitions through large relational circuits.
+//! A guessed validity bit drives backward unit propagation. Forward
+//! evaluation visits only the gates needed by those clauses. Incomplete
+//! assignments are guesses and must pass a full independent replay.
+use super::{IC3, IC3Config};
+use crate::{
+    BlCex, Engine, EngineBase, McBlCertificate, McCertificate, McResult, MpMcResult,
+    transys::{Transys, TransysIf},
+    ui::UiRenderer,
+};
+use derive_more::{Deref, DerefMut};
+use giputils::hash::GHashSet;
+use logicrs::{Lit, LitVec, VarSymbols, satif::Satif};
+use std::collections::VecDeque;
+use std::time::Instant;
+
+fn idx(l: Lit) -> usize {
+    usize::from(l.var())
+}
+
+struct Prop<'a> {
+    ts: &'a Transys,
+    val: Vec<i8>,
+    changed: Vec<usize>,
+    unknown: Vec<usize>,
+    pending: Vec<Lit>,
+}
+impl<'a> Prop<'a> {
+    fn get(&self, l: Lit) -> i8 {
+        let v = self.val[idx(l)];
+        if v == 2 {
+            0
+        } else if l.polarity() {
+            v
+        } else {
+            -v
+        }
+    }
+    fn set(&mut self, l: Lit) {
+        self.val[idx(l)] = if l.polarity() { 1 } else { -1 };
+        self.changed.push(idx(l));
+    }
+    // 0 means unvisited and 2 means unresolved in this pass.
+    fn eval(&mut self, l: Lit, depth: usize) -> i8 {
+        if depth > if cfg!(debug_assertions) { 256 } else { 3072 } {
+            return 0;
+        }
+        if self.val[idx(l)] != 0 {
+            return self.get(l);
+        }
+        let cls = &self.ts.rel[l.var()];
+        if cls.is_empty() {
+            return 0;
+        }
+
+        'cl: for c in cls {
+            let (&out, args) = c.as_slice().split_last().unwrap();
+            if !out.polarity() {
+                continue;
+            }
+            let mut unresolved = false;
+            for &x in args {
+                match self.eval(x, depth + 1) {
+                    1 => continue 'cl,
+                    0 => unresolved = true,
+                    _ => (),
+                }
+            }
+            if !unresolved {
+                self.set(out);
+                return self.get(l);
+            }
+        }
+        'cl: for c in cls {
+            let (&out, args) = c.as_slice().split_last().unwrap();
+            if out.polarity() {
+                continue;
+            }
+            for &x in args {
+                if self.eval(x, depth + 1) >= 0 {
+                    continue 'cl;
+                }
+            }
+            self.set(out);
+            return self.get(l);
+        }
+        self.val[idx(l)] = 2;
+        self.unknown.push(idx(l));
+        0
+    }
+    fn force(&mut self, l: Lit) -> bool {
+        if self.get(l) != 0 {
+            return self.get(l) > 0;
+        }
+        self.set(l);
+        self.pending.push(l);
+        true
+    }
+    // Revisit unresolved clauses after new units are learned. Reaching
+    // the pass limit only ends propagation, never establishes a model.
+    fn propagate(&mut self) -> bool {
+        for _ in 0..24 {
+            let prev = self.changed.len();
+            let mut next = vec![];
+
+            while let Some(v) = self.pending.pop() {
+                let mut unresolved = false;
+                'cl: for c in &self.ts.rel[v.var()] {
+                    let (&out, args) = c.as_slice().split_last().unwrap();
+                    if out == v {
+                        continue;
+                    }
+                    if args.len() == 1 {
+                        if !self.force(args[0]) {
+                            return false;
+                        }
+                        continue;
+                    }
+                    let mut unit = None;
+                    for &x in args {
+                        match self.eval(x, 0) {
+                            1 => continue 'cl,
+                            0 => {
+                                if unit.is_some() {
+                                    unresolved = true;
+                                    continue 'cl;
+                                }
+                                unit = Some(x);
+                            }
+                            _ => (),
+                        }
+                    }
+                    if let Some(u) = unit {
+                        if !self.force(u) {
+                            return false;
+                        }
+                    } else {
+                        return false;
+                    }
+                }
+                if unresolved {
+                    next.push(v);
+                }
+            }
+            for i in self.unknown.drain(..) {
+                if self.val[i] == 2 {
+                    self.val[i] = 0;
+                }
+            }
+            self.pending = next;
+            if self.pending.is_empty() || self.changed.len() == prev {
+                break;
+            }
+        }
+        true
+    }
+    fn reset(&mut self) {
+        for i in self.unknown.drain(..) {
+            self.val[i] = 0;
+        }
+        for i in self.changed.drain(..) {
+            self.val[i] = 0;
+        }
+        self.pending.clear();
+    }
+}
+
+struct Node {
+    state: LitVec,
+    input: LitVec,
+    parent: usize,
+}
+
+fn validate(ts: &Transys, nodes: &[Node], mut id: usize) -> Option<BlCex> {
+    let mut order = vec![id];
+    while id != 0 {
+        id = nodes[id].parent;
+        order.push(id);
+    }
+    order.reverse();
+    let mut trace = BlCex::new();
+    for (k, &i) in order.iter().enumerate() {
+        trace.state.push(nodes[i].state.clone());
+        trace.input.push(match order.get(k + 1) {
+            Some(&child) => nodes[child].input.clone(),
+            None => ts.input().map(|v| !v.lit()).collect(),
+        });
+    }
+    if trace.replay_complete(ts, true) == Some(0) {
+        return Some(trace);
+    }
+    // Complete any don't-care inputs with a single shared SAT instance.
+    let mut solver = cadical::CaDiCaL::new();
+    ts.load_trans(&mut solver, true);
+    for (k, state) in trace.state.iter().enumerate() {
+        let mut a = state.clone();
+        if let Some(next) = trace.state.get(k + 1) {
+            a.extend(ts.lits_next(next));
+        } else {
+            a.push(ts.bad[0]);
+        }
+        if !solver.solve_limited(&a, 2000)? {
+            return None;
+        }
+        trace.input[k] = ts
+            .input()
+            .map(|v| solver.sat_value_lit(v))
+            .collect::<Option<_>>()?;
+    }
+    (trace.replay_complete(ts, true) == Some(0)).then_some(trace)
+}
+
+fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<BlCex> {
+    let mut p = Prop {
+        ts,
+        val: vec![0; ts.rel.num_var()],
+        changed: vec![],
+        unknown: vec![],
+        pending: vec![],
+    };
+    p.val[0] = -1;
+    let initial: LitVec = ts
+        .latch()
+        .map(|v| {
+            v.lit()
+                .not_if(!ts.init(v).and_then(|l| l.try_constant()).unwrap_or(false))
+        })
+        .collect();
+    let mut nodes = vec![Node {
+        state: initial,
+        parent: 0,
+        input: LitVec::new(),
+    }];
+    let mut queue = VecDeque::from([(0, 0)]);
+    let mut seen = GHashSet::new();
+    // Spend the first two steps entering the loop, then branch on
+    // small positive values for the first input word. Unassigned bits
+    // default to zero. No inferred value is passed on to IC3.
+    let mut budget = 2048;
+    while let Some((parent, depth)) = queue.pop_front() {
+        if depth > 24 {
+            return None;
+        }
+        for x in 1u32..=if depth < 2 { 1 } else { 6 } {
+            if interrupted() || budget == 0 {
+                return None;
+            }
+            budget -= 1;
+            p.reset();
+            for &l in nodes[parent].state.iter() {
+                p.set(l);
+            }
+            for (i, v) in ts.input().take(32).enumerate() {
+                p.set(v.lit().not_if(x & (1u32 << (31 - i)) == 0));
+            }
+            if !p.force(valid) || !p.propagate() {
+                continue;
+            }
+            let state: LitVec = ts
+                .latch()
+                .map(|v| v.lit().not_if(p.get(ts.next(v.lit())) <= 0))
+                .collect();
+            if !seen.insert(state.clone()) {
+                continue;
+            }
+            let input = ts
+                .input()
+                .map(|v| v.lit().not_if(p.get(v.lit()) <= 0))
+                .collect();
+            p.reset();
+            for &l in state.iter() {
+                p.set(l);
+            }
+            let id = nodes.len();
+            nodes.push(Node {
+                state,
+                input,
+                parent,
+            });
+            if p.eval(ts.bad[0], 0) > 0 && !interrupted() {
+                return validate(ts, &nodes, id);
+            }
+            queue.push_back((id, depth + 1));
+        }
+    }
+    None
+}
+
+pub(super) fn validity_bit(ts: &Transys) -> Option<Lit> {
+    let reset = ts
+        .latch()
+        .find(|&v| ts.init(v) == Some(Lit::FALSE) && ts.next(v.lit()) == Lit::TRUE)?;
+    let valid = ts.latch().find(|&v| {
+        let deps = ts.rel.dep(ts.next(v.lit()).var());
+        ts.init(v) == Some(Lit::FALSE) && deps.contains(&v) && deps.contains(&reset)
+    })?;
+    Some(ts.next(valid.lit()))
+}
+
+// On very large weakly initialized circuits, constructing the first
+// frame and eliminating variables can cost more than the witness search.
+// Defer that work until the probe fails, retaining cancellation and tracers.
+#[derive(Deref, DerefMut)]
+struct Deferred {
+    #[deref]
+    #[deref_mut]
+    base: EngineBase,
+    pending: Option<(IC3Config, Transys, VarSymbols, Lit)>,
+    engine: Option<Box<IC3>>,
+    renderer: Option<UiRenderer>,
+}
+
+pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn Engine> {
+    if cfg.adaptive
+        && ts.rel.num_var() >= 250_000
+        && ts.init.len() * 8 < ts.latch.len()
+        && (32..=4096).contains(&ts.input.len())
+        && ts.latch.len() <= 1024
+        && ts.constraint.is_empty()
+        && let Some(valid) = validity_bit(&ts)
+    {
+        cfg.validate();
+        let mut options = cfg.clone();
+        options.adapt(&ts);
+        if options.adaptive {
+            return Box::new(Deferred {
+                base: EngineBase::new(1),
+                pending: Some((cfg, ts, symbols, valid)),
+                engine: None,
+                renderer: None,
+            });
+        }
+    }
+    Box::new(IC3::new(cfg, ts, symbols))
+}
+
+impl Engine for Deferred {
+    fn check(&mut self) -> MpMcResult {
+        if let Some((mut cfg, ts, symbols, valid)) = self.pending.take() {
+            let now = Instant::now();
+            let interrupted = || self.ctrl.is_terminated() || cfg.time_limit_hit(now);
+            if let Some(trace) = explore(&ts, valid, interrupted) {
+                let depth = trace.len() - 1;
+                log::info!("IC3 replayed a concrete trace at depth {depth} before preprocessing");
+                self.set_result(0, McResult::SAT(depth));
+                if self.tracer.need_cert() {
+                    self.tracer
+                        .trace_cert(&McCertificate::Bl(McBlCertificate::SAT(trace)));
+                }
+                return self.finish_checking();
+            }
+            if interrupted() {
+                return self.finish_checking();
+            }
+            if let Some(limit) = cfg.time_limit {
+                cfg.time_limit = Some(limit.saturating_sub(now.elapsed().as_secs()));
+            }
+            self.engine = Some(Box::new(IC3::new(cfg, ts, symbols)));
+        }
+        let Some(engine) = self.engine.as_mut() else {
+            return self.result.clone();
+        };
+        if let Some(ui) = self.renderer.take() {
+            engine.set_ui(ui);
+        }
+        std::mem::swap(&mut self.base, &mut engine.base);
+        let result = engine.check();
+        std::mem::swap(&mut self.base, &mut engine.base);
+        result
+    }
+    fn set_ui(&mut self, renderer: UiRenderer) {
+        self.renderer = Some(renderer);
+    }
+    fn statistic(&mut self) {
+        if let Some(engine) = &mut self.engine {
+            engine.statistic();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn circuit() -> (Transys, Lit) {
+        let mut ts = Transys::new();
+        for _ in 0..32 {
+            let v = ts.new_var();
+            ts.add_input(v);
+        }
+        let choice = ts.new_var();
+        ts.add_input(choice);
+        let x = ts.new_var();
+        let valid = ts.rel.new_xor(x.lit(), choice.lit());
+        ts.add_latch(x, Some(Lit::FALSE), choice.lit());
+        ts.bad.push(x.lit());
+        (ts, valid)
+    }
+
+    #[test]
+    fn speculative_assignment_is_checked_on_the_original_circuit() {
+        let (mut ts, valid) = circuit();
+        let witness = explore(&ts, valid, || false).unwrap();
+        assert_eq!(witness.len(), 2);
+        assert_eq!(witness.replay_complete(&ts, true), Some(0));
+        assert!(explore(&ts, valid, || true).is_none());
+        ts.constraint.push(!ts.input[32].lit());
+        assert!(explore(&ts, valid, || false).is_none());
+    }
+
+    #[test]
+    fn failed_probe_transfers_control_to_ic3() {
+        let (ts, _) = circuit();
+        let mut engine = Deferred {
+            base: EngineBase::new(1),
+            pending: Some((IC3Config::default(), ts, VarSymbols::default(), Lit::FALSE)),
+            engine: None,
+            renderer: None,
+        };
+        let ctrl = engine.get_ctrl();
+        assert_eq!(engine.check()[0], McResult::SAT(1));
+        assert!(std::sync::Arc::ptr_eq(&ctrl, &engine.get_ctrl()));
+        assert!(engine.engine.is_some());
+    }
+}
