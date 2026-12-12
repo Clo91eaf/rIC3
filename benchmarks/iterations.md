@@ -31,6 +31,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [7364c86](results/all-7364c86-60.csv) | 161 | 244 | 83 | 0 | 86 | 11226.35 | 6260.51 | 1.79× |
 | [25f4a85](results/all-25f4a85-60.csv) | 163 | 250 | 87 | 0 | 80 | 11187.16 | 5911.96 | 1.89× |
 | [a5b7276](results/all-a5b7276-60.csv) | 160 | 251 | 91 | 0 | 79 | 11406.53 | 6195.24 | 1.84× |
+| [9afe26e](results/all-9afe26e-60.csv) | 161 | 252 | 91 | 0 | 78 | 11292.81 | 5811.22 | 1.94× |
 
 ## Changes after the initial comparison
 
@@ -533,3 +534,21 @@ runs of p472](results/history-a5b7276-60.csv), `25f4a85` solved three times
 with median 34.13 s, and `a5b7276` solved twice with median 51.22 s.
 Disabling adaptation timed out three times. The new controller proof
 does not run on this constrained problem. It remains a cutoff risk.
+
+### Longer phase sequences and shared input prefixes
+
+`7a03167` shares propagation across sibling input choices during relational
+search. `9afe26e` checks phase-local register equalities with SAT for
+longer controller cycles. The [audit](results/certificates-9afe26e.csv)
+covers 94 SAT and 158 UNSAT results. The difficulty groups sped up by
+13.26×, 4.06×, 1.43× and 1.28×. The two hardest groups gained 19 and 15
+solves. Common solves sped up by 4.04× in total, with 26 slower cases.
+The [flagged minepump case](results/recheck-9afe26e-60.csv) had medians
+of 0.58 s for the baseline and 0.62 s for the candidate.
+
+Relative to `a5b7276`, miter 52, Problem13 label23 and p472 finished,
+but Piccolo LUI and Ridecore SLL timed out. In [alternating reruns](results/history-9afe26e-60.csv)
+the older build solved LUI twice and the candidate three times, with
+timeout-capped medians of 43.33 and 31.76 s. Each solved SLL twice
+with medians of 38.65 and 41.03 s. Both are sensitive to load near the
+deadline. Disabling adaptation timed out on all six runs.

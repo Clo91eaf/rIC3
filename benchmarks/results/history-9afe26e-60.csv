@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,base,,UNSAT,43.3250198259484
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,new,,UNSAT,31.762451425893232
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,new,,UNSAT,36.23208206705749
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,base,,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,base,,UNSAT,41.773755798931234
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,new,,UNSAT,31.188518972950988
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,0,new,,SAT,30.602791975950822
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,0,base,,SAT,32.20592362806201
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,1,base,,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,1,new,,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,2,base,,SAT,38.651030121021904
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,2,new,,SAT,41.028314027003944
+2024/hkust/refinement_checking/bv/ILA_Ridecore_SLL_problem.aig,2,off,--adaptive false,TIMEOUT,60
