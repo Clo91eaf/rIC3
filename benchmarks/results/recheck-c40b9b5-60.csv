@@ -1,0 +1,28 @@
+model,trial,variant,flags,result,seconds
+2019/beem/bakery.3.prop1-func-interl.aig,0,base,,UNSAT,2.1077873000176623
+2019/beem/bakery.3.prop1-func-interl.aig,0,new,,UNSAT,2.1475756759755313
+2019/beem/bakery.3.prop1-func-interl.aig,0,off,--adaptive false,UNSAT,2.1065169139765203
+2019/beem/bakery.3.prop1-func-interl.aig,1,new,,UNSAT,2.169945459929295
+2019/beem/bakery.3.prop1-func-interl.aig,1,off,--adaptive false,UNSAT,2.076164621976204
+2019/beem/bakery.3.prop1-func-interl.aig,1,base,,UNSAT,2.10515986289829
+2019/beem/bakery.3.prop1-func-interl.aig,2,off,--adaptive false,UNSAT,2.064877644996159
+2019/beem/bakery.3.prop1-func-interl.aig,2,base,,UNSAT,2.109499201993458
+2019/beem/bakery.3.prop1-func-interl.aig,2,new,,UNSAT,2.1449923859909177
+2019/beem/brp2.3.prop3-func-interl.aig,0,new,,UNSAT,9.079183746944182
+2019/beem/brp2.3.prop3-func-interl.aig,0,off,--adaptive false,UNSAT,6.9189567369176075
+2019/beem/brp2.3.prop3-func-interl.aig,0,base,,UNSAT,6.997245043050498
+2019/beem/brp2.3.prop3-func-interl.aig,1,off,--adaptive false,UNSAT,6.87772413098719
+2019/beem/brp2.3.prop3-func-interl.aig,1,base,,UNSAT,6.993203565012664
+2019/beem/brp2.3.prop3-func-interl.aig,1,new,,UNSAT,9.040073110023513
+2019/beem/brp2.3.prop3-func-interl.aig,2,base,,UNSAT,6.981633904972114
+2019/beem/brp2.3.prop3-func-interl.aig,2,new,,UNSAT,8.986241274047643
+2019/beem/brp2.3.prop3-func-interl.aig,2,off,--adaptive false,UNSAT,6.901677711051889
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,2.6286902360152453
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,2.671738476958126
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,2.9153233979595825
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,2.6605522399768233
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,2.894412146997638
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,2.561561333015561
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,2.8010547279845923
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,2.559378582984209
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,2.608027678914368

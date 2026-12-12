@@ -49,6 +49,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [ad294a7](results/all-ad294a7-60.csv) | 161 | 263 | 102 | 0 | 67 | 11246.73 | 5073.09 | 2.22× |
 | [c3066e1](results/all-c3066e1-60.csv) | 162 | 265 | 103 | 0 | 65 | 11108.70 | 4797.50 | 2.32× |
 | [042694b](results/all-042694b-60.csv) | 156 | 262 | 106 | 0 | 68 | 11609.47 | 5569.67 | 2.08× |
+| [c40b9b5](results/all-c40b9b5-60.csv) | 164 | 267 | 103 | 0 | 63 | 11102.31 | 4643.66 | 2.39× |
 
 ## Changes after the initial comparison
 
@@ -918,3 +919,27 @@ misses in the reported totals.
 on repeat, brp2.3 (7.14 to 9.35 s), qflexpress divfive p39 (0.46 to
 0.72 s) and a19-p13 (2.79 to 3.07 s). The fourth, xepic_a17-p6,
 went from 2.81 to 1.74 s in the repeat.
+
+### Shift-and-add multiplication
+
+`c40b9b5` recovers the two factors of a product using the coefficients
+on the low-order bits. It checks the entire polynomial, then abstracts
+the multiplier logic and proves the control flow, shift bound and
+conservation of the total product. The [published proof](witnesses/README.md)
+matches the release witness for prodbin-ll at bound 50 (1.69 s).
+Geo2-ll2 finished in 1.06 s. The four misses relative to the previous
+run of `c3066e1` also returned, including p568 at 54.10 s. The [audit](results/certificates-c40b9b5.csv)
+covers 99 SAT and 168 UNSAT answers. 266 witnesses matched previously
+verified files byte for byte.
+
+The speedups grouped by official rIC3 time were 16.81×, 5.70×, 1.84×
+and 1.49×. The two hardest groups gained 26 and 21 solves. Excluding
+mann gives 2.05×. Of 29 slower common solves, three triggered
+[rechecks](results/recheck-c40b9b5-60.csv). Medians for bakery rose
+from 2.11 to 2.15 s, brp2.3 from 6.99 to 9.04 s and a19-p13 from
+2.66 to 2.89 s. With adaptation disabled the corresponding medians
+were 2.08, 6.90 and 2.56 s.
+
+The 10× budget was 1110.23 s. The 63 timeouts alone cost 3780 s.
+Even with negligible solve times at least 45 more timeouts would have
+to become solves.
