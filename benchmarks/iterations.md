@@ -46,6 +46,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [1bed30a](results/all-1bed30a-60.csv) | 161 | 263 | 102 | 0 | 67 | 11198.28 | 5025.08 | 2.23× |
 | [fbde732](results/all-fbde732-60.csv) | 161 | 263 | 102 | 0 | 67 | 11241.84 | 5016.80 | 2.24× |
 | [4d251b1](results/all-4d251b1-60.csv) | 161 | 264 | 103 | 0 | 66 | 11276.71 | 4998.92 | 2.26× |
+| [ad294a7](results/all-ad294a7-60.csv) | 161 | 263 | 102 | 0 | 67 | 11246.73 | 5073.09 | 2.22× |
 
 ## Changes after the initial comparison
 
@@ -848,3 +849,25 @@ in seconds were as follows.
 The 66 timeouts alone cost 3960 s against a 10× budget of 1127.67 s.
 Even with zero cost on all solved models, at least 48 more timeouts
 would need to become solves in this comparison.
+
+### Small successor sets and two overly aggressive probe limits
+
+`ad294a7` enumerates small, fully initialized machines with up to four
+inputs. On fib_05 it found a closed set of 325 states in 0.22 s versus
+15.11 s for the baseline. The [audit](results/certificates-ad294a7.csv)
+covers 98 SAT and 165 UNSAT answers. The four ratios were 7.09×, 5.05×,
+1.76× and 1.38×, with 25 and 19 gains in the two hardest groups. Without
+mann the speedup was 1.89×.
+
+Relative to `4d251b1`, p568 returned but a16-p1 and gcd_2_3 timed out.
+Both losses reproduced in all [three repeats](results/history-recheck-ad294a7-60.csv)
+against medians of 0.29 and 0.45 s. Skipping an already safe depth
+also disabled a later lookahead. A per-state split limit stopped a
+productive ternary search. The subsequent changes in `99975f9` and
+`c3066e1` address those two causes.
+
+Of 33 slower common solves, four triggered [rechecks](results/recheck-ad294a7-60.csv).
+Medians rose from 7.16 to 9.22 s on brp2.3 and from 0.53 to 0.70 s
+on minepump product38. With adaptation off they were 7.09 and 0.52 s.
+The other two flags reversed on repeat, from 1.04 to 1.01 s on
+dblclockfft p229 and from 10.08 to 6.82 s on p567.

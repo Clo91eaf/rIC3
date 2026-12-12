@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,0,base,,UNSAT,0.28406965697649866
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,0,new,,TIMEOUT,60
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,1,new,,TIMEOUT,60
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,1,base,,UNSAT,0.5132323791040108
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,2,base,,UNSAT,0.45099037897307426
+2024/hkust/seq/gcd_2_3/gcd_bit_width_large.aig,2,new,,TIMEOUT,60
+2024/hkust/x-epic/a16-p1.aig,0,new,,TIMEOUT,60
+2024/hkust/x-epic/a16-p1.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/a16-p1.aig,0,base,,SAT,0.2903137051034719
+2024/hkust/x-epic/a16-p1.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/a16-p1.aig,1,base,,SAT,0.2922661069314927
+2024/hkust/x-epic/a16-p1.aig,1,new,,TIMEOUT,60
+2024/hkust/x-epic/a16-p1.aig,2,base,,SAT,0.33416090498212725
+2024/hkust/x-epic/a16-p1.aig,2,new,,TIMEOUT,60
+2024/hkust/x-epic/a16-p1.aig,2,off,--adaptive false,TIMEOUT,60
