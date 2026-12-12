@@ -60,7 +60,12 @@ impl IC3 {
             if initial {
                 ts.load_init(&mut solver);
             }
-            Self::load_temporal_cone(&unroll, &mut solver, || self.is_interrupted())?;
+            Self::load_temporal_cone(
+                &unroll,
+                &mut solver,
+                super::localabs::ConeOrder::Backward,
+                || self.is_interrupted(),
+            )?;
             if solver.solve_bounded(limit, || self.is_interrupted())? {
                 return None;
             }

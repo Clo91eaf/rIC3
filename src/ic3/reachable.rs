@@ -31,6 +31,104 @@ pub(super) fn compact(ts: &Transys) -> bool {
         && ts.rel.num_var() <= 2048
 }
 
+// Evaluate every input combination for each queued state. A lane is a
+// concrete (state, input) pair. A positive or negative mask is set only by
+// an explicit unit implication in that lane. In particular, a missing gate
+// definition cannot turn an unknown value into a proof of safety.
+fn compact_states(ts: &Transys, stop: impl Fn() -> bool) -> Option<Vec<Vec<Lit>>> {
+    let inputs = 1usize << ts.input.len();
+    let mut initial = 0u128;
+    for (i, v) in ts.latch().enumerate() {
+        initial |= u128::from(ts.init(v)?.try_constant()?) << i;
+    }
+    let mut queue = vec![initial];
+    let mut seen = GHashSet::default();
+    seen.insert(initial);
+    let mut forced = vec![0u64; 2 * ts.rel.num_var()];
+    let index = |l: Lit| 2 * usize::from(l.var()) + usize::from(l.polarity());
+    let mut gates = vec![];
+    for (v, clauses) in ts.rel.iter().skip(1) {
+        for clause in clauses {
+            let (&out, args) = clause.as_slice().split_last()?;
+            if out.var() != v {
+                return None;
+            }
+            gates.push((out, args));
+        }
+    }
+    let mut at = 0;
+    while at < queue.len() {
+        if stop() {
+            return None;
+        }
+        let end = (at + 64 / inputs).min(queue.len());
+        let active = u64::MAX >> (64 - (end - at) * inputs);
+        forced.fill(0);
+        forced[index(Lit::TRUE)] = !0;
+        // Repeat the entire truth table in each group of input lanes.
+        for (j, v) in ts.input().enumerate() {
+            let half = 1usize << j;
+            let low = u64::MAX / ((1u64 << half) + 1);
+            forced[index(v.lit())] = !low;
+            forced[index(!v.lit())] = low;
+        }
+        for (i, v) in ts.latch().enumerate() {
+            let mut ones = 0;
+            for (slot, state) in queue[at..end].iter().enumerate() {
+                if state >> i & 1 != 0 {
+                    ones |= ((1u64 << inputs) - 1) << (slot * inputs);
+                }
+            }
+            forced[index(v.lit())] = ones;
+            forced[index(!v.lit())] = !ones;
+        }
+        at = end;
+        for &(out, args) in &gates {
+            let mask = args.iter().fold(active, |a, &l| a & forced[index(!l)]);
+            forced[index(out)] |= mask;
+        }
+        // An unresolved constraint can only add extra successors. Require
+        // safety and a complete successor for every possibly legal lane.
+        let mut legal = ts.constraint().fold(active, |a, l| a & !forced[index(!l)]);
+        if legal & !forced[index(!ts.bad[0])] != 0 {
+            return None;
+        }
+        let mut successors = [0u128; 64];
+        for (i, v) in ts.latch().enumerate() {
+            let l = ts.next(v.lit());
+            let mut ones = forced[index(l)] & legal;
+            if (ones ^ (forced[index(!l)] & legal)) != legal {
+                return None;
+            }
+            while ones != 0 {
+                successors[ones.trailing_zeros() as usize] |= 1u128 << i;
+                ones &= ones - 1;
+            }
+        }
+        while legal != 0 {
+            let state = successors[legal.trailing_zeros() as usize];
+            legal &= legal - 1;
+            if seen.insert(state) {
+                if queue.len() == MAX_STATES {
+                    return None;
+                }
+                queue.push(state);
+            }
+        }
+    }
+    Some(
+        queue
+            .into_iter()
+            .map(|state| {
+                ts.latch()
+                    .enumerate()
+                    .map(|(i, v)| v.lit().not_if(state >> i & 1 == 0))
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
 fn value(values: &[i8], l: Lit) -> i8 {
     let bit = values[usize::from(l.var())];
     if l.polarity() { bit } else { -bit }
@@ -39,6 +137,9 @@ fn value(values: &[i8], l: Lit) -> i8 {
 impl IC3 {
     pub(super) fn reachable_states(&self) -> Option<Vec<Vec<Lit>>> {
         let ts = &self.ots;
+        if compact(ts) {
+            return compact_states(ts, || self.is_interrupted());
+        }
         let initial = ts
             .latch()
             .map(|v| Some(v.lit().not_if(!ts.init(v)?.try_constant()?)))
@@ -47,11 +148,7 @@ impl IC3 {
         seen.insert(initial.clone());
         let mut states = vec![initial];
         let mut at = 0;
-        let mut budget = if compact(ts) {
-            4 * MAX_QUERIES
-        } else {
-            MAX_QUERIES
-        };
+        let mut budget = MAX_QUERIES;
         let mut values = vec![0i8; ts.rel.num_var()];
         let gates: Vec<_> = ts
             .rel
@@ -177,5 +274,54 @@ impl IC3 {
         let inv = proof.rel.new_and(fixed);
         proof.bad = LitVec::from(proof.rel.new_or([!inv, proof.bad[0]]));
         BlProof { proof, prop: 0 }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enumerate_all_four_bit_choices_and_exclude_illegal_paths() {
+        let mut ts = Transys::new();
+        let mut inputs = vec![];
+        for _ in 0..4 {
+            let v = ts.new_var();
+            ts.add_input(v);
+            inputs.push(v.lit());
+        }
+        for j in 0..128 {
+            let v = ts.new_var();
+            ts.add_latch(v, Some(Lit::FALSE), inputs[j % 4]);
+        }
+        let high = ts.rel.new_and(inputs.iter().copied());
+        let last = ts.latch[127].lit();
+        ts.bad.push(ts.rel.new_and([last, high]));
+        assert!(compact(&ts));
+        assert!(compact_states(&ts, || false).is_none());
+        ts.constraint.push(!high);
+        let states = compact_states(&ts, || false).unwrap();
+        assert_eq!(states.len(), 15);
+        assert!(states.iter().any(|q| q.contains(&last)));
+        assert!(compact_states(&ts, || true).is_none());
+        ts.constraint.clear();
+        ts.bad[0] = Lit::FALSE;
+        assert_eq!(compact_states(&ts, || false).unwrap().len(), 16);
+    }
+
+    #[test]
+    fn unknown_gate_is_never_assumed_false() {
+        let mut ts = Transys::new();
+        let free = ts.new_var();
+        for _ in 0..16 {
+            let v = ts.new_var();
+            ts.add_latch(v, Some(Lit::FALSE), v.lit());
+        }
+        ts.bad.push(free.lit());
+        assert!(compact(&ts));
+        assert!(compact_states(&ts, || false).is_none());
+        ts.bad[0] = Lit::FALSE;
+        ts.next.insert(ts.latch[0], free.lit());
+        assert!(compact_states(&ts, || false).is_none());
     }
 }

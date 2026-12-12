@@ -167,7 +167,7 @@ fn paired_trace(
     u.unroll_to(depth);
     let mut solver = kissat::Kissat::new();
     reduced.load_init(&mut solver);
-    IC3::load_temporal_cone(&u, &mut solver, &stop)?;
+    IC3::load_temporal_cone(&u, &mut solver, super::localabs::ConeOrder::Forward, &stop)?;
     if !solver.solve_bounded(200_000, &stop)? {
         return None;
     }

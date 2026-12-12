@@ -17,6 +17,12 @@ const MAX_DEPTH: usize = 40;
 const MAX_VARS: usize = 500_000;
 const CONFLICT_BUDGET: i32 = 2_000;
 
+#[derive(Clone, Copy)]
+pub(super) enum ConeOrder {
+    Backward,
+    Forward,
+}
+
 pub struct LocalAbs {
     refine: GHashSet<Var>,
     uts: TransysUnroll<Transys>,
@@ -454,7 +460,9 @@ impl IC3 {
         unroll.unroll_to(depth);
         let mut solver = kissat::Kissat::new();
         ts.load_init(&mut solver);
-        Self::load_temporal_cone(&unroll, &mut solver, || self.is_interrupted())?;
+        Self::load_temporal_cone(&unroll, &mut solver, ConeOrder::Backward, || {
+            self.is_interrupted()
+        })?;
         if !solver.solve_bounded(100_000, || self.is_interrupted())? {
             return None;
         }
@@ -469,6 +477,7 @@ impl IC3 {
     pub(super) fn load_temporal_cone(
         unroll: &TransysUnroll<Transys>,
         solver: &mut kissat::Kissat,
+        order: ConeOrder,
         stop: impl Fn() -> bool,
     ) -> Option<()> {
         let ts = &**unroll;
@@ -478,6 +487,19 @@ impl IC3 {
         let mut needed = vec![ts.bad[0].var()];
         let mut seen = vec![0; ts.rel.num_var()];
         let mut clause = Vec::new();
+        let mut load = |solver: &mut kissat::Kissat, v: Var, k| {
+            for c in &ts.rel[v] {
+                clause.clear();
+                clause.extend(c.iter().map(|&x| unroll.lit_next(x, k)));
+                solver.add_clause(&clause);
+            }
+        };
+        // In the forward order all constraints and the target are units
+        // before any gate definitions. Keep only gate IDs, not clauses.
+        let mut layers = match order {
+            ConeOrder::Backward => None,
+            ConeOrder::Forward => Some(vec![Vec::new(); depth + 1]),
+        };
         for k in (0..=depth).rev() {
             if stop() {
                 return None;
@@ -501,13 +523,24 @@ impl IC3 {
                     continue;
                 }
                 needed.extend(ts.rel.dep(v));
-                for c in &ts.rel[v] {
-                    clause.clear();
-                    clause.extend(c.iter().map(|&x| unroll.lit_next(x, k)));
-                    solver.add_clause(&clause);
+                if let Some(layers) = &mut layers {
+                    layers[k].push(v);
+                } else {
+                    load(solver, v, k);
                 }
             }
             needed = prev;
+        }
+        if let Some(layers) = layers {
+            for (k, mut layer) in layers.into_iter().enumerate() {
+                if stop() {
+                    return None;
+                }
+                layer.sort_unstable();
+                for v in layer {
+                    load(solver, v, k);
+                }
+            }
         }
         Some(())
     }
@@ -636,4 +669,31 @@ fn temporal_cone_checks_inputs_at_each_step() {
     let path = solver.search_temporal_cone(1).unwrap();
     assert_eq!(path.replay_complete(&solver.ots, true), Some(0));
     assert!(solver.search_temporal_cone(2).is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn forward_cone_loads_constraints_outside_the_target_frame() {
+    use logicrs::Lit;
+    let mut ts = Transys::new();
+    let i = ts.new_var();
+    let x = ts.new_var();
+    let y = ts.new_var();
+    ts.add_input(i);
+    ts.add_latch(x, Some(Lit::FALSE), i.lit());
+    ts.add_latch(y, Some(Lit::FALSE), x.lit());
+    ts.bad.push(y.lit());
+    for constrained in [false, true] {
+        if constrained {
+            ts.constraint.push(!i.lit());
+        }
+        let mut u = TransysUnroll::new(&ts);
+        u.unroll_to(2);
+        for order in [ConeOrder::Forward, ConeOrder::Backward] {
+            let mut solver = kissat::Kissat::new();
+            ts.load_init(&mut solver);
+            IC3::load_temporal_cone(&u, &mut solver, order, || false).unwrap();
+            assert_eq!(solver.solve_bounded(100, || false), Some(!constrained));
+        }
+    }
 }
