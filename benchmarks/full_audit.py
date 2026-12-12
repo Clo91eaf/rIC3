@@ -1,0 +1,89 @@
+"""Audit committed 330-model, 60-second results and show sensitivity to each source."""
+
+import argparse
+import csv
+import math
+import re
+from collections import defaultdict
+from pathlib import Path
+
+from recheck import flagged
+
+
+def read_rows(path):
+    rows = {}
+    with path.open(newline="") as file:
+        for row in csv.DictReader(file):
+            key = row["model"]
+            if key in rows:
+                raise ValueError(f"duplicate {key} in {path}")
+            rows[key] = row
+    return rows
+
+
+def audit(results, certificates):
+    # The initial 60 s run supplies the fixed competition manifest.
+    manifest = read_rows(Path(__file__).parent / "results" / "all-60.csv")
+    rows = read_rows(results)
+    proofs = read_rows(certificates)
+    if len(rows) != 330 or rows.keys() != manifest.keys():
+        raise ValueError("expected exactly the 330 bit-level safety models")
+    solved = set()
+    for name, row in rows.items():
+        expected = manifest[name]["expected"]
+        if row["trial"] != "0" or row["expected"] != expected:
+            raise ValueError(f"unexpected trial or competition result for {name}")
+        answers = {row["base"], row["new"], expected} - {"TIMEOUT", ""}
+        if len(answers) > 1 or not answers <= {"SAT", "UNSAT"}:
+            raise ValueError(f"inconsistent verdicts for {name}")
+        for key in ("base", "new"):
+            seconds = float(row[key + "_s"])
+            if row[key] not in {"SAT", "UNSAT", "TIMEOUT"} or not 0 < seconds <= 60:
+                raise ValueError(f"invalid result or timing for {name}")
+            if row[key] == "TIMEOUT" and seconds != 60:
+                raise ValueError(f"timeout cost is not 60 s for {name}")
+        if row["new"] == "TIMEOUT":
+            continue
+        proof = proofs.get(name, {})
+        if (proof.get("result") != row["new"]
+                or proof.get("certificate") not in {"valid", "valid_abc_9", "valid_split_9"}
+                or not re.fullmatch("[0-9a-f]{64}", proof.get("sha256", ""))):
+            raise ValueError(f"missing or inconsistent certificate record for {name}")
+        solved.add(name)
+    if proofs.keys() != solved:
+        raise ValueError("certificate records do not match the candidate solves")
+    return list(rows.values())
+
+
+def totals(rows):
+    return tuple(math.fsum(float(r[k]) for r in rows) for k in ("base_s", "new_s"))
+
+
+def summarize(rows):
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["model"].split("/")[1]].append(row)
+    base, new = totals(rows)
+    budget = base / 10
+    timeouts = sum(r["new"] == "TIMEOUT" for r in rows)
+    print(f"{base:.3f} / {new:.3f} s = {base/new:.4f}x")
+    print(f"10x budget {budget:.3f} s, candidate timeouts {timeouts} x 60 = {timeouts*60} s")
+    print(f"At most {math.ceil(budget/60)-1} timeouts even with negligible solve times")
+    print("source      count  base   new  gain  loss  slower  flagged  ratio  excluding")
+    for source, subset in sorted(groups.items()):
+        b, n = totals(subset)
+        before = sum(r["base"] != "TIMEOUT" for r in subset)
+        after = sum(r["new"] != "TIMEOUT" for r in subset)
+        common = [r for r in subset if "TIMEOUT" not in (r["base"], r["new"])]
+        slower = sum(float(r["new_s"]) > float(r["base_s"]) for r in common)
+        flags = sum(flagged(r) for r in subset)
+        print(f"{source:11} {len(subset):5} {before:5} {after:5} {after-len(common):5} "
+              f"{before-len(common):5} {slower:7} {flags:8} {b/n:5.2f}x {(base-b)/(new-n):8.2f}x")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("results", type=Path)
+    parser.add_argument("certificates", type=Path)
+    args = parser.parse_args()
+    summarize(audit(args.results, args.certificates))

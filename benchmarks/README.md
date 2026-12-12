@@ -169,3 +169,29 @@ benchmarks/check_split.py "$model" "$work/witness"
 The checker is also accepted as the third positional argument of
 `check_results.py`. The label `valid_split_9` in certificate audits
 records successful checks of all nine obligations with this procedure.
+
+## Offline checks and sensitivity by benchmark source
+
+For any complete run with a certificate manifest, pass the paired results
+and matching manifest to the audit. For example, run this at the repository
+root without downloading the circuits.
+
+```sh
+python3 -B benchmarks/full_audit.py \
+  benchmarks/results/all-71d7ff9-60.csv \
+  benchmarks/results/certificates-71d7ff9.csv
+```
+
+The audit checks the 330 names and expected answers against the original
+60 s run, validates verdicts and timeout charges, and checks the one-to-one
+mapping between candidate solves and certificate records. It validates the
+format of each SHA-256 digest. To check the actual witness, regenerate it
+and run the verification procedure above.
+
+Each source is the second component of the model path. The `slower`
+column counts common solves that took longer. The `flagged` column counts
+losses and common solves that took at least 20% and 0.5 s longer.
+The last column recomputes the overall ratio excluding that source.
+This measures dependence on the mix of circuits in the suite. The same
+circuits informed development, so it cannot estimate performance on
+unseen benchmarks.
