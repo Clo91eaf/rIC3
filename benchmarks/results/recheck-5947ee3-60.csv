@@ -1,0 +1,28 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,0,base,,UNSAT,1.7848299640463665
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,0,new,,UNSAT,1.3533657849766314
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,0,off,--adaptive false,UNSAT,1.913617487065494
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,1,new,,UNSAT,1.315516312024556
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,1,off,--adaptive false,UNSAT,1.8193617889191955
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,1,base,,UNSAT,1.9786386149935424
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,2,off,--adaptive false,UNSAT,1.9229019760387018
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,2,base,,UNSAT,2.0001905219396576
+2019/wolf/2019C/qspiflash_dualflexpress_divthree-p151.aig,2,new,,UNSAT,1.6001242909114808
+2024/hkust/x-epic/a19-p13.aig,0,new,,UNSAT,3.3359942589886487
+2024/hkust/x-epic/a19-p13.aig,0,off,--adaptive false,UNSAT,3.121340159093961
+2024/hkust/x-epic/a19-p13.aig,0,base,,UNSAT,3.128688242053613
+2024/hkust/x-epic/a19-p13.aig,1,off,--adaptive false,UNSAT,3.1849399339407682
+2024/hkust/x-epic/a19-p13.aig,1,base,,UNSAT,4.107430170988664
+2024/hkust/x-epic/a19-p13.aig,1,new,,UNSAT,4.180448444094509
+2024/hkust/x-epic/a19-p13.aig,2,base,,UNSAT,4.658982307999395
+2024/hkust/x-epic/a19-p13.aig,2,new,,UNSAT,3.2601061689201742
+2024/hkust/x-epic/a19-p13.aig,2,off,--adaptive false,UNSAT,2.9399382119299844
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,off,--adaptive false,UNSAT,0.5365395190892741
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,base,,UNSAT,0.5256541380658746
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,0,new,,UNSAT,0.6257592630572617
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,base,,UNSAT,0.543669277918525
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,new,,UNSAT,0.6818050190340728
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,1,off,--adaptive false,UNSAT,0.5589993960456923
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,new,,UNSAT,0.6569641779642552
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,off,--adaptive false,UNSAT,0.584446718916297
+2024/sosylab/product-lines/minepump_spec2_product21.cil.aig,2,base,,UNSAT,0.6238494499120861
