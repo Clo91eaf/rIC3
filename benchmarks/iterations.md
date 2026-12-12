@@ -73,6 +73,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [2bd6b4b](results/all-2bd6b4b-60.csv) | 161 | 281 | 120 | 0 | 49 | 11328.60 | 4236.96 | 2.67× |
 | [9c4ad72](results/all-9c4ad72-60.csv) | 159 | 285 | 126 | 0 | 45 | 11342.93 | 4078.51 | 2.78× |
 | [df30dc6](results/all-df30dc6-60.csv) | 165 | 286 | 121 | 0 | 44 | 11046.42 | 3758.42 | 2.94× |
+| [3c5910f](results/all-3c5910f-60.csv) | 164 | 286 | 122 | 0 | 44 | 11070.23 | 3705.29 | 2.99× |
 
 ## Changes after the initial comparison
 
@@ -1447,4 +1448,31 @@ of 19.10 and 20.78 s respectively. Both timed runs missed veer_axi p73.
 The older binary timed out on all three repeats, while df30dc6 found a
 31-step counterexample in 37.40, 31.58 and 30.38 s. The extra trace
 passed validation outside the timed run. Its timeout remains in the total.
+The df30dc6 library passed 100 tests. Its later workspace build included
+the new compact and ordering tests, so the 259 workspace passes belong
+to the next revision.
+
+## Forward gate order and compact successor tables
+
+3c5910f adds all constraint units and the target before emitting the
+paired trace gates in forward frame order. It also evaluates compact
+successor tables in batches of up to 64 state and input combinations.
+All [102 traces and 184 proofs](results/certificates-3c5910f.csv) passed
+checking, including 284 byte-identical matches with validated files.
 Workspace tests passed 259 cases with four ignored.
+
+Compared with df30dc6, veer_axi p73 crossed the deadline in the favorable
+direction, while cv32e40x p743 went from 53.39 s to a timeout. In alternating
+repeats, [p73](results/clock-recheck-3c5910f-60.csv) improved from 35.04 to
+25.29 s and [p743](results/history-recheck-3c5910f-60.csv) from 21.82 to
+21.73 s. All six default runs of p743 solved it. Its proof matched the
+previous revision outside the deadline. With adaptive search off all three
+runs timed out. The original timeout remains in the score.
+
+[No slowdown](results/recheck-3c5910f-60.csv) crossed both thresholds.
+Of [14 slower models](results/recheck-all-3c5910f-60.csv), seven remained
+slower on median, totaling 0.046 s. In [five alternating trials against
+036f363](results/compact-recheck-3c5910f-60.csv), fib_23 improved from
+29.2 to 26.1 ms, fib_05 from 13.25 s to 65.5 ms and 77.c went from
+27.2 to 27.3 ms. The first two use compact exploration. Preprocessing
+already resolves the third.
