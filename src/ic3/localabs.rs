@@ -73,6 +73,10 @@ impl LocalAbs {
                 || (ts.latch.len() >= 512 && ts.input.len() * 4 < ts.latch.len())
             {
                 usize::MAX
+            } else if (128..512).contains(&ts.latch.len()) && ts.rel.num_var() < 2048 {
+                // A compact pipeline can discharge hundreds of cheap
+                // clauses in less time than one speculative unrolling.
+                8 * PROBE_INTERVAL
             } else {
                 PROBE_INTERVAL
             },

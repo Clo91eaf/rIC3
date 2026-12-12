@@ -698,6 +698,7 @@ impl Engine for IC3 {
             return self.finish_with_result(McResult::SAT(depth));
         }
         if self.cfg.adaptive
+            && !self.ts.latch.is_empty()
             && (reachable::eligible(&self.ots) || reachable::compact(&self.ots))
             && let Some(states) = self.reachable_states()
         {
@@ -705,12 +706,26 @@ impl Engine for IC3 {
             self.reachable = Some(states);
             return self.finish_with_result(McResult::UNSAT);
         }
+        // A few frames often settle small input-driven control loops.
+        // Delay the pairwise word range checks until that cheap search
+        // has had a chance. Very wide relations benefit immediately.
+        let defer_ranges = self.cfg.adaptive
+            && self.ots.init.len() == 2
+            && self.ots.constraint.is_empty()
+            && self.ots.input.len() > 8 * self.ots.latch.len()
+            && self.ots.input.len() <= 32 * self.ots.latch.len();
         if let Some(proof) = self
             .explicit_proof()
             .or_else(|| self.cofactor_proof())
             .or_else(|| self.ternary_proof())
             .or_else(|| self.cut_proof())
-            .or_else(|| self.bounds_proof())
+            .or_else(|| {
+                if defer_ranges {
+                    None
+                } else {
+                    self.bounds_proof()
+                }
+            })
             .or_else(|| self.reset_proof())
             .or_else(|| self.ring_proof())
             .or_else(|| self.projected_proof())
@@ -777,6 +792,13 @@ impl Engine for IC3 {
                 info!("IC3 replayed a pipeline trace at depth {end}");
                 self.simulated = Some(trace);
                 return self.finish_with_result(McResult::SAT(end));
+            }
+            if defer_ranges
+                && depth == 5
+                && let Some(proof) = self.bounds_proof()
+            {
+                self.strengthened = Some(proof);
+                return self.finish_with_result(McResult::UNSAT);
             }
             if let Some(result) = self.try_induction(depth) {
                 return self.finish_with_result(result);

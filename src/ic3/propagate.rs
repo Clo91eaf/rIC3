@@ -11,11 +11,12 @@ impl IC3 {
     pub fn propagate(&mut self, from: Option<usize>) -> bool {
         let level = self.level();
         let from = from.unwrap_or(self.frame.early).max(1);
-        // Retrying a few pushes is cheap on narrow, unconstrained
-        // systems. Suppressing those queries can worsen subsequent
+        // Retrying a few pushes is cheap on narrow systems with
+        // concrete constraints. Suppressing those queries can worsen subsequent
         // generalization by changing the SAT solver's learned clauses.
         // Keep caching on tiny states and when SAT retry limits apply.
-        let min_cached = if self.ots.constraint.is_empty()
+        let min_cached = if !self.cfg.abs_cst
+            && !self.cfg.abs_trans
             && self.ots.input.len() < 128
             && (65..512).contains(&self.ts.latch.len())
         {

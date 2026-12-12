@@ -284,6 +284,10 @@ impl IC3 {
         if !self.cfg.adaptive
             || !(16..=256).contains(&ts.latch.len())
             || ts.init.len() >= ts.latch.len()
+            // Without input constraints a wide, directly driven state
+            // leaves a large number of independent splits after reset.
+            || (ts.constraint.is_empty() && ts.input.len()>=ts.latch.len()
+                && super::guided::validity_bit(ts).is_some())
             || ts.rel.num_var() > 3000
             || ts.bad.len() != 1
         {
