@@ -25,6 +25,7 @@ use utils::Statistic;
 mod activity;
 mod auxv;
 mod block;
+mod cofactor;
 mod cycle;
 mod explicit;
 mod frame;
@@ -282,6 +283,7 @@ pub struct IC3 {
     localabs: LocalAbs,
     simulated: Option<BlCex>,
     induction_depth: Option<usize>,
+    cofactor: Option<BlProof>,
     reachable: Option<Vec<Vec<Lit>>>,
     retry: Option<(usize, Retry)>,
     ots: Transys,
@@ -493,6 +495,7 @@ impl IC3 {
             localabs,
             simulated: None,
             induction_depth: None,
+            cofactor: None,
             reachable: None,
             retry,
             auxiliary_var: Vec::new(),
@@ -557,6 +560,11 @@ impl Engine for IC3 {
         {
             info!("IC3 found a closed set of {} states", states.len());
             self.reachable = Some(states);
+            return self.finish_with_result(McResult::UNSAT);
+        }
+        if let Some(proof) = self.cofactor_proof() {
+            info!("IC3 proved the one-step preimage inductive");
+            self.cofactor = Some(proof);
             return self.finish_with_result(McResult::UNSAT);
         }
         self.render_progress();
@@ -650,6 +658,9 @@ impl Engine for IC3 {
 
 impl IC3 {
     pub fn proof(&mut self) -> BlProof {
+        if let Some(proof) = &self.cofactor {
+            return proof.clone();
+        }
         if let Some(states) = &self.reachable {
             return self.reachable_proof(states);
         }
