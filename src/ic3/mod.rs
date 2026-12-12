@@ -157,6 +157,15 @@ fn compact_input_relation(ts: &Transys) -> bool {
 }
 
 impl IC3Config {
+    fn prefer_concrete_ctg(&mut self) {
+        self.ctg_limit = 8;
+        self.ctg_max = 5;
+        self.drop_po = false;
+        self.preproc.scorr = false;
+        self.preproc.frts = false;
+        self.adaptive = false;
+    }
+
     fn adapt(&mut self, ts: &Transys) -> clock::Schedule {
         self.adaptive &= self.end == usize::MAX
             && self.prop.is_none()
@@ -188,6 +197,18 @@ impl IC3Config {
             // Lifting a CTG requires justifying every constraint.
             self.ctg = false;
         } else if constraints == 0 {
+            // With a known reset and a property spanning most registers,
+            // blocking a predecessor can remove many literals at once.
+            // Keep these obligations in the original state variables.
+            if latches >= 64 && inputs >= latches && ts.init.len() == latches {
+                let bad = ts.rel.fanins([ts.bad[0].var()]);
+                if ts.latch().filter(|v| bad.contains(v)).count() * 2 >= latches
+                    && ts.init.values().all(|l| l.try_constant().is_some())
+                {
+                    self.prefer_concrete_ctg();
+                    return clock::Schedule::Disabled;
+                }
+            }
             if inputs >= 128
                 && (inputs * 4 >= latches * 3
                     || (ts.init.len() * 4 >= latches * 3 && inputs * 4 >= latches))
@@ -259,12 +280,7 @@ impl IC3Config {
             if roots.len() * 4 < latches {
                 let previous = ts.rel.fanins(roots.iter().map(|v| ts.next(v.lit()).var()));
                 if ts.latch().filter(|v| previous.contains(v)).count() * 2 >= latches {
-                    self.ctg_limit = 8;
-                    self.ctg_max = 5;
-                    self.drop_po = false;
-                    self.preproc.scorr = false;
-                    self.preproc.frts = false;
-                    self.adaptive = false;
+                    self.prefer_concrete_ctg();
                     // The very first predecessor can reach most registers.
                     // Try eliminating a clock phase before that expansion.
                     return clock::Schedule::BeforeBlocking;

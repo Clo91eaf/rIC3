@@ -465,6 +465,33 @@ fn simulation_preserves_short_pulses_with_few_controls() {
 }
 
 #[test]
+fn broad_properties_keep_concrete_ctgs_only_with_a_known_reset() {
+    let mut ts = Transys::new();
+    for _ in 0..128 {
+        let i = ts.new_var();
+        ts.add_input(i);
+        let v = ts.new_var();
+        ts.add_latch(v, Some(Lit::FALSE), i.lit());
+    }
+    let broad = ts.rel.new_and(ts.latch.iter().map(|v| v.lit()));
+    ts.bad.push(broad);
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    cfg.validate();
+    assert!(!cfg.inn && !cfg.drop_po && !cfg.preproc.scorr);
+    assert_eq!((cfg.ctg_limit, cfg.ctg_max), (8, 5));
+    ts.bad[0] = ts.latch[0].lit();
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    assert!(cfg.inn);
+    ts.bad[0] = broad;
+    ts.init.remove(&ts.latch[0]);
+    let mut cfg = IC3Config::default();
+    cfg.adapt(&ts);
+    assert!(cfg.inn);
+}
+
+#[test]
 fn broad_preimage_keeps_a_single_concrete_search() {
     let mut ts = Transys::new();
     for _ in 0..128 {
