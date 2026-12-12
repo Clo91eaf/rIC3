@@ -196,7 +196,12 @@ impl IC3 {
         cfg.adaptive = false;
         cfg.preproc.scorr = false;
         cfg.preproc.frts = false;
-        cfg.dynamic = true;
+        // Try a different generalization policy after a stalled search.
+        // Keep the dynamic policy for very large arrays or input buses,
+        // where recursive CTG queries tend to be more expensive.
+        let diversify = self.cfg.adaptive && ts.latch.len() < 65536 && ts.input.len() < 1024;
+        cfg.dynamic = !diversify;
+        cfg.mab = diversify;
         cfg.drop_po = false;
         cfg.rseed = self.cfg.rseed;
         cfg.time_limit = Some(self.cfg.time_limit.map_or(90, |t| {
@@ -204,6 +209,10 @@ impl IC3 {
                 .min(90)
         }));
         let mut inner = Self::new(cfg, w, VarSymbols::default());
+        if diversify {
+            inner.inf_solver.dcs.keep_binary_order = true;
+            inner.lift.keep_binary_order();
+        }
         inner.set_ctrl(self.ctrl.clone());
         if !matches!(inner.check()[0], McResult::UNSAT) {
             return None;

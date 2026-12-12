@@ -24,6 +24,10 @@ impl TsLift {
         }
     }
 
+    pub(crate) fn keep_binary_order(&mut self) {
+        self.slv.keep_binary_order = true;
+    }
+
     pub fn lift(
         &mut self,
         satif: &mut impl Satif,
