@@ -1,5 +1,7 @@
 # Single-thread IC3 on HWMCC 2025
 
+[单线程 IC3 的优化方法与回退分析](algorithm.zh-CN.md)
+
 The [bit-level safety track](https://zenodo.org/records/17428464) has 330 circuits.
 The development sample takes every row with `config == "ric3"` and
 `time_real <= 1` in the published results. This gives 126 models, including
