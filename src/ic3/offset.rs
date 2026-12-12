@@ -2,7 +2,7 @@
 //! system. Only a checked invariant over the original latches can escape.
 use super::{IC3, IC3Config, sim::evaluate};
 use crate::{
-    BlProof, Engine, McResult,
+    BlProof, Engine, EngineBase, McResult,
     transys::{Transys, TransysIf, certify::Restore, unroll::TransysUnroll},
 };
 use cadical::CaDiCaL;
@@ -372,7 +372,7 @@ fn lift(
     Some(proof)
 }
 
-fn verify(proof: Transys, stop: &impl Fn() -> bool) -> Option<BlProof> {
+fn verify(proof: Transys, pc: &[Lit], stop: &impl Fn() -> bool) -> Option<BlProof> {
     let bad = proof.bad[0];
     let mut base = CaDiCaL::new();
     proof.load_init(&mut base);
@@ -384,51 +384,71 @@ fn verify(proof: Transys, stop: &impl Fn() -> bool) -> Option<BlProof> {
     let mut u = TransysUnroll::new(&proof);
     u.unroll();
     let mut sat = CaDiCaL::new();
+    sat.new_var_to(u.max_var);
+    sat.add_clause(&[!bad]);
+    sat.add_clause(&[u.lit_next(bad, 1)]);
     u.load_trans(&mut sat, 0, true);
-    u.load_trans(&mut sat, 1, true);
-    if stop() || sat.solve_limited(&[!bad, u.lit_next(bad, 1)], 70000)? {
-        return None;
+    // Only the candidate error is queried in the second frame. Dropping
+    // unrelated clauses weakens the query, so UNSAT still proves the step.
+    let cone = proof.rel.fanins([bad.var()]);
+    for (v, clauses) in proof.rel.iter() {
+        if cone.contains(&v) {
+            for c in clauses {
+                let next: Vec<_> = c.iter().map(|&l| u.lit_next(l, 1)).collect();
+                sat.add_clause(&next);
+            }
+        }
+    }
+    // Reuse learned clauses but split on *all* current control codes.
+    // The projection's active list is only a heuristic for building I.
+    for code in 0..1 << pc.len() {
+        if stop() || sat.solve_limited(&mode(pc, code), 40000)? {
+            return None;
+        }
     }
     Some(BlProof::new(proof))
 }
 
-impl IC3 {
-    pub(super) fn offset_proof(&self) -> Option<BlProof> {
-        if !self.cfg.adaptive || self.is_interrupted() {
-            return None;
-        }
-        let ts = &self.ots;
-        let layout = Layout::detect(ts)?;
-        let stop = || self.is_interrupted();
-        let p = Projection::discover(ts, &layout, &stop)?;
-        log::debug!(
-            "trying word difference {} - {} with bound {} at {} control locations",
-            p.x,
-            p.y,
-            p.bound,
-            p.active.len()
-        );
-        let (model, high) = p.project(ts, &layout);
-        let mut cfg = IC3Config::default();
-        cfg.adaptive = false;
-        cfg.ctg = false;
-        cfg.preproc.scorr = false;
-        cfg.preproc.frts = false;
-        cfg.rseed = self.cfg.rseed;
-        cfg.time_limit = Some(self.cfg.time_limit.map_or(25, |t| {
-            t.saturating_sub(self.statistic.time.time().as_secs())
-                .min(25)
-        }));
-        let mut inner = Self::new(cfg, model, VarSymbols::default());
-        inner.set_ctrl(self.ctrl.clone());
-        if stop() || !matches!(inner.check()[0], McResult::UNSAT) {
-            return None;
-        }
-        let cubes = inner.invariant();
-        log::debug!("checking {} offset clauses", cubes.len());
-        let proof = lift(ts, &layout, &p, high, cubes)?;
-        verify(proof, &stop)
+// The auxiliary search uses the original circuit. Try it after the
+// cheap trace probes, before simplifying a second copy for ordinary IC3.
+pub(super) fn prove(
+    ts: &Transys,
+    options: &IC3Config,
+    base: &EngineBase,
+    started: std::time::Instant,
+) -> Option<BlProof> {
+    let stop = || base.ctrl.is_terminated() || options.time_limit_hit(started);
+    if stop() {
+        return None;
     }
+    let layout = Layout::detect(ts)?;
+    let p = Projection::discover(ts, &layout, &stop)?;
+    log::debug!(
+        "trying word difference {} - {} with bound {} at {} control locations",
+        p.x,
+        p.y,
+        p.bound,
+        p.active.len()
+    );
+    let (model, high) = p.project(ts, &layout);
+    let mut cfg = IC3Config::default();
+    cfg.adaptive = false;
+    cfg.ctg = false;
+    cfg.preproc.scorr = false;
+    cfg.preproc.frts = false;
+    cfg.rseed = options.rseed;
+    cfg.time_limit = Some(options.time_limit.map_or(25, |t| {
+        t.saturating_sub(started.elapsed().as_secs()).min(25)
+    }));
+    let mut inner = IC3::new(cfg, model, VarSymbols::default());
+    inner.set_ctrl(base.ctrl.clone());
+    if stop() || !matches!(inner.check()[0], McResult::UNSAT) {
+        return None;
+    }
+    let cubes = inner.invariant();
+    log::debug!("checking {} offset clauses", cubes.len());
+    let proof = lift(ts, &layout, &p, high, cubes)?;
+    verify(proof, &layout.pc, &stop)
 }
 
 #[cfg(test)]
@@ -495,7 +515,7 @@ mod tests {
         };
         let test = |ts: &Transys| {
             let proof = lift(ts, &layout, &p, vec![], vec![]).unwrap();
-            verify(proof, &|| false).is_some()
+            verify(proof, &layout.pc, &|| false).is_some()
         };
         assert!(test(&ts));
         let high = layout.word(0)[0].var();
@@ -503,5 +523,23 @@ mod tests {
         assert!(!test(&ts));
         ts.init.insert(high, Lit::TRUE);
         assert!(!test(&ts));
+    }
+
+    #[test]
+    fn induction_checks_the_last_control_code() {
+        let mut ts = Transys::new();
+        let pc = (0..3)
+            .map(|_| {
+                let v = ts.new_var();
+                ts.add_latch(v, Some(Lit::TRUE), v.lit());
+                v.lit()
+            })
+            .collect::<Vec<_>>();
+        let flag = ts.new_var();
+        let last = ts.rel.new_and(pc.iter().copied());
+        ts.add_latch(flag, Some(Lit::FALSE), last);
+        let bad = ts.rel.new_and([flag.lit(), pc[0]]);
+        ts.bad.push(bad);
+        assert!(verify(ts, &pc, &|| false).is_none());
     }
 }

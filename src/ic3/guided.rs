@@ -721,6 +721,17 @@ impl Engine for Deferred {
                 log::info!("IC3 replayed a concrete trace at depth {depth} before preprocessing");
                 return self.finish_trace(trace);
             }
+            if matches!(probe, Probe::Slice(_))
+                && let Some(proof) = super::offset::prove(&ts, &cfg, &self.base, now)
+            {
+                log::info!("IC3 proved a bounded difference invariant before preprocessing");
+                self.set_result(0, McResult::UNSAT);
+                if self.tracer.need_cert() {
+                    self.tracer
+                        .trace_cert(&McCertificate::Bl(McBlCertificate::UNSAT(proof)));
+                }
+                return self.finish_checking();
+            }
             if interrupted() {
                 return self.finish_checking();
             }
