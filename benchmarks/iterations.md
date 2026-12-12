@@ -23,6 +23,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [bf3de48](results/all-bf3de48-60.csv) | 164 | 232 | 68 | 0 | 98 | 11106.00 | 6890.43 | 1.61× |
 | [6ef8d39](results/all-6ef8d39-60.csv) | 163 | 234 | 71 | 0 | 96 | 11077.37 | 6716.12 | 1.65× |
 | [12a5954](results/all-12a5954-60.csv) | 165 | 235 | 70 | 0 | 95 | 11072.09 | 6699.44 | 1.65× |
+| [d2bb893](results/all-d2bb893-60.csv) | 161 | 240 | 79 | 0 | 90 | 11284.07 | 6429.26 | 1.76× |
 
 ## Changes after the initial comparison
 
@@ -358,3 +359,35 @@ baseline. For `cv32e40x-p581`, the candidate timed out twice and took
 59.91 s once. All baseline trials solved, with median 31.67 s. A complete
 single run with zero lost solves therefore understates the risk near
 the cutoff. Subsequent full comparisons use a shared file lock.
+
+`d2bb893` combines three changes. Simulations propose guarded comparisons
+and alignments on words. Samples of loop transitions suggest conserved
+sums and conditional equalities. SAT checks initiation and proves the
+inductive step for just the conditions used in the property proof. Finally,
+when a frame dominates generalization work, the engine can skip an
+intermediate retry and run sequential correspondence. For less concentrated
+work it probes a concrete trace before restarting.
+
+Relative to `12a5954`, this solved `rast-p14`, `rast-p17`, `rast-p20`,
+`id_build`, `sumt3` and `jm2006`, and timed out on the previous solve
+`exit.3.prop1-back-serstep`. Both paired binaries timed out on that model.
+The [certificate log](results/certificates-d2bb893.csv) covers 92 SAT and
+148 UNSAT answers. Of these, 238 matched previous checks on the same models.
+Both `rast-p17` and `jm2006` lacked a published answer. The speedups by
+increasing difficulty were 12.70×, 3.64×, 1.31× and 1.14×. The hardest
+two groups gained 16 and 8 solves. At 60 s each, the 90 timeouts alone
+cost 5,400 s against a 10× target of 1,128.41 s.
+
+Thirty common solves were slower. The [four flagged cases](results/recheck-d2bb893-60.csv)
+and [two historical regressions](results/history-d2bb893-60.csv) all
+solved in every repeat. The medians below are in seconds. The remaining
+slowdown on `p581` is substantially larger than the single run suggests.
+
+| Model | Baseline | Adaptive | Adaptation off |
+| --- | ---: | ---: | ---: |
+| cal86 | 5.75 | 4.68 | 5.71 |
+| qflexpress_divfive-p39 | 0.66 | 1.22 | 0.60 |
+| minepump_spec2_product21 | 0.85 | 1.14 | 0.63 |
+| minepump_spec3_product38 | 0.67 | 1.15 | 0.73 |
+| cv32e40x-p567 | 15.27 | 12.42 | 16.33 |
+| cv32e40x-p581 | 29.57 | 46.78 | 39.56 |
