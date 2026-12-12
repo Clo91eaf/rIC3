@@ -15,7 +15,12 @@ impl IC3 {
             let mut frame = self.frame[frame_idx].clone();
             frame.sort_by_key(|x| x.len());
             for mut lemma in frame {
-                if self.frame[frame_idx].iter().all(|l| l.ne(&lemma)) {
+                let Some(pos) = self.frame[frame_idx].iter().position(|l| l.eq(&lemma)) else {
+                    continue;
+                };
+                // Earlier pushes may have invalidated the copy in the worklist.
+                // A witness can only skip a retry. Pushing still requires UNSAT.
+                if self.frame[frame_idx][pos].witness.is_some() {
                     continue;
                 }
                 for ctp in 0..3 {
@@ -46,6 +51,15 @@ impl IC3 {
                         break;
                     }
                     if !self.cfg.ctp {
+                        // Limit each saved predecessor to 512 bytes.
+                        if self.cfg.adaptive && usize::from(self.tsctx.max_latch) < 2048 {
+                            self.frame.remember(
+                                frame_idx,
+                                pos,
+                                self.tsctx.max_latch,
+                                self.solvers[frame_idx].dcs.sat_value_iter().copied(),
+                            );
+                        }
                         break;
                     }
                     let (ctp, _) = self.get_pred(frame_idx + 1, false);

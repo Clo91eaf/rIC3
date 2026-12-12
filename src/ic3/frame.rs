@@ -4,7 +4,7 @@ use derive_more::{Deref, DerefMut, IntoIterator};
 use giputils::hash::GHashSet;
 use giputils::ptr::Grc;
 use logicrs::{Lit, LitOrdVec, LitSet, LitVec, Var, satif::Satif};
-use std::{fmt::Write, ops::Index};
+use std::{fmt::Write, ops::Index, sync::Arc};
 
 #[derive(Clone, Deref, DerefMut)]
 pub struct FrameLemma {
@@ -12,28 +12,32 @@ pub struct FrameLemma {
     #[deref_mut]
     lemma: LitOrdVec,
     pub po: Option<ProofObligation>,
-    pub _ctp: Option<LitVec>,
+    pub(crate) witness: Option<Arc<[u64]>>,
 }
 
 impl FrameLemma {
     #[inline]
-    pub fn new(lemma: LitOrdVec, po: Option<ProofObligation>, ctp: Option<LitVec>) -> Self {
+    fn new(lemma: LitOrdVec, po: Option<ProofObligation>) -> Self {
         Self {
             lemma,
             po,
-            _ctp: ctp,
+            witness: None,
         }
     }
 }
 
 #[derive(Default, Clone, Deref, DerefMut, IntoIterator)]
 pub struct Frame {
+    #[deref]
+    #[deref_mut]
+    #[into_iterator]
     lemmas: Vec<FrameLemma>,
+    watched: bool,
 }
 
 impl Frame {
     pub fn new() -> Self {
-        Self { lemmas: Vec::new() }
+        Self::default()
     }
 }
 
@@ -54,6 +58,49 @@ impl Frames {
             early: 1,
             tmp_lit_set,
         }
+    }
+
+    // A failed push has a predecessor in this frame. Record both polarities
+    // separately since a local SAT model may leave a latch unassigned.
+    // Cloning a frame for the sorted worklist shares the packed assignment.
+    pub(super) fn remember(
+        &mut self,
+        i: usize,
+        j: usize,
+        max: Var,
+        model: impl Iterator<Item = Lit>,
+    ) {
+        let mut bits = vec![0u64; usize::from(max) / 32 + 1];
+        for l in model {
+            if l.var() <= max {
+                let k = u32::from(l) as usize;
+                bits[k / 64] |= 1 << (k % 64);
+            }
+        }
+        self.frames[i].watched = true;
+        self.frames[i][j].witness = Some(bits.into());
+    }
+
+    // Keep the witness only if a known literal satisfies the new clause.
+    // An unknown value causes a fresh query, just like a refuted witness.
+    fn invalidate(&mut self, i: usize, clause: &[Lit]) {
+        if !self.frames[i].watched {
+            return;
+        }
+        let mut any = false;
+        for lemma in self.frames[i].iter_mut() {
+            if let Some(bits) = &lemma.witness {
+                if clause.iter().any(|&l| {
+                    let k = u32::from(l) as usize;
+                    bits.get(k / 64).is_some_and(|x| x & (1 << (k % 64)) != 0)
+                }) {
+                    any = true;
+                } else {
+                    lemma.witness = None;
+                }
+            }
+        }
+        self.frames[i].watched = any;
     }
 
     pub fn len(&self) -> usize {
@@ -214,7 +261,7 @@ impl IC3 {
                 predprop.add_lemma(&lemma);
             }
             self.solvers[0].add_clause(&!lemma.as_litvec());
-            self.frame.frames[0].push(FrameLemma::new(lemma, po, None));
+            self.frame.frames[0].push(FrameLemma::new(lemma, po));
             return false;
         }
         if contained_check && self.frame.trivial_contained(Some(frame), &lemma).is_some() {
@@ -232,13 +279,14 @@ impl IC3 {
                         let clause = !lemma.as_litvec();
                         for k in i + 1..=frame {
                             self.solvers[k].add_clause(&clause);
+                            self.frame.invalidate(k, &clause);
                         }
                         if self.level() == frame
                             && let Some(predprop) = self.predprop.as_mut()
                         {
                             predprop.add_lemma(&lemma);
                         }
-                        self.frame.frames[frame].push(FrameLemma::new(lemma, po, None));
+                        self.frame.frames[frame].push(FrameLemma::new(lemma, po));
                         self.frame.early = self.frame.early.min(i + 1);
                         return self.frame[i].is_empty();
                     } else {
@@ -261,13 +309,14 @@ impl IC3 {
         let begin = begin.unwrap_or(1);
         for i in begin..=frame {
             self.solvers[i].add_clause(&clause);
+            self.frame.invalidate(i, &clause);
         }
         if self.level() == frame
             && let Some(predprop) = self.predprop.as_mut()
         {
             predprop.add_lemma(&lemma);
         }
-        self.frame.frames[frame].push(FrameLemma::new(lemma, po, None));
+        self.frame.frames[frame].push(FrameLemma::new(lemma, po));
         self.frame.early = self.frame.early.min(begin);
         inv_found
     }
@@ -283,7 +332,7 @@ impl IC3 {
         assert_eq!(lastf.len() + 1, olen);
         let clause = !lemma.as_litvec();
         self.inf_solver.add_clause(&clause);
-        self.frame.inf.push(FrameLemma::new(lemma, None, None));
+        self.frame.inf.push(FrameLemma::new(lemma, None));
     }
 
     pub fn inner_invariant(&mut self) -> Vec<LitVec> {
@@ -308,5 +357,32 @@ impl IC3 {
                 .map(|c| c.as_litvec().clone())
                 .collect()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_clause_must_be_satisfied_by_a_known_literal() {
+        let mut frames = Frames {
+            frames: vec![Frame::new(), Frame::new()],
+            inf: Frame::new(),
+            early: 1,
+            tmp_lit_set: LitSet::new(),
+        };
+        let (x, y, z) = (Lit::from(1i32), Lit::from(32i32), Lit::from(33i32));
+        for i in 0..2 {
+            frames.frames[i].push(FrameLemma::new(LitOrdVec::new(x.cube()), None));
+            frames.remember(i, 0, z.var(), [x, !y].into_iter());
+        }
+        frames.invalidate(1, &[!x, !y]);
+        assert!(frames[1][0].witness.is_some());
+        frames.invalidate(1, &[!x, y]);
+        assert!(frames[1][0].witness.is_none());
+        assert!(frames[0][0].witness.is_some());
+        frames.invalidate(0, &[z]);
+        assert!(frames[0][0].witness.is_none());
     }
 }
