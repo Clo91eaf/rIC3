@@ -21,6 +21,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [c7efa62](results/all-c7efa62-60.csv) | 168 | 230 | 62 | 0 | 100 | 10969.36 | 6776.90 | 1.62× |
 | [ceb2bf1](results/all-ceb2bf1-60.csv) | 163 | 231 | 68 | 0 | 99 | 11050.54 | 6800.29 | 1.63× |
 | [bf3de48](results/all-bf3de48-60.csv) | 164 | 232 | 68 | 0 | 98 | 11106.00 | 6890.43 | 1.61× |
+| [6ef8d39](results/all-6ef8d39-60.csv) | 163 | 234 | 71 | 0 | 96 | 11077.37 | 6716.12 | 1.65× |
 
 ## Changes after the initial comparison
 
@@ -318,3 +319,21 @@ gave the following medians in seconds.
 | qflexpress_divfive-p65 | 2.48 | 3.18 | 2.37 |
 | a19-p13 | 3.24 | 3.69 | 3.50 |
 | cv32e40x-p567 | 17.55 | 26.64 | 21.49 |
+
+`6ef8d39` postpones preprocessing for very large relational systems.
+It propagates requirements from the validity bit, explores short paths
+breadth first and uses SAT to complete and replay promising traces.
+`Problem13_label23` and `Problem15_label37` finished in 37.48 s and 12.34 s.
+The [certificate log](results/certificates-6ef8d39.csv) covers 91 SAT and
+143 UNSAT answers, all matching previously verified certificates including
+the two separately replayed traces. The hardest two groups gained 14 and
+6 solves, at 1.29× and 1.10×. Of the 39 slower common solves, four met
+both thresholds. The [repeat medians](results/recheck-6ef8d39-60.csv)
+in seconds confirm a substantial slowdown on `p581`.
+
+| Model | Baseline | Adaptive | Adaptation off |
+| --- | ---: | ---: | ---: |
+| dualflexpress_divfive-p133 | 3.44 | 3.06 | 2.76 |
+| a19-p13 | 3.85 | 3.97 | 3.81 |
+| cv32e40x-p581 | 33.26 | 55.78 | 37.78 |
+| elevator_spec3_product19 | 26.08 | 24.99 | 32.14 |
