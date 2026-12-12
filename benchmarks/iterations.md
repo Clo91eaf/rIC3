@@ -55,6 +55,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [a105175](results/all-a105175-60.csv) | 160 | 269 | 109 | 0 | 61 | 11205.32 | 4674.12 | 2.40× |
 | [1ffe145](results/all-1ffe145-60.csv) | 163 | 272 | 109 | 0 | 58 | 11141.00 | 4558.06 | 2.44× |
 | [eb60923](results/all-eb60923-60.csv) | 161 | 273 | 112 | 0 | 57 | 11106.74 | 4569.62 | 2.43× |
+| [5e6f1ef](results/all-5e6f1ef-60.csv) | 162 | 272 | 110 | 0 | 58 | 11202.45 | 4504.08 | 2.49× |
 
 ## Changes after the initial comparison
 
@@ -1059,3 +1060,26 @@ largest increase was qspiflash qflexpress p39, from 0.459 to 0.710 s.
 Disabling adaptation gave 0.447 s. Minepump spec2 product21 rose from
 0.481 to 0.685 s and spec3 product38 from 0.511 to 0.676 s. These
 post-selected repeats do not replace the single-trial totals.
+
+
+## Multiple exits and relational induction
+
+`5e6f1ef` restricts the search to a possible loop header beginning
+at depth two. It queries the property before each restriction and
+checks complete traces on the original model. This found the depth
+16 counterexample in pals_lcr.7.1 + Problem12_label01 in 8.07 s.
+The [audit](results/certificates-5e6f1ef.csv) covers 100 SAT and
+172 UNSAT results. Twenty-seven common solves took longer than on
+036f363. [None](results/recheck-5e6f1ef-60.csv) crossed both the
+20% and 0.5 s thresholds. The two hardest groups gained 27 and 26
+solves, with ratios of 1.88× and 1.62×. Excluding mann gave 2.14×.
+
+Two models solved by eb60923 timed out. In [three alternating
+repeats](results/history-recheck-5e6f1ef-60.csv), `base` is eb60923
+and `new` is 5e6f1ef. Median time rose from 49.98 to 51.11 s on
+pals_lcr.3 + Problem12_label00. Both builds solved all three repeats.
+On cv32e40x-p568 the median rose from 40.97 to 56.70 s with one new
+timeout. Its 18 constraints exclude the new branch search, which
+requires an unconstrained relation. Both builds produced identical
+proofs in separate certificate runs. The cause of the timing variation
+remains uncertain. With adaptation disabled, all six runs timed out.

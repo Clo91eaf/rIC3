@@ -1,0 +1,19 @@
+model,trial,variant,flags,result,seconds
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,0,base,,UNSAT,38.863924736040644
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,0,new,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,1,new,,UNSAT,33.64496141101699
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,1,base,,UNSAT,49.53920280793682
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,2,base,,UNSAT,40.970497380010784
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,2,new,,UNSAT,56.70075432700105
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,0,new,,SAT,45.07042859098874
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,0,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,0,base,,SAT,37.33694988000207
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,1,off,--adaptive false,TIMEOUT,60
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,1,base,,SAT,49.983461327967234
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,1,new,,SAT,51.11281240801327
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,2,base,,SAT,50.971812796080485
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,2,new,,SAT,59.824227828066796
+2025/sosylab/safety-rel/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label00.aig,2,off,--adaptive false,TIMEOUT,60
