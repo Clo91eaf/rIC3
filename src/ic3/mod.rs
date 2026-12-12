@@ -43,6 +43,7 @@ mod proofoblig;
 mod propagate;
 mod reachable;
 mod reset;
+mod sampled;
 mod sim;
 mod solver;
 mod ternary;
@@ -798,6 +799,9 @@ impl Engine for IC3 {
                 && let Some(proof) = self.bounds_proof()
             {
                 self.strengthened = Some(proof);
+                return self.finish_with_result(McResult::UNSAT);
+            }
+            if self.sampled_induction(depth).is_some() {
                 return self.finish_with_result(McResult::UNSAT);
             }
             if let Some(result) = self.try_induction(depth) {

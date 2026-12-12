@@ -1,0 +1,276 @@
+//! Prove a property using a bounded history of transitions that can
+//! change a projection of the state. Unobserved registers are free to
+//! change between samples, including immediately before the bad output.
+use super::IC3;
+use crate::{
+    BlProof,
+    transys::{Transys, TransysIf},
+};
+use logicrs::{Lit, LitVec, Var, satif::Satif};
+
+struct Window {
+    ts: Transys,
+    keep: Vec<Var>,
+    sample: Lit,
+    depth: usize,
+}
+
+impl Window {
+    // Try the most widely shared input controls. A missed control only
+    // makes the test less useful. Verify the hold condition separately
+    // on every retained bit under the original constraints.
+    fn discover(mut ts: Transys, depth: usize, stop: &impl Fn() -> bool) -> Option<Self> {
+        let mut counts = vec![0usize; ts.rel.num_var()];
+        for v in ts.latch() {
+            if stop() {
+                return None;
+            }
+            for d in ts.rel.fanins([ts.next(v.lit()).var()]) {
+                counts[usize::from(d)] += 1;
+            }
+        }
+        let mut inputs = ts.input.clone();
+        inputs.sort_by_key(|v| std::cmp::Reverse(counts[usize::from(*v)]));
+        if inputs.len() < 3 || counts[usize::from(inputs[0])] * 2 < ts.latch.len() {
+            return None;
+        }
+        let mut conditions: Vec<_> = inputs.iter().take(3).map(|v| v.lit()).collect();
+        let mut check = cadical::CaDiCaL::new();
+        ts.load_trans(&mut check, true);
+        for &l in &conditions {
+            check.add_clause(&[!l]);
+        }
+        let mut keep = Vec::new();
+        for v in ts.latch.clone() {
+            if stop() || conditions.len() > 32 {
+                return None;
+            }
+            let l = v.lit();
+            let next = ts.next(l);
+            // Forget direct input histories and reset flags. They still
+            // participate in the combinational logic of each frame.
+            if next.var().is_constant() || ts.input.contains(&next.var()) {
+                continue;
+            }
+            keep.push(v);
+            if check.solve_limited(&[l, !next], 2000) != Some(false)
+                || check.solve_limited(&[!l, next], 2000) != Some(false)
+            {
+                conditions.push(ts.rel.new_xor(l, next));
+            }
+        }
+        let sample = ts.rel.new_or(conditions);
+        Some(Self {
+            ts,
+            keep,
+            sample,
+            depth,
+        })
+    }
+
+    fn at(&self, l: Lit, k: usize) -> Lit {
+        if l.var().is_constant() {
+            l
+        } else {
+            Var::new(k * self.ts.rel.num_var() + usize::from(l.var()))
+                .lit()
+                .not_if(!l.polarity())
+        }
+    }
+
+    // Active frames form a suffix. With fewer than depth samples,
+    // the first active frame must agree with init on the projection.
+    // With a full history it may be arbitrary. A real counterexample
+    // would satisfy this query by taking its last depth samples.
+    fn excludes_bad(&self, stop: &impl Fn() -> bool) -> Option<bool> {
+        let ts = &self.ts;
+        let mut solver = kissat::Kissat::new();
+        solver.new_var_to(Var::new(ts.rel.num_var() * (self.depth + 1)));
+        solver.add_clause(&[Lit::TRUE]);
+        let mut prev: Option<Lit> = None;
+        let mut clause = Vec::new();
+        for k in 0..=self.depth {
+            if stop() {
+                return None;
+            }
+            let at = |l| self.at(l, k);
+            let on = if k == self.depth {
+                Lit::TRUE
+            } else {
+                solver.new_var().lit()
+            };
+            if let Some(p) = prev {
+                solver.add_clause(&[!p, on]);
+            }
+            prev = Some(on);
+            for l in ts.constraint() {
+                solver.add_clause(&[!on, at(l)]);
+            }
+            for c in ts.trans() {
+                clause.clear();
+                clause.extend(c.iter().copied().map(at));
+                solver.add_clause(&clause);
+            }
+            if k == self.depth {
+                solver.add_clause(&[at(ts.bad[0])]);
+                break;
+            }
+            solver.add_clause(&[!on, at(self.sample)]);
+            for &v in &self.keep {
+                let a = at(ts.next(v.lit()));
+                let b = self.at(v.lit(), k + 1);
+                solver.add_clause(&[!on, !a, b]);
+                solver.add_clause(&[!on, a, !b]);
+                if let Some(i) = ts.init(v) {
+                    solver.add_clause(&[on, b.not_if(!i.try_constant()?)]);
+                }
+            }
+        }
+        solver.solve_bounded(1_000_000, stop).map(|sat| !sat)
+    }
+
+    // History slot 1 is the most recent sample. Shift only when the
+    // projected transition is recorded. At other times, the verified
+    // hold condition preserves the link to the current projection.
+    fn proof(&self) -> BlProof {
+        let ts = &self.ts;
+        let mut proof = ts.clone();
+        proof.new_var_to(self.at(ts.max_var().lit(), self.depth).var());
+        let mut younger = Lit::TRUE;
+        let mut good = vec![!ts.bad[0]];
+        for k in 1..=self.depth {
+            let here = |l| self.at(l, k);
+            let after = |l| self.at(l, k - 1);
+            for v in ts.rel.var_iter_woc() {
+                let clauses: Vec<LitVec> = ts.rel[v].iter().map(|c| c.map(here)).collect();
+                proof.rel.add_rel(here(v.lit()).var(), &clauses);
+            }
+            let active = proof.new_var().lit();
+            let shifted = proof.rel.new_ite(self.sample, younger, active);
+            proof.add_latch(active.var(), Some(Lit::FALSE), shifted);
+            for v in ts.input().chain(ts.latch()) {
+                let history = here(v.lit());
+                let next = proof.rel.new_ite(self.sample, after(v.lit()), history);
+                proof.add_latch(history.var(), None, next);
+            }
+            let mut link = vec![younger, here(self.sample)];
+            link.extend(ts.constraint().map(here));
+            let mut init = Vec::new();
+            for &v in &self.keep {
+                let x = after(v.lit());
+                link.push(proof.rel.new_xnor(here(ts.next(v.lit())), x));
+                if let Some(i) = ts.init(v) {
+                    init.push(x.not_if(i == Lit::FALSE));
+                }
+            }
+            let link = proof.rel.new_and(link);
+            good.push(proof.rel.new_imply(active, link));
+            let first = proof.rel.new_and([!active, younger]);
+            let init = proof.rel.new_and(init);
+            good.push(proof.rel.new_imply(first, init));
+            younger = active;
+        }
+        proof.bad = LitVec::from(!proof.rel.new_and(good));
+        BlProof::new(proof)
+    }
+}
+
+impl IC3 {
+    pub(super) fn sampled_induction(&mut self, depth: usize) -> Option<()> {
+        let ts = &self.ots;
+        let n = ts.latch.len();
+        if depth != 9
+            || !self.cfg.adaptive
+            || !(512..=4096).contains(&n)
+            || ts.constraint.len() * 4 < n
+            || ts.constraint.len() > n
+            || ts.init.len() * 4 < 3 * n
+            || ts.rel.num_var() > 32768
+            || ts.bad.len() != 1
+            || ts.init.values().any(|l| l.try_constant().is_none())
+        {
+            return None;
+        }
+        let stop = || self.is_interrupted();
+        let w = Window::discover(ts.clone(), depth * 2, &stop)?;
+        if !w.excludes_bad(&stop)? {
+            return None;
+        }
+        log::info!(
+            "IC3 excluded errors with {} sampled transitions on {} registers",
+            w.depth,
+            w.keep.len()
+        );
+        self.strengthened = Some(w.proof());
+        Some(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::transys::unroll::TransysUnroll;
+
+    fn pipeline(pulse: bool) -> Transys {
+        let mut ts = Transys::new();
+        for _ in 0..3 {
+            let i = ts.new_var();
+            ts.add_input(i);
+        }
+        let clock = ts.rel.new_or(ts.input.iter().map(|v| v.lit()));
+        let a = ts.new_var();
+        let b = ts.new_var();
+        let history = ts.new_var();
+        let next = ts.rel.new_and([!clock, a.lit()]);
+        ts.add_latch(a, Some(Lit::constant(pulse)), next);
+        let next = ts.rel.new_ite(clock, a.lit(), b.lit());
+        ts.add_latch(b, Some(Lit::FALSE), next);
+        ts.add_latch(history, Some(Lit::FALSE), ts.input[0].lit());
+        ts.bad.push(b.lit());
+        ts
+    }
+
+    #[test]
+    fn arbitrary_history_and_every_shorter_prefix_are_required() {
+        let stop = || false;
+        let ts = pipeline(false);
+        assert!(Window::discover(ts.clone(), 2, &|| true).is_none());
+        let short = Window::discover(ts.clone(), 1, &stop).unwrap();
+        assert_eq!(short.excludes_bad(&stop), Some(false));
+        let w = Window::discover(ts, 2, &stop).unwrap();
+        assert_eq!(w.keep.len(), 2);
+        assert_eq!(w.excludes_bad(&|| true), None);
+        assert_eq!(w.excludes_bad(&stop), Some(true));
+        let proof = w.proof();
+        let mut u = TransysUnroll::new(&proof.proof);
+        u.unroll_to(1);
+        let mut s = cadical::CaDiCaL::new();
+        for k in 0..=1 {
+            u.load_trans(&mut s, k, true);
+        }
+        let bad = proof.bad[0];
+        assert!(!s.solve(&[!bad, u.lit_next(bad, 1)]));
+        proof.load_init(&mut s);
+        assert!(!s.solve(&[bad]));
+        // The error disappears after the second tick. Testing only the
+        // arbitrary-state suffix would miss the first-tick error.
+        let w = Window::discover(pipeline(true), 2, &stop).unwrap();
+        assert_eq!(w.excludes_bad(&stop), Some(false));
+    }
+
+    #[test]
+    fn monitor_values_are_free_and_unexpected_changes_force_a_sample() {
+        let mut ts = pipeline(false);
+        ts.bad[0] = ts.latch[2].lit();
+        let w = Window::discover(ts.clone(), 2, &|| false).unwrap();
+        assert_eq!(w.excludes_bad(&|| false), Some(false));
+        let q = ts.new_var();
+        ts.add_latch(q, Some(Lit::FALSE), !q.lit());
+        ts.bad[0] = q.lit();
+        let w = Window::discover(ts, 2, &|| false).unwrap();
+        let mut s = cadical::CaDiCaL::new();
+        w.ts.load_trans(&mut s, true);
+        assert!(!s.solve(&[!w.sample]));
+        assert_eq!(w.excludes_bad(&|| false), Some(false));
+    }
+}
