@@ -72,6 +72,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [3874d11](results/all-3874d11-60.csv) | 161 | 285 | 124 | 0 | 45 | 11247.03 | 3901.00 | 2.88× |
 | [2bd6b4b](results/all-2bd6b4b-60.csv) | 161 | 281 | 120 | 0 | 49 | 11328.60 | 4236.96 | 2.67× |
 | [9c4ad72](results/all-9c4ad72-60.csv) | 159 | 285 | 126 | 0 | 45 | 11342.93 | 4078.51 | 2.78× |
+| [df30dc6](results/all-df30dc6-60.csv) | 165 | 286 | 121 | 0 | 44 | 11046.42 | 3758.42 | 2.94× |
 
 ## Changes after the initial comparison
 
@@ -1427,3 +1428,23 @@ threshold](results/recheck-9c4ad72-60.csv). In the [repeats of all 19
 slower cases](results/recheck-all-9c4ad72-60.csv) seven median times
 increased, totaling 0.071 s. The largest increase was 0.027 s on fib_23.
 Workspace tests passed 255 cases with four ignored.
+
+## Counterexamples across clock pairs
+
+df30dc6 tries a bounded search over 16 pairs on wide systems. It restores
+both phases and checks every original transition and the final violation.
+Certificate generation and checking started after the last timed model.
+[All 101 traces and 185 proofs](results/certificates-df30dc6.csv) passed.
+285 certificates matched previously validated files byte for byte.
+[No paired slowdown](results/recheck-df30dc6-60.csv) exceeded both 20%
+and 0.5 s. In [repeats of all 21 slower cases](results/recheck-all-df30dc6-60.csv),
+nine median times were higher, with a combined positive difference of 0.071 s.
+
+In the [three alternating repeats](results/clock-recheck-df30dc6-60.csv)
+the base column denotes 9c4ad72 and new denotes df30dc6. The only additional
+timed solve, cv32e40x p131, finished in all six repeats, with median times
+of 19.10 and 20.78 s respectively. Both timed runs missed veer_axi p73.
+The older binary timed out on all three repeats, while df30dc6 found a
+31-step counterexample in 37.40, 31.58 and 30.38 s. The extra trace
+passed validation outside the timed run. Its timeout remains in the total.
+Workspace tests passed 259 cases with four ignored.
