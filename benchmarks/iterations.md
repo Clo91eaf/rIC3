@@ -78,6 +78,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [5c41f77](results/all-5c41f77-60.csv) | 166 | 290 | 124 | 0 | 40 | 11045.33 | 3477.76 | 3.18× |
 | [212f7e1](results/all-212f7e1-60.csv) | 167 | 290 | 123 | 0 | 40 | 11056.99 | 3544.16 | 3.12× |
 | [72a41af](results/all-72a41af-60.csv) | 164 | 290 | 126 | 0 | 40 | 11081.96 | 3631.72 | 3.05× |
+| [f9e636f](results/all-f9e636f-60.csv) | 165 | 292 | 127 | 0 | 38 | 11104.69 | 3541.79 | 3.14× |
 
 ## Changes after the initial comparison
 
@@ -1569,3 +1570,28 @@ three trials, with the full run still charged 60 s. The median for
 Problem05_label47+token_ring.13 rose from 8.21 to 13.14 s. This trace
 finishes before the difference probe. [Six more alternating pairs](results/trace-recheck-72a41af-60.csv)
 on that model gave medians of 4.96 s for both versions.
+
+f9e636f builds a backward closure over control predicates, refines some
+predecessors with unsatisfiable cores from data bits and restores omitted
+word logic on demand. It also raises the internal limit of the difference
+search from 25 to 42 s. The external limit remains 60 s. Two new solves
+brought the total to 292. Speedups were 17.53× on the development sample,
+2.98× on the other 204 models and 2.10× on the hard group (68 of 106).
+The 38 timeouts cost 2280 s. Solved cases alone cost 1261.79 s against a
+1110.47 s budget. [All 102 traces and 190 proofs](results/certificates-f9e636f.csv)
+passed. Of the 290 retained witnesses, 288 were byte-identical. For both
+versions of Problem15_label58 and the new Problem15_label46, eight
+Certifaiger obligations were checked by SAT and the Transition miter was
+reduced to zero using independently checked truth tables.
+
+In the [alternating trials against 72a41af](results/closure-recheck-f9e636f-60.csv),
+Problem15_label46 and Problem17_label44 went from three timeouts each to
+three solves each, with medians of 31.01 and 34.30 s. Problem17_label44
+remains a timeout in the full run. Its separately generated proof passed
+the same nine checks. Problem05_label49+token_ring.06 finished in 55.84 s
+in the full run, then timed out in one repeat. Its median dropped from
+31.26 to 26.85 s. Problem15_label37 rose from 1.66 to 2.46 s and the 2024
+Problem15_label58 rose from 4.75 to 5.50 s. [cal86](results/recheck-f9e636f-60.csv)
+rose from 5.07 to 6.59 s against 036f363 but the median fell from 4.99
+to 4.21 s. Of the [10 slower cases](results/recheck-all-f9e636f-60.csv)
+against 036f363, seven had slower medians, totaling 0.041 s of excess.
