@@ -81,6 +81,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [f9e636f](results/all-f9e636f-60.csv) | 165 | 292 | 127 | 0 | 38 | 11104.69 | 3541.79 | 3.14× |
 | [10678a9](results/all-10678a9-60.csv) | 162 | 291 | 129 | 0 | 39 | 11173.41 | 3616.69 | 3.09× |
 | [4ebc070](results/all-4ebc070-60.csv) | 167 | 294 | 127 | 0 | 36 | 11004.46 | 3376.03 | 3.26× |
+| [71dc724](results/all-71dc724-60.csv) | 164 | 294 | 130 | 0 | 36 | 11135.04 | 3494.89 | 3.19× |
 
 ## Changes after the initial comparison
 
@@ -1667,3 +1668,33 @@ Problem17_label44 (34.94 → 28.43 s) and Problem15_label35 (15.86 → 10.16 s).
 The two Problem15_label58 medians fell from 4.66 to 4.19 s and from
 5.00 to 4.07 s. Problem05_label49+token_ring.06 also returned to the
 solved set at 32.46 s. Its difference proof does not use the new cache.
+
+## Aligned queue addresses (71dc724)
+
+[The full run](results/all-71dc724-60.csv) retained all 164 baseline solves.
+The 126 development cases sped up by 18.23×, the other 204 by 3.02×, and
+the 106 hard cases by 2.14× with 70 solved. The 36 timeouts cost 2160 s.
+Solved cases took 1334.89 s, already more than the 1113.50 s target.
+The [102 counterexamples and 192 proofs](results/certificates-71dc724.csv)
+passed the audit. The xepic_a18-p1 proof passed all nine checks, including
+an equivalence check for the transition relation.
+
+The address projection represents the upper part of the difference
+between two pointers by the number of occupied slots. It keeps the
+low two bits of both pointers and checks the lifted invariant at full
+width. Only xepic_a18-p1 matched the complete pattern. It took 18.67 s.
+In [alternating trials against 4ebc070](results/address-recheck-71dc724-60.csv)
+it went from three timeouts to a 12.12 s median. a16-p75 still timed out
+in every trial. a16-p32 rose from 2.33 to 2.38 s.
+
+Problem05_label49+token_ring.06 went from 32.46 s to timeout in the full
+run. The two normal configurations solved it in all three
+[paired repeats](results/history-recheck-71dc724-60.csv) with medians
+of 23.13 and 24.90 s. Disabling adaptation gave three timeouts.
+This model uses the difference proof, so the timing loss alone does
+not establish a cost of the queue projection.
+
+Of [15 cases slower than 036f363](results/recheck-all-71dc724-60.csv),
+six had higher medians on repetition. Their positive differences summed
+to 0.049 s, with loopv3 the largest at 0.019 s. The bakery.3 and cal86
+medians fell from 2.16 to 2.03 s and from 4.24 to 3.93 s.
