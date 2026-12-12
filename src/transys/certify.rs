@@ -106,51 +106,93 @@ impl BlCex {
         (self.input[0], self.state[0]) = (input, state);
     }
 
-    // A complete trace needs no SAT unrolling. Re-evaluate one step at a
-    // time and check the assigned values against every clause. If the CNF
-    // is not functional, a failed evaluation is inconclusive.
+    // All input and register values are supplied by the trace. Evaluate
+    // 64 time points in parallel, then check *every* original clause and
+    // every link between states. Failure remains inconclusive, e.g. for
+    // non-functional CNF where the proposed gate values may be wrong.
     pub(crate) fn replay_complete(&self, ts: &Transys, init: bool) -> Option<usize> {
         if self.input.is_empty() || self.input.len() != self.state.len() {
             return None;
         }
-        let mut values = vec![false; ts.rel.num_var()];
-        let bit = |values: &[bool], l: Lit| values[usize::from(l.var())] == l.polarity();
-        for (k, (state, input)) in self.state.iter().zip(&self.input).enumerate() {
-            if !state.iter().map(|l| l.var()).eq(ts.latch())
-                || !input.iter().map(|l| l.var()).eq(ts.input())
-            {
-                return None;
-            }
-            if k != 0 && state.iter().any(|&l| !bit(&values, ts.next(l))) {
-                return None;
-            }
-            for l in state.iter().chain(input.iter()) {
-                values[usize::from(l.var())] = l.polarity();
-            }
-            for (v, clauses) in ts.rel.iter().skip(1) {
-                if !clauses.is_empty() {
-                    let val = clauses.iter().any(|c| {
-                        c.as_slice().split_last().is_some_and(|(&out, args)| {
-                            out.polarity() && args.iter().all(|&l| !bit(&values, l))
-                        })
-                    });
-                    values[usize::from(v)] = val;
+        let mut values = vec![0u64; ts.rel.num_var()];
+        let read = |values: &[u64], l: Lit| {
+            let x = values[usize::from(l.var())];
+            if l.polarity() { x } else { !x }
+        };
+        let mut last = 0;
+        for start in (0..self.len()).step_by(64) {
+            let end = (start + 64).min(self.len());
+            let mask = u64::MAX >> (64 - (end - start));
+            last = 1u64 << (end - start - 1);
+            values.fill(0);
+            for k in start..end {
+                let (state, input) = (&self.state[k], &self.input[k]);
+                if !state.iter().map(|l| l.var()).eq(ts.latch())
+                    || !input.iter().map(|l| l.var()).eq(ts.input())
+                {
+                    return None;
+                }
+                for &l in state.iter().chain(input.iter()) {
+                    values[usize::from(l.var())] |= u64::from(l.polarity()) << (k - start);
                 }
             }
-            if (init
-                && k == 0
+            for (v, clauses) in ts.rel.iter().skip(1) {
+                if clauses.is_empty() {
+                    continue;
+                }
+                let mut out = 0;
+                for c in clauses {
+                    if let Some((&z, args)) = c.as_slice().split_last()
+                        && z.polarity()
+                    {
+                        out |= !args.iter().fold(0, |x, &l| x | read(&values, l));
+                    }
+                }
+                values[usize::from(v)] = out;
+            }
+            let bit = |l| read(&values, l);
+            if start == 0
+                && init
                 && ts
                     .init
                     .iter()
-                    .any(|(&v, &l)| bit(&values, v.lit()) != bit(&values, l)))
-                || !ts.constraint().all(|c| bit(&values, c))
-                || !ts.trans().all(|c| c.iter().any(|&l| bit(&values, l)))
-                || !state.iter().chain(input.iter()).all(|&l| bit(&values, l))
+                    .any(|(&v, &l)| (bit(v.lit()) ^ bit(l)) & 1 != 0)
+            {
+                return None;
+            }
+            if ts.constraint().any(|l| bit(l) & mask != mask)
+                || ts
+                    .trans()
+                    .any(|c| c.iter().fold(0, |x, &l| x | bit(l)) & mask != mask)
+            {
+                return None;
+            }
+            for k in start..end {
+                let lane = 1u64 << (k - start);
+                if self.state[k]
+                    .iter()
+                    .chain(self.input[k].iter())
+                    .any(|&l| bit(l) & lane == 0)
+                {
+                    return None;
+                }
+            }
+            // The last state in a batch also drives the first state of
+            // the next batch, even when that batch contains a single step.
+            for v in ts.latch() {
+                let l = v.lit();
+                if ((bit(ts.next(l)) << 1) ^ bit(l)) & mask & !1 != 0 {
+                    return None;
+                }
+            }
+            if end < self.len()
+                && (!self.state[end].iter().map(|l| l.var()).eq(ts.latch())
+                    || self.state[end].iter().any(|&l| bit(ts.next(l)) & last == 0))
             {
                 return None;
             }
         }
-        ts.bad.iter().position(|&l| bit(&values, l))
+        ts.bad.iter().position(|&l| read(&values, l) & last != 0)
     }
 
     pub fn exact_state(&mut self, ts: &Transys, init: bool) {
@@ -397,5 +439,50 @@ impl Restore {
                 .collect();
         }
         res
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replay_checks_partial_batches_boundaries_and_the_final_property() {
+        let mut ts = Transys::new();
+        let pulse = ts.new_var();
+        ts.add_input(pulse);
+        let enable = ts.new_var();
+        ts.add_input(enable);
+        let x = ts.new_var();
+        ts.add_latch(x, Some(Lit::FALSE), !x.lit());
+        ts.constraint.push(enable.lit());
+        ts.bad.push(ts.rel.new_and([pulse.lit(), x.lit()]));
+        ts.bad.push(ts.rel.new_and([pulse.lit(), !x.lit()]));
+        let trace = |len: usize, invert_from: usize, disabled: usize| {
+            let mut path = BlCex::new();
+            for k in 0..len {
+                path.state.push(LitVec::from(
+                    x.lit().not_if((k % 2 == 0) ^ (k >= invert_from)),
+                ));
+                path.input.push(LitVec::from([
+                    pulse.lit().not_if(k + 1 != len),
+                    enable.lit().not_if(k == disabled),
+                ]));
+            }
+            path
+        };
+        for n in [1, 2, 63, 64, 65, 127, 128, 129, 150] {
+            let valid = trace(n, n, n);
+            assert_eq!(valid.replay_complete(&ts, true), Some(n % 2));
+            let inverted = trace(n, 0, n);
+            assert_eq!(inverted.replay_complete(&ts, false), Some(1 - n % 2));
+            assert_eq!(inverted.replay_complete(&ts, true), None);
+            for k in [0, 1, 62, 63, 64, 65, 127, 128, n - 1] {
+                if k < n {
+                    assert_eq!(trace(n, k, n).replay_complete(&ts, true), None);
+                    assert_eq!(trace(n, n, k).replay_complete(&ts, true), None);
+                }
+            }
+        }
     }
 }
