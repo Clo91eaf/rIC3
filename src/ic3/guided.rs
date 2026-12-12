@@ -229,6 +229,75 @@ fn validate(ts: &Transys, nodes: &[Node], mut id: usize) -> Option<BlCex> {
 }
 
 fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<BlCex> {
+    explore_word(ts, valid, 1, 0, interrupted)
+}
+
+// Some compositions use the first word to enter one of two programs.
+// Test both choices, then look for a different word which determines
+// all register drivers on the first loop iteration.
+fn dispatch(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<BlCex> {
+    if ts.input.len() < 64 || stop() {
+        return None;
+    }
+    let mut p = Prop::new(ts);
+    let mut step = |state: &LitVec, offset: usize, x: u32| -> Option<(LitVec, usize)> {
+        p.reset();
+        for &l in state.iter() {
+            p.set(l);
+        }
+        for (i, v) in ts.input[offset..offset + 32].iter().enumerate() {
+            p.set(v.lit().not_if(x & (1 << (31 - i)) == 0));
+        }
+        if !p.force(valid) || !p.propagate() {
+            return None;
+        }
+        let mut missing = 0;
+        let next = ts
+            .latch()
+            .map(|v| {
+                let a = p.get(ts.next(v.lit()));
+                missing += usize::from(a == 0);
+                v.lit().not_if(a <= 0)
+            })
+            .collect();
+        Some((next, missing))
+    };
+    let initial = ts
+        .latch()
+        .map(|v| {
+            v.lit()
+                .not_if(!ts.init(v).and_then(|l| l.try_constant()).unwrap_or(false))
+        })
+        .collect();
+    let (entry, _) = step(&initial, 0, 1)?;
+    let (left, _) = step(&entry, 0, 1)?;
+    let (right, _) = step(&entry, 0, 0)?;
+    if left.iter().take(8).eq(right.iter().take(8)) {
+        return None;
+    }
+    for (start, state) in [(1, left), (0, right)] {
+        for offset in (32..=ts.input.len() - 32).step_by(32).take(32) {
+            if stop() {
+                return None;
+            }
+            if step(&state, offset, 1).is_some_and(|(_, unknown)| unknown == 0)
+                && step(&state, offset, 2).is_some_and(|(_, unknown)| unknown == 0)
+            {
+                log::debug!("IC3 selected loop input word {}", offset / 32);
+                return explore_word(ts, valid, start, offset, stop);
+            }
+        }
+    }
+    None
+}
+
+fn explore_word(
+    ts: &Transys,
+    valid: Lit,
+    start_word: u32,
+    offset: usize,
+    interrupted: impl Fn() -> bool,
+) -> Option<BlCex> {
     let mut p = Prop::new(ts);
     let initial: LitVec = ts
         .latch()
@@ -246,9 +315,9 @@ fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<B
     let mut queue = VecDeque::from([(0, 0)]);
     let mut seen = GHashSet::new();
     // Spend the first two steps entering the loop, then branch on
-    // small positive values for the first input word. Unassigned bits
+    // small positive values for the selected input word. Unassigned bits
     // default to zero. No inferred value is passed on to IC3.
-    let mut budget = 2048;
+    let mut budget = if offset == 0 { 2048 } else { 4096 };
     while let Some((parent, depth)) = queue.pop_front() {
         if depth > 24 {
             return None;
@@ -263,7 +332,8 @@ fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<B
         for &l in nodes[parent].state.iter() {
             p.set(l);
         }
-        for v in ts.input().take(29) {
+        let word = if depth < 2 { 0 } else { offset };
+        for v in ts.input().skip(word).take(29) {
             p.set(!v.lit());
         }
         if !p.force(valid) || !p.propagate() {
@@ -271,13 +341,14 @@ fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<B
         }
         let start = p.changed.len();
         let pending = p.pending.clone();
-        'candidate: for x in 1u32..=if depth < 2 { 1 } else { 6 } {
+        let start_value = if depth == 1 { start_word } else { 1 };
+        'candidate: for x in start_value..=if depth < 2 { start_value } else { 6 } {
             if interrupted() || budget == 0 {
                 return None;
             }
             budget -= 1;
             p.rewind(start, &pending);
-            for (i, v) in ts.input().take(32).enumerate().skip(29) {
+            for (i, v) in ts.input().skip(word).take(32).enumerate().skip(29) {
                 let l = v.lit().not_if(x & (1u32 << (31 - i)) == 0);
                 match p.get(l) {
                     -1 => continue 'candidate,
@@ -516,8 +587,11 @@ impl Engine for Deferred {
             let now = Instant::now();
             let interrupted = || self.ctrl.is_terminated() || cfg.time_limit_hit(now);
             let result = match probe {
-                Probe::Valid(valid) => explore(&ts, valid, interrupted),
-                Probe::Slice(valid) => slice::search(&ts, valid, interrupted),
+                Probe::Valid(valid) => {
+                    dispatch(&ts, valid, interrupted).or_else(|| explore(&ts, valid, interrupted))
+                }
+                Probe::Slice(valid) => slice::search(&ts, valid, interrupted)
+                    .or_else(|| dispatch(&ts, valid, interrupted)),
                 Probe::Shallow => shallow(&ts, interrupted),
             };
             if let Some(trace) = result {
@@ -576,6 +650,33 @@ mod tests {
         ts.add_latch(x, Some(Lit::FALSE), choice.lit());
         ts.bad.push(x.lit());
         (ts, valid)
+    }
+
+    #[test]
+    fn switch_to_the_input_word_that_drives_the_loop() {
+        let mut ts = Transys::new();
+        for _ in 0..64 {
+            let i = ts.new_var();
+            ts.add_input(i);
+        }
+        let choice = ts.input[31].lit();
+        let data = ts.input[63].lit();
+        let reset = ts.new_var();
+        let armed = ts.new_var();
+        let x = ts.new_var();
+        let y = ts.new_var();
+        ts.add_latch(reset, Some(Lit::FALSE), Lit::TRUE);
+        ts.add_latch(armed, Some(Lit::FALSE), reset.lit());
+        ts.add_latch(x, Some(Lit::FALSE), choice);
+        ts.add_latch(y, Some(Lit::FALSE), data);
+        let valid = ts.rel.new_or([!armed.lit(), !choice]);
+        ts.bad.push(y.lit());
+        assert!(dispatch(&ts, valid, || true).is_none());
+        let path = dispatch(&ts, valid, || false).unwrap();
+        assert_eq!(path.len(), 4);
+        assert_eq!(path.replay_complete(&ts, true), Some(0));
+        ts.constraint.push(!data);
+        assert!(dispatch(&ts, valid, || false).is_none());
     }
 
     #[test]
