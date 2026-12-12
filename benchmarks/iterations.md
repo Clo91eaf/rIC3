@@ -26,6 +26,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [df42786](results/all-df42786-60.csv) | 161 | 238 | 77 | 0 | 92 | 11175.96 | 6408.02 | 1.74× |
 | [d2bb893](results/all-d2bb893-60.csv) | 161 | 240 | 79 | 0 | 90 | 11284.07 | 6429.26 | 1.76× |
 | [9e426b2](results/all-9e426b2-60.csv) | 163 | 243 | 80 | 0 | 87 | 11158.93 | 6279.41 | 1.78× |
+| [fd250e7](results/all-fd250e7-60.csv) | 161 | 244 | 83 | 0 | 86 | 11311.90 | 6319.87 | 1.79× |
 
 ## Changes after the initial comparison
 
@@ -425,3 +426,23 @@ Thirty-four common solves slowed down. All [four flagged cases](results/recheck-
 solved in three repeats. Median paired times in seconds were 11.74 and
 13.46 for cal135, 3.79 and 3.80 for dualflexpress p133, 5.88 and 5.54
 for a19-p13, and 1.00 and 1.28 for minepump spec3 product38.
+
+
+### Closing a projected set of valid states
+
+`fd250e7` propagates reset assignments and enumerates successors of a
+partially specified entry state with SAT. It checks initiation, safety and
+closure, including re-entry from invalid states. The new solve was
+`elevator_spec2_product25`. All 243 previous solves were retained.
+The [certificate audit](results/certificates-fd250e7.csv) covers 94 SAT
+and 150 UNSAT witnesses. The four speedups were 12.15×, 3.49×, 1.42× and
+1.15×. The last two groups gained 19 and 8 solves over baseline.
+The candidate total increased by 40.46 s while the paired baseline rose
+by 152.97 s. The change in the ratio alone is too small to establish
+a runtime improvement over `9e426b2`.
+
+Twenty-seven common solves were slower. Only p581 crossed the repeat
+threshold at 42.92 and 54.48 s. Its [repeat medians](results/recheck-fd250e7-60.csv)
+were 49.42, 47.57 and 57.07 s for baseline, adaptive and adaptation off.
+The last configuration timed out once. The observed spread and the
+previous repeats warrant continuing to track p581.
