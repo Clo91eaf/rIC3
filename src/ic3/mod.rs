@@ -25,6 +25,7 @@ use utils::Statistic;
 mod activity;
 mod auxv;
 mod block;
+mod cycle;
 mod explicit;
 mod frame;
 mod induction;
@@ -196,7 +197,14 @@ impl IC3Config {
         // fan-in into very long clauses on wide, sparsely constrained state.
         if latches >= 1024 && inputs * 32 < latches && constraints > 0 && constraints * 64 < latches
         {
-            self.preproc.bve = false;
+            // In large arrays with very little logic per bit the cone of
+            // influence can remove most of the array before elimination.
+            if inputs >= 128 && ts.rel.num_var() < 3 * latches {
+                self.inn = true;
+                self.ctg_max = 1;
+            } else {
+                self.preproc.bve = false;
+            }
         }
         if self.inn
             || self.abs_cst
@@ -299,8 +307,11 @@ impl IC3 {
         cfg.preproc.preproc = retry.is_some();
         cfg.preproc.scorr = matches!(retry, Some(Retry::Scorr));
         cfg.preproc.frts = false;
-        cfg.ctg = matches!(retry, None | Some(Retry::Scorr));
         cfg.inn = matches!(retry, Some(Retry::InternalThenScorr));
+        cfg.ctg = cfg.inn || matches!(retry, None | Some(Retry::Scorr));
+        // For internal gates, one blocked CTG can justify many latch bits.
+        // Keep the recursion shallow before falling back to scorr.
+        cfg.ctg_max = if cfg.inn { 1 } else { 3 };
         cfg.abs_trans = false;
         cfg.abs_cst = false;
         cfg.dynamic = false;
@@ -313,8 +324,7 @@ impl IC3 {
         std::mem::swap(&mut fresh.base, &mut self.base);
         std::mem::swap(&mut fresh.statistic, &mut self.statistic);
         let budget = match retry {
-            Some(Retry::InternalThenScorr) => Some(1024),
-            Some(Retry::BasicThenScorr) => Some(2560),
+            Some(Retry::InternalThenScorr | Retry::BasicThenScorr) => Some(2560),
             _ => None,
         };
         fresh.retry = budget.map(|n| (fresh.statistic.num_mic + n, Retry::Scorr));
@@ -525,6 +535,7 @@ impl Engine for IC3 {
         self.extend();
         if let Some(trace) = self
             .explicit_cex()
+            .or_else(|| self.cycle_cex())
             .or_else(|| self.simulate_cex())
             .or_else(|| self.probe_words())
             .or_else(|| {

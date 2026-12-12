@@ -256,10 +256,12 @@ fn strategy_changes_preserve_progress_and_control() {
     engine.statistic.num_mic = 100;
     assert_eq!(engine.complete_depth(1), None);
     engine.restart_concrete();
-    assert!(engine.cfg.inn && !engine.cfg.ctg && !engine.cfg.preproc.scorr);
-    assert!(matches!(engine.retry, Some((1124, Retry::Scorr))));
+    assert!(engine.cfg.inn && engine.cfg.ctg && !engine.cfg.preproc.scorr);
+    assert_eq!(engine.cfg.ctg_max, 1);
+    assert!(matches!(engine.retry, Some((2660, Retry::Scorr))));
     engine.restart_concrete();
     assert!(!engine.cfg.inn && engine.cfg.ctg && engine.cfg.preproc.scorr);
+    assert_eq!(engine.cfg.ctg_max, 3);
     assert!(engine.retry.is_none());
     assert!(Arc::ptr_eq(&control, &engine.ctrl));
     assert_eq!(engine.completed_depth, Some(1));

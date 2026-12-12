@@ -38,7 +38,7 @@ pub(super) fn evaluate<T: Copy + Default + BitOrAssign + Not<Output = T>>(
     }
 }
 
-struct Simulation<'a> {
+pub(super) struct Simulation<'a> {
     ts: &'a Transys,
     control: Vec<Gate<'a>>,
     rest: Vec<Gate<'a>>,
@@ -48,7 +48,7 @@ struct Simulation<'a> {
 }
 
 impl<'a> Simulation<'a> {
-    fn new(ts: &'a Transys) -> Self {
+    pub(super) fn new(ts: &'a Transys) -> Self {
         // Only re-evaluate the combinational cone of the constraints when
         // replacing illegal input vectors. The state is held fixed.
         let mut cone = vec![false; ts.rel.num_var()];
@@ -92,7 +92,7 @@ impl<'a> Simulation<'a> {
             .fold(!0, |mask, c| mask & read(values, c))
     }
 
-    fn replay(&self, initial: &[u64], history: &[Vec<u64>], lane: u64) -> Option<BlCex> {
+    pub(super) fn replay(&self, initial: &[u64], history: &[Vec<u64>], lane: u64) -> Option<BlCex> {
         let mut trace = BlCex::new();
         let mut values = vec![0; self.ts.rel.num_var()];
         let mut state = initial.to_vec();
