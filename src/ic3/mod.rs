@@ -184,6 +184,11 @@ impl IC3Config {
                 // Keep CTG for substantial state cones. Removing it can
                 // replace a few expensive steps with many weaker lemmas.
                 self.ctg = inputs <= 2 * latches;
+                // When a small fully initialized machine has as many
+                // inputs as latches, keep internal-signal cubes cheap.
+                if inputs >= latches && ts.init.len() == latches && ts.rel.num_var() <= 4096 {
+                    self.ctg_max = 1;
+                }
             } else if ts.init.len() * 8 < latches || (latches <= 128 && ts.init.len() * 2 < latches)
             {
                 // With a weak initial condition we have fewer literals to keep
@@ -192,7 +197,10 @@ impl IC3Config {
                 self.ctg_max = 5;
                 self.drop_po = false;
             }
-        } else if constraints * 16 > latches {
+        } else if constraints * 16 > latches
+            // Avoid paying the refinement cost on small input-heavy cones.
+            && !(ts.rel.num_var() <= 1024 && inputs * 5 >= 2 * latches)
+        {
             self.abs_cst = true;
             self.abs_trans = true;
             self.dynamic = true;
@@ -309,6 +317,10 @@ pub struct IC3 {
 }
 
 impl IC3 {
+    fn deep_stall(&self, recent: usize) -> bool {
+        self.level() >= 12 && recent >= 4096 && recent >= self.statistic.num_down.div_ceil(2)
+    }
+
     // A stall on a single deep frame is unlikely to improve by adding
     // internal gates. Move straight to sequential correspondence there.
     // For less concentrated work, try a short concrete lookahead before
@@ -318,13 +330,11 @@ impl IC3 {
             return None;
         };
         let recent = self.statistic.num_down - self.down_at_extend;
-        if recent < 4096 || self.level() < 8 {
+        if self.deep_stall(recent) {
+            self.retry = Some((budget, Retry::Scorr));
             return None;
         }
-        if recent >= self.statistic.num_down.div_ceil(2) {
-            if self.level() >= 12 {
-                self.retry = Some((budget, Retry::Scorr));
-            }
+        if recent < 4096 || self.level() < 8 || recent >= self.statistic.num_down.div_ceil(2) {
             return None;
         }
         let depth = self.level() + 6;
@@ -672,6 +682,12 @@ impl Engine for IC3 {
             let depth = self.level() + usize::from(self.predprop.is_some());
             if self.complete_depth(depth).is_some() {
                 return self.finish_checking();
+            }
+            if let Some(trace) = self.probe_pipeline(depth) {
+                let end = trace.len() - 1;
+                info!("IC3 replayed a pipeline trace at depth {end}");
+                self.simulated = Some(trace);
+                return self.finish_with_result(McResult::SAT(end));
             }
             if let Some(result) = self.try_induction(depth) {
                 return self.finish_with_result(result);

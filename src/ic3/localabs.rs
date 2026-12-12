@@ -432,6 +432,27 @@ impl IC3 {
         self.search_cone((**ts).clone(), 8, None)
     }
 
+    // Deep pipelines can advance dozens of frames before the first
+    // difficult block. Only unroll a large cone after a long safe prefix.
+    pub(super) fn probe_pipeline(&self, depth: usize) -> Option<BlCex> {
+        if depth != 32
+            || !self.cfg.adaptive
+            || self.cfg.inn
+            || self.ts.constraint.is_empty()
+            || self.ts.latch.len() < 8192
+            || self.ts.input.len() * 4 >= self.ts.latch.len()
+            || self.ots.init.values().any(|l| l.try_constant().is_none())
+            || self.is_interrupted()
+        {
+            return None;
+        }
+        let target = depth + depth / 4 + 1;
+        if self.ts.rel.num_var() > 4_000_000 / (target + 1) {
+            return None;
+        }
+        self.search_cone((*self.ts).clone(), target, None)
+    }
+
     pub(super) fn wide_lookahead(&self, ts: Transys, depth: usize) -> Option<BlCex> {
         use rand::{RngExt, SeedableRng, rngs::StdRng};
         self.search_cone(

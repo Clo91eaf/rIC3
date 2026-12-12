@@ -88,9 +88,11 @@ impl IC3 {
             }
             // A single frame can consume most of the retry on wide cubes.
             // Bound the total literal deletion attempts since the last extension.
-            if self.retry.is_some_and(|(at, _)| {
+            if self.retry.is_some_and(|(at, kind)| {
+                let recent = self.statistic.num_down - self.down_at_extend;
                 self.statistic.num_mic >= at
-                    || (self.cfg.inn && self.statistic.num_down - self.down_at_extend >= 8192)
+                    || (self.cfg.inn && recent >= 8192)
+                    || (matches!(kind, super::Retry::InternalThenScorr) && self.deep_stall(recent))
             }) {
                 return BlockResult::Restart;
             }
