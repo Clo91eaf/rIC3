@@ -59,6 +59,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [0a8acff](results/all-0a8acff-60.csv) | 162 | 273 | 111 | 0 | 57 | 11245.71 | 4539.83 | 2.48× |
 | [26129c8](results/all-26129c8-60.csv) | 162 | 274 | 112 | 0 | 56 | 11198.89 | 4464.81 | 2.51× |
 | [60dcd3c](results/all-60dcd3c-60.csv) | 164 | 275 | 111 | 0 | 55 | 11144.09 | 4301.48 | 2.59× |
+| [6151a96](results/all-6151a96-60.csv) | 163 | 274 | 111 | 0 | 56 | 11134.90 | 4289.27 | 2.60× |
 
 ## Changes after the initial comparison
 
@@ -1139,3 +1140,25 @@ minepump spec2 product25 regression from 0.358 to 0.612 s.
 gave nine higher medians, with positive differences totaling 0.361 s.
 The same minepump model rose from 0.369 to 0.619 s and took 0.365 s
 with adaptation disabled. The 55 timeouts alone cost 3300 s.
+
+
+## Sampling changes in the register projection
+
+`6151a96` proves that inactive steps leave the retained registers
+unchanged. An 18-sample window covers arbitrary starts as well as all
+short initial prefixes. The [certificate audit](results/certificates-6151a96.csv)
+covers 101 SAT and 173 UNSAT results. The two hardest groups gained 29
+and 25 solves with speedups of 1.99× and 1.64×. fastfir p45 finished in
+28.09 s. p10 still timed out.
+
+Compared with 60dcd3c, Problem19_label01 and p568 timed out. All three
+[paired repeats](results/history-recheck-6151a96-60.csv) solved both
+with 6151a96. Problem19_label01 had medians of 36.54 and 34.51 s.
+p568 had medians of 41.12 and 42.07 s, including one 60dcd3c timeout.
+Disabling adaptation timed out in all six runs.
+
+The [threshold repeats](results/recheck-6151a96-60.csv) did not
+reproduce the slowdowns on cal86 or p567. Among
+[all 25 slower cases](results/recheck-all-6151a96-60.csv), twelve
+had higher medians, totaling 0.378 s of positive differences.
+minepump spec2 product25 accounted for 0.273 s.
