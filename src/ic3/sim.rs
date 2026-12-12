@@ -86,6 +86,139 @@ impl<'a> Simulation<'a> {
         }
     }
 
+    // A constraint on today's registers may forbid almost every random
+    // input from yesterday. Evaluate those constraints with the proposed
+    // next values before spending a full simulation step on any lane.
+    fn lookahead(
+        &self,
+        initial: &[u64],
+        rng: &mut SmallRng,
+        mut stopped: impl FnMut() -> bool,
+    ) -> Option<BlCex> {
+        let ts = self.ts;
+        if self.control.len() > 256 || ts.constraint.len() > 32 {
+            return None;
+        }
+        // Mark state-only gates in topological order. Only these
+        // constraints can be evaluated without guessing another input.
+        let mut state_only = vec![false; ts.rel.num_var()];
+        state_only[0] = true;
+        for v in ts.latch() {
+            state_only[usize::from(v)] = true;
+        }
+        for &(v, _) in &self.control {
+            state_only[usize::from(v)] = ts.rel.dep(v).iter().all(|&x| state_only[usize::from(x)]);
+        }
+        let guards = ts
+            .constraint()
+            .filter(|c| state_only[usize::from(c.var())])
+            .collect::<Vec<_>>();
+        if guards.is_empty() {
+            return None;
+        }
+        let mut stack: Vec<_> = guards.iter().map(|c| c.var()).collect();
+        let mut needed = vec![false; ts.rel.num_var()];
+        while let Some(v) = stack.pop() {
+            if !std::mem::replace(&mut needed[usize::from(v)], true) {
+                stack.extend(ts.rel.dep(v));
+            }
+        }
+        let guards_logic = self
+            .control
+            .iter()
+            .copied()
+            .filter(|&(v, _)| needed[usize::from(v)])
+            .collect::<Vec<_>>();
+        let updates = ts
+            .latch()
+            .filter(|&v| needed[usize::from(v)])
+            .map(|v| (usize::from(v), ts.next(v.lit())))
+            .collect::<Vec<_>>();
+        // Include the fan-in of the next-state assignments feeding
+        // these guards. Stop if this would pull in a wide datapath.
+        let mut cone = self.cone.clone();
+        stack.extend(updates.iter().map(|(_, x)| x.var()));
+        let mut budget = 1024usize;
+        while let Some(v) = stack.pop() {
+            if !std::mem::replace(&mut cone[usize::from(v)], true) {
+                budget = budget.checked_sub(1)?;
+                stack.extend(ts.rel.dep(v));
+            }
+        }
+        let inputs = ts
+            .input()
+            .filter(|&i| cone[usize::from(i)])
+            .collect::<Vec<_>>();
+        if inputs.len() <= self.control_inputs.len() || inputs.len() > 128 {
+            return None;
+        }
+        let extra = self
+            .rest
+            .iter()
+            .copied()
+            .filter(|&(v, _)| cone[usize::from(v)])
+            .collect::<Vec<_>>();
+        let mut state = initial.to_vec();
+        let mut values = vec![0; ts.rel.num_var()];
+        let mut future = vec![0; ts.rel.num_var()];
+        let mut history = Vec::new();
+        let mut alive = u64::MAX;
+        for _ in 0..32 {
+            for (&v, &x) in ts.latch.iter().zip(&state) {
+                values[usize::from(v)] = x;
+            }
+            for i in ts.input() {
+                values[usize::from(i)] = rng.random();
+            }
+            let mut retry = alive;
+            // Keep sampling cheap by leaving the datapath untouched.
+            // Mix sparse values with uniform values so that a large
+            // don't-care region doesn't crowd out sparse control codes.
+            for attempt in 0usize..4096 {
+                if attempt.is_multiple_of(256) && stopped() {
+                    return None;
+                }
+                if attempt != 0 {
+                    for &i in &inputs {
+                        let word = &mut values[usize::from(i)];
+                        let mut fresh = rng.random::<u64>();
+                        if !attempt.is_multiple_of(4) {
+                            fresh &= rng.random::<u64>();
+                        }
+                        *word = (*word & !retry) | (fresh & retry);
+                    }
+                }
+                evaluate(&self.control, &mut values);
+                evaluate(&extra, &mut values);
+                for &(index, next) in &updates {
+                    future[index] = read(&values, next);
+                }
+                evaluate(&guards_logic, &mut future);
+                let valid = guards
+                    .iter()
+                    .fold(self.valid(&values), |mask, &c| mask & read(&future, c));
+                retry = alive & !valid;
+                if retry == 0 {
+                    break;
+                }
+            }
+            alive &= !retry;
+            if alive == 0 {
+                return None;
+            }
+            evaluate(&self.rest, &mut values);
+            history.push(ts.input().map(|v| values[usize::from(v)]).collect());
+            let hit = alive & read(&values, ts.bad[0]);
+            if hit != 0 {
+                return self.replay(initial, &history, 1 << hit.trailing_zeros());
+            }
+            for (word, &next) in state.iter_mut().zip(&self.next) {
+                *word = read(&values, next);
+            }
+        }
+        None
+    }
+
     fn valid(&self, values: &[u64]) -> u64 {
         self.ts
             .constraint()
@@ -260,7 +393,7 @@ impl IC3 {
                 }
             }
         }
-        None
+        sim.lookahead(&initial, &mut rng, || self.is_interrupted())
     }
 }
 
@@ -415,4 +548,45 @@ fn search_free_bits_for_a_long_run_then_replay() {
     assert_eq!(trace.replay_complete(&ts, true), Some(0));
     ts.next.insert(stages[1].var(), free[0]);
     assert_eq!(shift_monitor(&ts), None);
+}
+
+#[cfg(test)]
+#[test]
+fn sample_inputs_for_delayed_constraints() {
+    let mut ts = Transys::new();
+    let enable = ts.new_var();
+    ts.add_input(enable);
+    ts.constraint.push(enable.lit());
+    let inputs = (0..8)
+        .map(|_| {
+            let i = ts.new_var();
+            ts.add_input(i);
+            i.lit()
+        })
+        .collect::<Vec<_>>();
+    let high = ts.rel.new_and(inputs[..4].iter().copied());
+    let low = ts.rel.new_and(inputs[4..].iter().map(|&x| !x));
+    let a = ts.new_var();
+    let b = ts.new_var();
+    ts.add_latch(a, Some(Lit::TRUE), high);
+    ts.add_latch(b, Some(Lit::FALSE), !low);
+    let guard = ts.rel.new_and([a.lit(), !b.lit()]);
+    ts.constraint.push(guard);
+    let mut last = enable.lit();
+    for _ in 0..12 {
+        let stage = ts.new_var();
+        ts.add_latch(stage, Some(Lit::FALSE), last);
+        last = stage.lit();
+    }
+    ts.bad.push(last);
+    let mut initial = vec![0; ts.latch.len()];
+    initial[0] = !0;
+    let mut rng = SmallRng::seed_from_u64(29);
+    let sim = Simulation::new(&ts);
+    let trace = sim.lookahead(&initial, &mut rng, || false).unwrap();
+    assert_eq!(trace.len(), 13);
+    assert_eq!(trace.replay_complete(&ts, true), Some(0));
+    assert!(sim.lookahead(&initial, &mut rng, || true).is_none());
+    initial[0] = 0;
+    assert!(sim.lookahead(&initial, &mut rng, || false).is_none());
 }
