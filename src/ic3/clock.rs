@@ -8,7 +8,7 @@ use crate::{
     transys::{Transys, TransysIf, certify::Restore, unroll::TransysUnroll},
 };
 use cadical::CaDiCaL;
-use logicrs::{Lit, LitVec, LitVvec, Var, VarLMap, VarSymbols, satif::Satif};
+use logicrs::{Lit, LitVec, LitVvec, Var, VarLMap, VarSymbols, VarVMap, satif::Satif};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(super) enum Schedule {
@@ -105,6 +105,30 @@ fn paired(ts: &Transys, phase: Lit) -> Option<Transys> {
     Some(w)
 }
 
+// A signal can become state-only after substituting the clock inputs.
+// Copy its specialized definition, never the original gate at that index.
+// Only leaves that denote real registers or constants may survive.
+fn state_predicates(ts: &Transys, paired: &Transys, cubes: &mut [LitVec]) -> Option<Transys> {
+    let mut map = VarVMap::new_self_map(Var::CONST);
+    for v in ts.latch() {
+        map.insert(v, v);
+    }
+    let roots = cubes.iter().flat_map(|q| q.iter().map(|l| l.var()));
+    for v in paired.rel.fanins(roots) {
+        if paired.rel.is_leaf(v) && map.get(&v).is_none() {
+            return None;
+        }
+    }
+    let mut extended = ts.clone();
+    for q in cubes {
+        for l in q.iter_mut() {
+            extended.rel.migrate(&paired.rel, l.var(), &mut map);
+            *l = map.lit_map(*l)?;
+        }
+    }
+    Some(extended)
+}
+
 // A cube is forbidden at every even state. Check initial exclusion,
 // safety of both steps, and closure for each forbidden cube. Variables
 // in the SAT instance are allocated only for the cones being checked.
@@ -113,14 +137,51 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
     for v in ts.latch() {
         latch[usize::from(v)] = true;
     }
-    for cube in cubes {
-        if cube.iter().any(|&l| !latch[idx(l)])
-            || !cube
-                .iter()
-                .any(|l| ts.init(l.var()) == Some(Lit::constant(!l.polarity())))
-        {
-            return None;
+    let mut support = Vec::new();
+    let mut gates = Vec::new();
+    for q in cubes {
+        for &l in q.iter() {
+            if latch[idx(l)] {
+                support.push(l.var());
+            } else {
+                gates.push(l.var());
+            }
         }
+    }
+    if !gates.is_empty() {
+        // Check initial exclusion without assuming any environment input.
+        let cone = ts.rel.fanins(gates.drain(..));
+        let mut initial = CaDiCaL::new();
+        initial.new_var_to(ts.max_var());
+        initial.add_clause(&[Lit::TRUE]);
+        for v in cone {
+            if latch[usize::from(v)] {
+                support.push(v);
+            } else if !v.is_constant() {
+                if ts.rel.is_leaf(v) {
+                    return None;
+                }
+                gates.push(v);
+                for c in &ts.rel[v] {
+                    initial.add_clause(c);
+                }
+            }
+        }
+        for v in ts.latch() {
+            if let Some(l) = ts.init(v) {
+                initial.add_clause(&[v.lit().not_if(!l.try_constant()?)]);
+            }
+        }
+        for q in cubes {
+            if stop() || initial.solve_limited(q, 100_000)? {
+                return None;
+            }
+        }
+    } else if cubes.iter().any(|q| {
+        !q.iter()
+            .any(|l| ts.init(l.var()) == Some(Lit::constant(!l.polarity())))
+    }) {
+        return None;
     }
     let mut u = TransysUnroll::new(ts);
     u.unroll_to(2);
@@ -141,6 +202,16 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
         clause.extend(q.iter().map(|l| remap(!*l, &mut solver)));
         solver.add_clause(&clause);
     }
+    // Ground every derived predicate in the starting and ending registers.
+    for v in gates {
+        for c in &ts.rel[v] {
+            for k in [0, 2] {
+                clause.clear();
+                clause.extend(c.iter().map(|&x| remap(u.lit_next(x, k), &mut solver)));
+                solver.add_clause(&clause);
+            }
+        }
+    }
     let mut stack = vec![];
     for k in 0..2 {
         for l in ts.constraint() {
@@ -150,9 +221,7 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
         }
         stack.push((k, ts.bad[0].var()));
         if k == 1 {
-            for q in cubes {
-                stack.extend(q.iter().map(|&l| (k, ts.next(l).var())));
-            }
+            stack.extend(support.iter().map(|&v| (k, ts.next(v.lit()).var())));
         }
         while let Some((n, v)) = stack.pop() {
             if std::mem::replace(&mut seen[ts.rel.num_var() * n + usize::from(v)], true) {
@@ -197,12 +266,16 @@ impl IC3 {
         cfg.preproc.scorr = false;
         cfg.preproc.frts = false;
         // Try a different generalization policy after a stalled search.
-        // Keep the dynamic policy for very large arrays or input buses,
-        // where recursive CTG queries tend to be more expensive.
-        let diversify = self.cfg.adaptive && ts.latch.len() < 65536 && ts.input.len() < 1024;
-        cfg.dynamic = !diversify;
+        // Fixing the clock can turn shared input logic into state-only
+        // signals. On large arrays and wide buses learn directly over them.
+        let internal = ts.input.len() >= 1024
+            || (ts.latch.len() >= 65536 && ts.input.len() * 32 < ts.latch.len());
+        let diversify = self.cfg.adaptive && !internal;
+        cfg.inn = internal;
+        cfg.ctg = !internal;
+        cfg.dynamic = !diversify && !internal;
         cfg.mab = diversify;
-        cfg.drop_po = false;
+        cfg.drop_po = internal;
         cfg.rseed = self.cfg.rseed;
         cfg.time_limit = Some(self.cfg.time_limit.map_or(90, |t| {
             t.saturating_sub(self.statistic.time.time().as_secs())
@@ -218,9 +291,19 @@ impl IC3 {
             return None;
         }
         let mut cubes = inner.invariant();
+        let extended = if internal {
+            Some(state_predicates(ts, &inner.ots, &mut cubes)?)
+        } else {
+            None
+        };
         drop(inner);
         cubes.push(LitVec::from(!phase));
-        validate(ts, &cubes, || self.is_interrupted())?;
+        validate(extended.as_ref().unwrap_or(ts), &cubes, || {
+            self.is_interrupted()
+        })?;
+        if let Some(extended) = extended {
+            self.ots = extended;
+        }
         log::info!(
             "IC3 verified {} clauses across a two-step clock cycle",
             cubes.len()
@@ -296,6 +379,34 @@ mod tests {
         ts.bad[0] = !input.lit();
         ts.constraint.push(!c.lit());
         assert!(validate(&ts, &inv, || false).is_none());
+    }
+
+    #[test]
+    fn specialized_predicates_require_state_only_support_and_two_step_closure() {
+        let mut ts = Transys::new();
+        let i = ts.new_var();
+        ts.add_input(i);
+        let x = ts.new_var();
+        let y = ts.new_var();
+        ts.add_latch(x, Some(Lit::FALSE), !x.lit());
+        ts.add_latch(y, Some(Lit::FALSE), !y.lit());
+        let mut paired = ts.clone();
+        let gate = paired.rel.new_xor(x.lit(), y.lit());
+        let input_gate = ts.rel.new_xor(i.lit(), y.lit());
+        assert_eq!(gate.var(), input_gate.var());
+        ts.bad.push(ts.rel.new_xor(x.lit(), y.lit()));
+        let mut inv = [LitVec::from(gate)];
+        let mut extended = state_predicates(&ts, &paired, &mut inv).unwrap();
+        assert_ne!(inv[0][0].var(), gate.var());
+        assert_eq!(validate(&extended, &inv, || false), Some(()));
+        let mut invalid = [LitVec::from(input_gate)];
+        assert!(state_predicates(&ts, &ts, &mut invalid).is_none());
+        assert!(validate(&ts, &invalid, || false).is_none());
+        extended.bad[0] = Lit::FALSE;
+        assert!(validate(&extended, &[LitVec::from(!inv[0][0])], || false).is_none());
+        let sticky = extended.rel.new_or([x.lit(), y.lit()]);
+        extended.next.insert(y, sticky);
+        assert!(validate(&extended, &inv, || false).is_none());
     }
 
     #[test]
