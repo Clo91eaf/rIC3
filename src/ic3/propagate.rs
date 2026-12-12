@@ -19,11 +19,18 @@ impl IC3 {
                     continue;
                 }
                 for ctp in 0..3 {
-                    if self
+                    let limit = self.retry.map(|_| 32);
+                    let Some(proved) = self
                         .blocked(frame_idx + 1, &lemma)
                         .with_act_order(false)
-                        .check()
-                    {
+                        .try_check(limit)
+                    else {
+                        // An expensive relative-induction query can dominate a frame.
+                        // Trigger a scheduled strategy change at the next block.
+                        self.retry.as_mut().unwrap().0 = self.statistic.num_mic;
+                        return false;
+                    };
+                    if proved {
                         let core = self.solvers[frame_idx]
                             .inductive_core()
                             .unwrap_or(lemma.as_litvec().clone());
@@ -71,7 +78,11 @@ impl IC3 {
         };
         let mut lemma = lastf.swap_remove(lidx);
         loop {
-            if self.inf_solver.inductive(&lemma, true) {
+            let limit = self.cfg.adaptive.then_some(8);
+            let Some(proved) = self.inf_solver.try_inductive(&lemma, true, vec![], limit) else {
+                return false;
+            };
+            if proved {
                 if let Some(po) = &mut lemma.po {
                     self.obligations.remove(po);
                 }
@@ -97,7 +108,12 @@ impl IC3 {
         lastf.shuffle(&mut self.rng);
         while let Some(mut lemma) = lastf.pop() {
             loop {
-                if self.inf_solver.inductive(&lemma, true) {
+                let limit = self.cfg.adaptive.then_some(8);
+                let Some(proved) = self.inf_solver.try_inductive(&lemma, true, vec![], limit)
+                else {
+                    break;
+                };
+                if proved {
                     if let Some(po) = &mut lemma.po {
                         self.obligations.remove(po);
                     }

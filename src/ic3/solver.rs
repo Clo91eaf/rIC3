@@ -47,7 +47,14 @@ impl<'a, 'cube> Blocked<'a, 'cube> {
         self
     }
 
-    pub(super) fn check(self) -> bool {
+    // A failed attempt at dropping a literal keeps the existing lemma.
+    // On interruption the caller must not read a model or an inductive core.
+    pub(super) fn try_generalize(self) -> Option<bool> {
+        let limit = (self.ic3.cfg.adaptive && self.ic3.ts.latch.len() >= 512).then_some(4);
+        self.try_check(limit)
+    }
+
+    pub(super) fn try_check(self, limit: Option<usize>) -> Option<bool> {
         let Self {
             ic3,
             frame,
@@ -74,7 +81,7 @@ impl<'a, 'cube> Blocked<'a, 'cube> {
             .as_ref()
             .map(|cube| cube.as_slice())
             .unwrap_or_else(|| cube.as_slice());
-        ic3.solvers[frame - 1].inductive_with_constrain(cube, strengthen, constraint)
+        ic3.solvers[frame - 1].try_inductive(cube, strengthen, constraint, limit)
     }
 }
 

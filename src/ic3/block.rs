@@ -21,7 +21,10 @@ impl IC3 {
     fn push_lemma(&mut self, frame: usize, mut cube: LitVec) -> (usize, LitVec) {
         let start = Instant::now();
         for i in frame + 1..=self.level() {
-            if self.solvers[i - 1].inductive(&cube, true) {
+            // Pushing is optional. Leave a proven cube at its current
+            // frame when a speculative push exceeds the search budget.
+            let budget = self.cfg.adaptive.then_some(8);
+            if self.solvers[i - 1].try_inductive(&cube, true, vec![], budget) == Some(true) {
                 cube = self.solvers[i - 1].inductive_core().unwrap_or(cube);
             } else {
                 return (i, cube);
@@ -83,7 +86,10 @@ impl IC3 {
             if self.is_interrupted() {
                 return BlockResult::OverallTimeLimitExceeded;
             }
-            if self.defer_scorr() && self.statistic.num_mic >= 512 {
+            if self
+                .retry
+                .is_some_and(|(at, _)| self.statistic.num_mic >= at)
+            {
                 return BlockResult::Restart;
             }
             if let Some(depth) = self.probe_cex() {
@@ -132,10 +138,14 @@ impl IC3 {
                 continue;
             }
             let blocked_start = Instant::now();
-            let blocked = self
+            let budget = self.retry.map(|_| 64);
+            let Some(blocked) = self
                 .blocked(po.frame, &po.state)
                 .with_act_order(false)
-                .check();
+                .try_check(budget)
+            else {
+                return BlockResult::Restart;
+            };
             self.statistic.block.blocked_time += blocked_start.elapsed();
             if blocked {
                 noc += 1;
@@ -204,13 +214,16 @@ impl IC3 {
         }
         *limit -= 1;
         loop {
-            if self
+            let Some(blocked) = self
                 .blocked(frame, &lemma)
                 .with_act_order(false)
                 .with_strengthen()
                 .with_constraint(constraint)
-                .check()
-            {
+                .try_generalize()
+            else {
+                return false;
+            };
+            if blocked {
                 let mut mic = self.solvers[frame - 1].inductive_core().unwrap();
                 mic = self.mic(frame, mic, constraint, MicType::DropVar(parameter));
                 let (frame, mic) = self.push_lemma(frame, mic);

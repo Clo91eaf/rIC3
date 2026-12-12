@@ -184,6 +184,7 @@ impl IC3 {
         debug!("localabs: checking cex by bmc with depth {depth}");
         if self.cfg.adaptive
             && (depth > 64
+                || (depth > 32 && depth > self.localabs.kslv * 2)
                 || self.ts.rel.num_var() > MAX_VARS / (depth + 1)
                 || depth < self.localabs.kslv)
         {
@@ -225,6 +226,59 @@ impl IC3 {
 }
 
 impl IC3 {
+    // On nearly combinational systems, try a one-step witness before
+    // learning clauses. Assume a prefix of the inputs represents words,
+    // sampling distinct values near a pivot in increasing distance order.
+    // The remaining inputs and initial state stay symbolic.
+    pub(super) fn probe_words(&self) -> Option<BlCex> {
+        let ts = &self.ots;
+        if !self.cfg.adaptive
+            || ts.input.len() < 128
+            || ts.input.len() <= 8 * ts.latch.len()
+            || ts.rel.num_var() > MAX_VARS / 2
+        {
+            return None;
+        }
+        let mut solver = cadical::CaDiCaL::new();
+        let mut unroll = TransysUnroll::new(ts);
+        ts.load_init(&mut solver);
+        unroll.load_trans(&mut solver, 0, true);
+        unroll.unroll();
+        unroll.load_trans(&mut solver, 1, true);
+        let bad = unroll.lit_next(ts.bad[0], 1);
+        let mut assumptions = vec![bad];
+        for count in (4..=32).rev().step_by(4) {
+            if count * 32 > ts.input.len() {
+                continue;
+            }
+            for pivot in 0..32u32 {
+                if self.is_interrupted() {
+                    return None;
+                }
+                assumptions.truncate(1);
+                for (j, word) in ts.input.chunks_exact(32).take(count).enumerate() {
+                    let step = (j as u32).div_ceil(2);
+                    let value = if j % 2 == 0 {
+                        pivot.wrapping_sub(step)
+                    } else {
+                        pivot + step
+                    };
+                    assumptions.extend(
+                        word.iter()
+                            .enumerate()
+                            .map(|(i, v)| v.lit().not_if(value & (1 << (31 - i)) == 0)),
+                    );
+                }
+                if solver.solve_limited(&assumptions, 128) == Some(true) {
+                    debug!("word probe matched a {count}-word prefix");
+                    let trace = unroll.cex(&solver);
+                    return (trace.replay_complete(ts, true) == Some(0)).then_some(trace);
+                }
+            }
+        }
+        None
+    }
+
     // In relational encodings most latches take the next input verbatim.
     // Unroll that relation before lifting cubes through the internal signals.
     // A negative answer only rules out the sampled witness, never the property.

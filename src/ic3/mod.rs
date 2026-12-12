@@ -195,7 +195,13 @@ impl IC3Config {
         {
             self.preproc.bve = false;
         }
-        if self.inn || self.abs_cst || latches >= 4096 || (constraints > 0 && inputs * 4 < latches)
+        if self.inn
+            || self.abs_cst
+            || latches >= 4096
+            || (self.ctg_limit > 1 && latches <= 512)
+            || (constraints > 0
+                && inputs * 4 < latches
+                && (latches > 2048 || inputs * 16 < latches || constraints * 64 >= latches))
         {
             self.preproc.scorr = false;
             self.preproc.frts = false;
@@ -234,6 +240,13 @@ impl IC3Config {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Retry {
+    Basic,
+    BasicThenScorr,
+    Scorr,
+}
+
 #[derive(Deref, DerefMut)]
 pub struct IC3 {
     #[deref]
@@ -254,6 +267,7 @@ pub struct IC3 {
     statistic: Statistic,
     localabs: LocalAbs,
     simulated: Option<BlCex>,
+    retry: Option<(usize, Retry)>,
     ots: Transys,
     rst: Restore,
     auxiliary_var: Vec<Var>,
@@ -268,23 +282,16 @@ pub struct IC3 {
 }
 
 impl IC3 {
-    // On wide designs, try blocking first. Sequential equivalence checking
-    // can be more expensive than the entire proof of a local property.
-    fn defer_scorr(&self) -> bool {
-        self.cfg.adaptive
-            && !self.cfg.abs_cst
-            && !self.ots.constraint.is_empty()
-            && self.ots.latch.len() >= 4096
-            && self.ots.input.len() * 32 >= self.ots.latch.len()
-    }
-
     // Rebuild all search state when changing the variable mapping. Keep the
     // original deadline, result, termination control and certificate tracers.
     fn restart_concrete(&mut self) {
         let mut cfg = self.cfg.clone();
         cfg.adaptive = false;
-        cfg.preproc.preproc = self.defer_scorr();
-        cfg.preproc.scorr = cfg.preproc.preproc;
+        let retry = self.retry.take().map(|(_, how)| how);
+        cfg.preproc.preproc = retry.is_some();
+        cfg.preproc.scorr = matches!(retry, Some(Retry::Scorr));
+        cfg.preproc.frts = false;
+        cfg.ctg = matches!(retry, None | Some(Retry::Scorr));
         cfg.abs_trans = false;
         cfg.abs_cst = false;
         cfg.dynamic = false;
@@ -296,6 +303,9 @@ impl IC3 {
         let mut fresh = Self::new(cfg, self.ots.clone(), std::mem::take(&mut self.symbols));
         std::mem::swap(&mut fresh.base, &mut self.base);
         std::mem::swap(&mut fresh.statistic, &mut self.statistic);
+        if matches!(retry, Some(Retry::BasicThenScorr)) {
+            fresh.retry = Some((fresh.statistic.num_mic + 2560, Retry::Scorr));
+        }
         fresh.renderer = self.renderer.take();
         fresh.completed_depth = self.completed_depth;
         *self = fresh;
@@ -382,6 +392,27 @@ impl IC3 {
     pub fn new(mut cfg: IC3Config, mut ts: Transys, symbols: VarSymbols) -> Self {
         cfg.validate();
         cfg.adapt(&ts);
+        // On wide constrained circuits, defer expensive sequential
+        // equivalence checks until both generalizers have been tried.
+        let retry = if cfg.adaptive
+            && !cfg.abs_cst
+            && !ts.constraint.is_empty()
+            && ts.latch.len() >= 4096
+            && ts.input.len() * 32 >= ts.latch.len()
+        {
+            cfg.dynamic = true;
+            cfg.drop_po = false;
+            Some((1280, Retry::BasicThenScorr))
+        } else if cfg.adaptive
+            && !cfg.inn
+            && ts.constraint.is_empty()
+            && ts.init.len() * 8 < ts.latch.len()
+            && ts.latch.len() < 4096
+        {
+            Some((3072, Retry::Basic))
+        } else {
+            None
+        };
         let ots = ts.clone();
         if let Some(prop) = cfg.prop {
             if !cfg.local_proof {
@@ -435,6 +466,7 @@ impl IC3 {
             frame,
             localabs,
             simulated: None,
+            retry,
             auxiliary_var: Vec::new(),
             ots,
             rst,
@@ -476,6 +508,7 @@ impl Engine for IC3 {
         if let Some(trace) = self
             .explicit_cex()
             .or_else(|| self.simulate_cex())
+            .or_else(|| self.probe_words())
             .or_else(|| {
                 if self.ots.rel.num_var() >= 8192 {
                     self.probe_relational(6)

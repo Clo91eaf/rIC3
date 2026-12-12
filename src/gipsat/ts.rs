@@ -52,15 +52,28 @@ impl TransysSolver {
         &mut self,
         cube: &[Lit],
         strengthen: bool,
-        mut constraint: Vec<LitVec>,
+        constraint: Vec<LitVec>,
     ) -> bool {
+        self.try_inductive(cube, strengthen, constraint, None)
+            .unwrap()
+    }
+
+    pub(crate) fn try_inductive(
+        &mut self,
+        cube: &[Lit],
+        strengthen: bool,
+        mut constraint: Vec<LitVec>,
+        restarts: Option<usize>,
+    ) -> Option<bool> {
         self.relind.clear();
         self.relind.extend_from_slice(cube);
         let assump = self.ts.lits_next(cube);
         if strengthen {
             constraint.push(LitVec::from_iter(cube.iter().map(|l| !*l)));
         }
-        !self.dcs.solve_with_constraint(&assump, constraint)
+        self.dcs
+            .solve_with_param(&assump, constraint, std::iter::empty(), restarts)
+            .map(|sat| !sat)
     }
 
     pub fn inductive(&mut self, cube: &[Lit], strengthen: bool) -> bool {

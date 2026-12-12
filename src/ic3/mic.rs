@@ -79,7 +79,7 @@ impl IC3 {
                 .with_act_order(false)
                 .with_strengthen()
                 .with_constraint(constraint)
-                .check()
+                .try_generalize()?
             {
                 return Some(self.solvers[frame - 1].inductive_core().unwrap());
             }
@@ -139,7 +139,7 @@ impl IC3 {
                 .blocked(frame, &cube)
                 .with_act_order(false)
                 .with_strengthen()
-                .check()
+                .try_generalize()?
             {
                 return Some(self.solvers[frame - 1].inductive_core().unwrap());
             }

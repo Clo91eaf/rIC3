@@ -237,3 +237,52 @@ fn refinement_budget_restores_concrete_lifting() {
         );
     }
 }
+
+#[test]
+fn interrupted_induction_is_not_a_proof() {
+    let mut engine = ic3(usize::MAX, false, counter(3));
+    let cube = [engine.tsctx.latch[0].lit()];
+    let solver = &mut engine.inf_solver;
+    assert_eq!(solver.try_inductive(&cube, true, vec![], Some(0)), None);
+    // The next query must discard temporary constraints from the abort.
+    assert!(!solver.inductive(&cube, false));
+}
+
+#[test]
+fn strategy_changes_preserve_progress_and_control() {
+    let mut engine = ic3(usize::MAX, false, counter(3));
+    let control = engine.ctrl.clone();
+    engine.retry = Some((100, Retry::BasicThenScorr));
+    engine.statistic.num_mic = 100;
+    assert_eq!(engine.complete_depth(1), None);
+    engine.restart_concrete();
+    assert!(!engine.cfg.ctg && !engine.cfg.preproc.scorr);
+    assert!(matches!(engine.retry, Some((2660, Retry::Scorr))));
+    engine.restart_concrete();
+    assert!(engine.cfg.ctg && engine.cfg.preproc.scorr);
+    assert!(engine.retry.is_none());
+    assert!(Arc::ptr_eq(&control, &engine.ctrl));
+    assert_eq!(engine.completed_depth, Some(1));
+    assert_eq!(engine.result[0], McResult::Unknown(Some(1)));
+    assert_eq!(engine.check()[0], McResult::SAT(3));
+}
+
+#[test]
+fn input_sampling_requires_a_concrete_step() {
+    let mut ts = Transys::new();
+    for _ in 0..128 {
+        let input = ts.new_var();
+        ts.add_input(input);
+    }
+    let latch = ts.new_var();
+    let low_bit = ts.input[31].lit();
+    ts.add_latch(latch, Some(Lit::FALSE), low_bit);
+    ts.bad.push(latch.lit());
+    let engine = ic3(usize::MAX, false, ts.clone());
+    let trace = engine.probe_words().unwrap();
+    assert_eq!(trace.len(), 2);
+    assert_eq!(trace.replay_complete(&ts, true), Some(0));
+    assert!(ic3(0, false, ts.clone()).probe_words().is_none());
+    ts.constraint.push(!low_bit);
+    assert!(ic3(usize::MAX, false, ts).probe_words().is_none());
+}
