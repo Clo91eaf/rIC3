@@ -39,6 +39,7 @@ mod induction;
 mod localabs;
 mod mab;
 mod mic;
+mod occupancy;
 mod predprop;
 mod proofoblig;
 mod propagate;
@@ -761,6 +762,7 @@ impl Engine for IC3 {
         if let Some(proof) = self
             .explicit_proof()
             .or_else(|| self.word_partition_proof())
+            .or_else(|| self.occupancy_proof())
             .or_else(|| self.cofactor_proof())
             .or_else(|| self.ternary_proof())
             .or_else(|| self.cut_proof())
