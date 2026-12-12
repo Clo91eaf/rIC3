@@ -57,6 +57,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [eb60923](results/all-eb60923-60.csv) | 161 | 273 | 112 | 0 | 57 | 11106.74 | 4569.62 | 2.43× |
 | [5e6f1ef](results/all-5e6f1ef-60.csv) | 162 | 272 | 110 | 0 | 58 | 11202.45 | 4504.08 | 2.49× |
 | [0a8acff](results/all-0a8acff-60.csv) | 162 | 273 | 111 | 0 | 57 | 11245.71 | 4539.83 | 2.48× |
+| [26129c8](results/all-26129c8-60.csv) | 162 | 274 | 112 | 0 | 56 | 11198.89 | 4464.81 | 2.51× |
 
 ## Changes after the initial comparison
 
@@ -1099,3 +1100,22 @@ Of 31 common solves taking longer than on 036f363, qspiflash
 dualflexpress p133 crossed both thresholds at 3.44 versus 4.47 s.
 In the [repeats](results/recheck-0a8acff-60.csv) its median
 fell from 2.94 to 2.70 s. Disabling adaptation gave 2.71 s.
+
+
+## Deferring speculative work
+
+`26129c8` skips state enumeration when preprocessing leaves no
+registers. It defers bounds and counterexample probes on small
+relations and retries more pushes on narrow concrete systems.
+The [audit](results/certificates-26129c8.csv) covers 101 SAT and
+173 UNSAT answers. All solves from 0a8acff returned. Problem12_label00
+also finished in 57.03 s. It uses the same branch order as 0a8acff.
+The two hardest groups gained 28 and 26 solves and had speedups of
+1.88× and 1.60×. Excluding mann gave 2.16×.
+
+The [flagged repeats](results/recheck-26129c8-60.csv) confirmed slower
+medians on a19-p13 (4.54 to 4.82 s) and minepump spec2 product25
+(0.77 to 1.19 s). In a separate [repeat of all 25 slower cases](results/recheck-all-26129c8-60.csv)
+13 medians remained higher. Their positive differences summed to
+0.85 s. Those same two models accounted for 0.74 s. The 56 timeouts
+cost 3360 s, already three times the 1119.89 s target.
