@@ -27,6 +27,7 @@ mod affine;
 mod auxv;
 mod block;
 mod bounds;
+mod clock;
 mod cofactor;
 mod cycle;
 mod explicit;
@@ -372,6 +373,8 @@ pub struct IC3 {
     reachable: Option<Vec<Vec<Lit>>>,
     retry: Option<(usize, Retry)>,
     down_at_extend: usize,
+    clock_pending: bool,
+    clock_invariant: Option<LitVvec>,
     wide_probe: Option<Box<Transys>>,
     ots: Transys,
     rst: Restore,
@@ -613,7 +616,6 @@ impl IC3 {
         let mab = mab::CtxMab::new(cfg.mab_alpha, cfg.mab_lambda);
         Self {
             base: EngineBase::new(1),
-            cfg,
             ts,
             symbols,
             tsctx,
@@ -632,6 +634,13 @@ impl IC3 {
             reachable: None,
             retry,
             down_at_extend: 0,
+            clock_pending: cfg.adaptive
+                && ots.latch.len() >= 4096
+                && !ots.constraint.is_empty()
+                && ots.rel.num_var() <= 300_000
+                && ots.init.values().all(|l| l.try_constant().is_some()),
+            clock_invariant: None,
+            cfg,
             wide_probe,
             auxiliary_var: Vec::new(),
             ots,
@@ -763,6 +772,9 @@ impl Engine for IC3 {
                         if let Some(depth) = self.retry_probe() {
                             return self.finish_with_result(McResult::SAT(depth));
                         }
+                        if self.try_clock().is_some() {
+                            return self.finish_with_result(McResult::UNSAT);
+                        }
                         self.restart_concrete();
                         self.extend();
                         continue 'frames;
@@ -863,6 +875,9 @@ impl IC3 {
         }
         if let Some(states) = &self.reachable {
             return self.reachable_proof(states);
+        }
+        if let Some(cubes) = &self.clock_invariant {
+            return crate::kind::Kind::induction_proof(self.ots.clone(), 2, cubes.clone(), 0);
         }
         if let Some(k) = self.induction_depth {
             return crate::kind::Kind::induction_proof(self.ots.clone(), k, LitVvec::new(), 0);
