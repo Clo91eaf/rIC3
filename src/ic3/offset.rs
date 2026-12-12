@@ -308,6 +308,12 @@ impl Projection {
         w.bad[0] = w.rel.new_or([w.bad[0], overflow]);
         let mut restore = Restore::new(&w);
         w.replace(&subst, &mut restore);
+        // Guide the auxiliary search toward paths that stay valid. The
+        // last state need not have a valid continuation. This restriction
+        // never enters the full-width induction check.
+        let next_valid = w.next(l.valid);
+        let keep = w.rel.new_or([next_valid, w.bad[0]]);
+        w.constraint.push(keep);
         (w, high)
     }
 }
@@ -523,6 +529,42 @@ mod tests {
         assert!(!test(&ts));
         ts.init.insert(high, Lit::TRUE);
         assert!(!test(&ts));
+    }
+
+    #[test]
+    fn projected_error_does_not_need_a_successor() {
+        let mut ts = Transys::new();
+        let valid = ts.new_var();
+        ts.add_latch(valid, Some(Lit::TRUE), Lit::FALSE);
+        let reset = ts.new_var();
+        ts.add_latch(reset, Some(Lit::TRUE), Lit::TRUE);
+        let mut state = || {
+            let i = ts.new_var();
+            ts.add_input(i);
+            let v = ts.new_var();
+            ts.add_latch(v, None, i.lit());
+            v.lit()
+        };
+        let layout = Layout {
+            valid: valid.lit(),
+            reset: reset.lit(),
+            pc: vec![state(), state()],
+            words: (0..64).map(|_| state()).collect(),
+        };
+        ts.bad.push(layout.pc[0]);
+        let p = Projection {
+            x: 0,
+            y: 1,
+            bound: 6,
+            active: vec![1],
+            widths: vec![3, 3],
+        };
+        let (aux, _) = p.project(&ts, &layout);
+        let mut sat = CaDiCaL::new();
+        aux.load_trans(&mut sat, true);
+        assert!(sat.solve(&[layout.pc[0], aux.bad[0]]));
+        assert!(!sat.solve(&[!aux.bad[0]]));
+        assert!(ts.constraint.is_empty());
     }
 
     #[test]

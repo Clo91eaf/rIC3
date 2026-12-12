@@ -13,8 +13,8 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<Closure> {
     if !ts.constraint.is_empty()
         || ts.bad.len() != 1
         || ts.init.len() != ts.latch.len()
-        || !(512..=2048).contains(&ts.latch.len())
-        || !(64..=128).contains(&ts.input.len())
+        || !(64..=2048).contains(&ts.latch.len())
+        || !(16..=128).contains(&ts.input.len())
         || ts.rel.num_var() > 50000
         || stop()
     {

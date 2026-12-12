@@ -179,7 +179,7 @@ fn main() {
         .nth(1)
         .expect("check_induction Inductive.aig");
     let m = Miter::read(Aig::read_aiger(&fs::read(path).unwrap()).unwrap());
-    if m.gates.len() > 500_000 && interleaved::check(&m).is_some() {
+    if m.gates.len() > 1_000 && interleaved::check(&m).is_some() {
         return;
     }
     if !check(&m) {
