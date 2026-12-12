@@ -179,19 +179,89 @@ fn preimage(ts: &Transys) -> Option<(Transys, Lit)> {
     Some((aug, inv))
 }
 
+// Restrict the additional pass to dense datapaths with comparatively
+// few inputs and fully specified initial registers.
+pub(super) fn mirror_candidate(ts: &Transys) -> bool {
+    (16..128).contains(&ts.input.len())
+        && ts.latch.len() >= 128
+        && ts.constraint.is_empty()
+        && ts.bad.len() == 1
+        && ts.rel.num_var() > 16 * ts.latch.len()
+        && ts.rel.num_var() <= 30_000
+        && ts.init.len() == ts.latch.len()
+}
+
+// Registers driven by the same input multiplexer can represent two
+// copies of the same word. Rename each self-reference to a common
+// placeholder when hashing the update, only for cones with no other
+// register. Initial values must match as well.
+fn mirrored(ts: &Transys) -> Option<Vec<(Var, Var)>> {
+    let mut tmp = DagCnf::new();
+    tmp.new_var_to(ts.max_var());
+    let hold = tmp.new_var().lit();
+    let mut groups = GHashMap::default();
+    let mut m = vec![Lit::FALSE; ts.rel.num_var()];
+    let mut builder = Builder::default();
+    for v in ts.input() {
+        m[usize::from(v)] = v.lit();
+    }
+    let mut pairs = vec![];
+    let mut budget = 1_500_000usize;
+    for v in ts.latch() {
+        let Some(init) = ts.init(v).and_then(|l| l.try_constant()) else {
+            continue;
+        };
+        let update = ts.next(v.lit());
+        let cone = ts.rel.fanins([update.var()]);
+        budget = budget.checked_sub(cone.len())?;
+        if cone.len() > 64 || ts.latch().any(|u| u != v && cone.contains(&u)) {
+            continue;
+        }
+        m[usize::from(v)] = hold;
+        let mut local = cone
+            .into_iter()
+            .filter(|&x| !ts.rel[x].is_empty() && !x.is_constant())
+            .collect::<Vec<_>>();
+        local.sort_unstable();
+        builder.eval(&ts.rel, &mut tmp, &mut m, &local)?;
+        let key = (init, get(&m, update));
+        if let Some(&first) = groups.get(&key) {
+            pairs.push((v, first));
+        } else {
+            groups.insert(key, v);
+        }
+    }
+    Some(pairs)
+}
+
 impl IC3 {
     pub(super) fn cofactor_proof(&self) -> Option<BlProof> {
         let ts = &self.ots;
         if !self.cfg.adaptive
             || !ts.constraint.is_empty()
             || ts.latch.len() < 128
-            || ts.input.len() < 128
+            || (ts.input.len() < 128 && !mirror_candidate(ts))
             || ts.rel.num_var() > 30_000
             || self.is_interrupted()
         {
             return None;
         }
-        let (aug, inv) = preimage(ts)?;
+        let (mut aug, mut inv) = preimage(ts)?;
+        let pairs = if mirror_candidate(ts) {
+            let pairs = mirrored(ts)?;
+            if pairs.len() < 16 {
+                return None;
+            }
+            let mut terms = vec![inv];
+            for &(v, w) in &pairs {
+                terms.push(!aug.rel.new_xor(v.lit(), w.lit()));
+            }
+            inv = aug.rel.new_and(terms);
+            aug.bad[0] = aug.rel.new_or([ts.bad[0], !inv]);
+            pairs
+        } else {
+            vec![]
+        };
         let mut init = cadical::CaDiCaL::new();
         aug.load_trans(&mut init, true);
         aug.load_init(&mut init);
@@ -205,7 +275,11 @@ impl IC3 {
         let obs: Vec<_> = ts.latch().filter(|v| cone.contains(v)).collect();
         let formula = gates(&aug.rel, &cone);
         let mut freq = vec![0usize; ts.rel.num_var()];
-        let mut budget = 500_000usize;
+        let mut budget = if pairs.is_empty() {
+            500_000usize
+        } else {
+            2_000_000usize
+        };
         for &v in &obs {
             let support = ts.rel.fanins([ts.next(v.lit()).var()]);
             budget = budget.checked_sub(support.len())?;
@@ -216,7 +290,7 @@ impl IC3 {
         let mut split: Vec<_> = ts
             .input()
             .chain(ts.latch())
-            .filter(|&v| freq[usize::from(v)] >= 16)
+            .filter(|&v| freq[usize::from(v)] >= 16 && (pairs.is_empty() || ts.input.contains(&v)))
             .collect();
         split.sort_by_key(|&v| std::cmp::Reverse(freq[usize::from(v)]));
         split.truncate(6);
@@ -237,6 +311,12 @@ impl IC3 {
             let mut m = vec![Lit::FALSE; aug.rel.num_var()];
             for v in ts.input().chain(ts.latch()) {
                 m[usize::from(v)] = v.lit();
+            }
+            // Pair equalities are conjuncts of the invariant. Substitute
+            // them only in the current state. Every next-state equality
+            // must still follow from the actual register updates.
+            for &(v, w) in &pairs {
+                m[usize::from(v)] = w.lit();
             }
             assign(&mut m, &split, case);
             builder.eval(&aug.rel, &mut step, &mut m, &formula)?;
@@ -271,6 +351,26 @@ mod tests {
     use crate::{ic3::IC3Config, transys::unroll::TransysUnroll};
     use logicrs::VarSymbols;
     use rand::{RngExt, SeedableRng, rngs::SmallRng};
+
+    #[test]
+    fn mirrored_updates_must_agree_on_hold_reset_and_data() {
+        let mut ts = Transys::new();
+        let input = ts.new_var();
+        ts.add_input(input);
+        let regs = [
+            ts.new_var(),
+            ts.new_var(),
+            ts.new_var(),
+            ts.new_var(),
+            ts.new_var(),
+        ];
+        for (i, &v) in regs.iter().enumerate() {
+            let old = if i == 4 { regs[1] } else { v };
+            let next = ts.rel.new_and([old.lit(), input.lit().not_if(i == 3)]);
+            ts.add_latch(v, Some(Lit::constant(i == 2)), next);
+        }
+        assert_eq!(mirrored(&ts).unwrap(), vec![(regs[1], regs[0])]);
+    }
 
     #[test]
     fn all_predecessors_match_a_direct_two_frame_query() {

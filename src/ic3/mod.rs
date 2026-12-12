@@ -272,6 +272,7 @@ impl IC3Config {
         if self.inn
             || self.abs_cst
             || latches >= 4096
+            || cofactor::mirror_candidate(ts)
             || reachable::eligible(ts)
             || (constraints > 0 && ts.rel.num_var() > 128 * latches && latches >= 128)
             || (self.ctg_limit > 1 && ts.init.len() * 8 < latches && latches <= 512)
