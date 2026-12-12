@@ -25,6 +25,7 @@ use utils::Statistic;
 mod activity;
 mod auxv;
 mod block;
+mod bounds;
 mod cofactor;
 mod cycle;
 mod explicit;
@@ -580,7 +581,11 @@ impl Engine for IC3 {
             self.reachable = Some(states);
             return self.finish_with_result(McResult::UNSAT);
         }
-        if let Some(proof) = self.cofactor_proof().or_else(|| self.ternary_proof()) {
+        if let Some(proof) = self
+            .cofactor_proof()
+            .or_else(|| self.ternary_proof())
+            .or_else(|| self.bounds_proof())
+        {
             info!("IC3 proved a strengthened invariant");
             self.strengthened = Some(proof);
             return self.finish_with_result(McResult::UNSAT);
