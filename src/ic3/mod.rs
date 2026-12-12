@@ -32,6 +32,7 @@ mod mic;
 mod predprop;
 mod proofoblig;
 mod propagate;
+mod sim;
 mod solver;
 mod ui;
 mod utils;
@@ -171,7 +172,9 @@ impl IC3Config {
             {
                 // In input-heavy circuits, reason directly about state-only gates.
                 self.inn = true;
-                self.ctg = false;
+                // Keep CTG for substantial state cones. Removing it can
+                // replace a few expensive steps with many weaker lemmas.
+                self.ctg = inputs <= 2 * latches;
             } else if ts.init.len() * 8 < latches {
                 // With a weak initial condition we have fewer literals to keep
                 // cubes disjoint from init. Spend more work blocking CTGs.
@@ -184,6 +187,12 @@ impl IC3Config {
             self.abs_trans = true;
             self.dynamic = true;
             self.drop_po = false;
+        }
+        // Eliminating gates shared by many data paths can turn a small
+        // fan-in into very long clauses on wide, sparsely constrained state.
+        if latches >= 1024 && inputs * 32 < latches && constraints > 0 && constraints * 64 < latches
+        {
+            self.preproc.bve = false;
         }
         if self.inn || self.abs_cst || latches >= 4096 || (constraints > 0 && inputs * 4 < latches)
         {
@@ -243,6 +252,7 @@ pub struct IC3 {
     activity: Activity,
     statistic: Statistic,
     localabs: LocalAbs,
+    simulated: Option<BlCex>,
     ots: Transys,
     rst: Restore,
     auxiliary_var: Vec<Var>,
@@ -257,6 +267,39 @@ pub struct IC3 {
 }
 
 impl IC3 {
+    // On wide designs, try blocking first. Sequential equivalence checking
+    // can be more expensive than the entire proof of a local property.
+    fn defer_scorr(&self) -> bool {
+        self.cfg.adaptive
+            && !self.cfg.abs_cst
+            && !self.ots.constraint.is_empty()
+            && self.ots.latch.len() >= 4096
+            && self.ots.input.len() * 32 >= self.ots.latch.len()
+    }
+
+    // Rebuild all search state when changing the variable mapping. Keep the
+    // original deadline, result, termination control and certificate tracers.
+    fn restart_concrete(&mut self) {
+        let mut cfg = self.cfg.clone();
+        cfg.adaptive = false;
+        cfg.preproc.preproc = self.defer_scorr();
+        cfg.preproc.scorr = cfg.preproc.preproc;
+        cfg.abs_trans = false;
+        cfg.abs_cst = false;
+        cfg.dynamic = false;
+        cfg.drop_po = true;
+        info!(
+            "IC3 restarting concrete search with scorr={}",
+            cfg.preproc.scorr
+        );
+        let mut fresh = Self::new(cfg, self.ots.clone(), std::mem::take(&mut self.symbols));
+        std::mem::swap(&mut fresh.base, &mut self.base);
+        std::mem::swap(&mut fresh.statistic, &mut self.statistic);
+        fresh.renderer = self.renderer.take();
+        fresh.completed_depth = self.completed_depth;
+        *self = fresh;
+    }
+
     /// Terminated via `ctrl` or past `cfg.time_limit`.
     fn is_interrupted(&self) -> bool {
         self.ctrl.is_terminated()
@@ -269,6 +312,9 @@ impl IC3 {
     /// Records that no counterexample exists up to `depth`. Returns the final
     /// result if `depth` is the bound.
     fn complete_depth(&mut self, depth: usize) -> Option<McResult> {
+        if self.completed_depth.is_some_and(|d| d >= depth) {
+            return None;
+        }
         self.completed_depth = Some(depth);
         let result = McResult::Unknown(Some(depth));
         self.set_result(0, result);
@@ -387,6 +433,7 @@ impl IC3 {
             obligations: ProofObligationQueue::new(),
             frame,
             localabs,
+            simulated: None,
             auxiliary_var: Vec::new(),
             ots,
             rst,
@@ -425,14 +472,28 @@ impl Engine for IC3 {
             }
         }
         self.extend();
+        if let Some(trace) = self.simulate_cex() {
+            let depth = trace.len() - 1;
+            info!("IC3 simulation found a concrete trace at depth {depth}");
+            self.simulated = Some(trace);
+            return self.finish_with_result(McResult::SAT(depth));
+        }
         self.render_progress();
-        loop {
+        'frames: loop {
             let depth = self.level() + usize::from(self.predprop.is_some());
-            self.tracer.trace_state(0, McState::Running(Some(depth)));
+            if self.completed_depth.is_none_or(|d| depth > d) {
+                self.tracer.trace_state(0, McState::Running(Some(depth)));
+            }
             let start = Instant::now();
             debug!("blocking phase begin");
             loop {
                 let terminal = match self.block(None) {
+                    BlockResult::Restart => {
+                        self.statistic.block.overall_time += start.elapsed();
+                        self.restart_concrete();
+                        self.extend();
+                        continue 'frames;
+                    }
                     BlockResult::Failure(depth) => Some(McResult::SAT(depth)),
                     BlockResult::Proved => Some(McResult::UNSAT),
                     BlockResult::OverallTimeLimitExceeded => {
@@ -536,6 +597,9 @@ impl IC3 {
     }
 
     pub fn cex(&mut self) -> BlCex {
+        if let Some(trace) = &self.simulated {
+            return trace.clone();
+        }
         let mut res = if let Some(res) = self.localabs.cex() {
             res
         } else {

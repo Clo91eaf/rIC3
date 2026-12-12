@@ -13,6 +13,7 @@ pub enum BlockResult {
     Failure(usize),
     Proved,
     BlockLimitExceeded,
+    Restart,
     OverallTimeLimitExceeded,
 }
 
@@ -82,6 +83,9 @@ impl IC3 {
             if self.is_interrupted() {
                 return BlockResult::OverallTimeLimitExceeded;
             }
+            if self.defer_scorr() && self.statistic.num_mic >= 512 {
+                return BlockResult::Restart;
+            }
             if let Some(depth) = self.probe_cex() {
                 return BlockResult::Failure(depth);
             }
@@ -100,8 +104,10 @@ impl IC3 {
             if self.tsctx.cube_subsume_init(&po.state) {
                 if self.cfg.abs_cst || self.cfg.abs_trans {
                     self.add_obligation(po.clone());
-                    if self.check_cex_by_bmc(po.depth) {
-                        return BlockResult::Failure(po.depth);
+                    match self.check_cex_by_bmc(po.depth) {
+                        Some(true) => return BlockResult::Failure(po.depth),
+                        Some(false) => (),
+                        None => return BlockResult::Restart,
                     }
                     self.obligations.clear();
                     self.frame.clear_po();

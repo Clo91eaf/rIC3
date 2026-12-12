@@ -106,7 +106,58 @@ impl BlCex {
         (self.input[0], self.state[0]) = (input, state);
     }
 
+    // A complete trace needs no SAT unrolling. Re-evaluate one step at a
+    // time and check the assigned values against every clause. If the CNF
+    // is not functional, a failed evaluation is inconclusive.
+    pub(crate) fn replay_complete(&self, ts: &Transys, init: bool) -> Option<usize> {
+        if self.input.is_empty() || self.input.len() != self.state.len() {
+            return None;
+        }
+        let mut values = vec![false; ts.rel.num_var()];
+        let bit = |values: &[bool], l: Lit| values[usize::from(l.var())] == l.polarity();
+        for (k, (state, input)) in self.state.iter().zip(&self.input).enumerate() {
+            if !state.iter().map(|l| l.var()).eq(ts.latch())
+                || !input.iter().map(|l| l.var()).eq(ts.input())
+            {
+                return None;
+            }
+            if k != 0 && state.iter().any(|&l| !bit(&values, ts.next(l))) {
+                return None;
+            }
+            for l in state.iter().chain(input.iter()) {
+                values[usize::from(l.var())] = l.polarity();
+            }
+            for (v, clauses) in ts.rel.iter().skip(1) {
+                if !clauses.is_empty() {
+                    let val = clauses.iter().any(|c| {
+                        c.as_slice().split_last().is_some_and(|(&out, args)| {
+                            out.polarity() && args.iter().all(|&l| !bit(&values, l))
+                        })
+                    });
+                    values[usize::from(v)] = val;
+                }
+            }
+            if (init
+                && k == 0
+                && ts
+                    .init
+                    .iter()
+                    .any(|(&v, &l)| bit(&values, v.lit()) != bit(&values, l)))
+                || !ts.constraint().all(|c| bit(&values, c))
+                || !ts.trans().all(|c| c.iter().any(|&l| bit(&values, l)))
+                || !state.iter().chain(input.iter()).all(|&l| bit(&values, l))
+            {
+                return None;
+            }
+        }
+        ts.bad.iter().position(|&l| bit(&values, l))
+    }
+
     pub fn exact_state(&mut self, ts: &Transys, init: bool) {
+        if let Some(prop) = self.replay_complete(ts, init) {
+            self.prop = prop;
+            return;
+        }
         let mut uts = TransysUnroll::new(ts);
         uts.unroll_to(self.len() - 1);
         let mut solver = cadical::CaDiCaL::new();

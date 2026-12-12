@@ -90,17 +90,30 @@ impl LocalAbs {
         self.refine.contains(&x)
     }
 
-    fn check(&mut self, mut assumps: LitVec) -> Option<LitVec> {
+    fn check(&mut self, mut assumps: LitVec, limited: bool) -> Refinement {
         let olen = assumps.len();
         assumps.extend(self.uts.lits_next(&self.uts.ts.bad, self.uts.num_unroll));
-        if self.solver.solve(&assumps) {
-            None
+        let result = if limited {
+            self.solver.solve_limited(&assumps, CONFLICT_BUDGET)
         } else {
-            assumps.truncate(olen);
-            assumps.retain(|&l| self.solver.unsat_has(l));
-            Some(assumps)
+            Some(self.solver.solve(&assumps))
+        };
+        match result {
+            Some(true) => Refinement::Witness,
+            Some(false) => {
+                assumps.truncate(olen);
+                assumps.retain(|&l| self.solver.unsat_has(l));
+                Refinement::Core(assumps)
+            }
+            None => Refinement::Concrete,
         }
     }
+}
+
+enum Refinement {
+    Witness,
+    Core(LitVec),
+    Concrete,
 }
 
 impl IC3 {
@@ -153,8 +166,15 @@ impl IC3 {
         None
     }
 
-    pub(super) fn check_cex_by_bmc(&mut self, depth: usize) -> bool {
+    pub(super) fn check_cex_by_bmc(&mut self, depth: usize) -> Option<bool> {
         debug!("localabs: checking cex by bmc with depth {depth}");
+        if self.cfg.adaptive
+            && (depth > 64
+                || self.ts.rel.num_var() > MAX_VARS / (depth + 1)
+                || depth < self.localabs.kslv)
+        {
+            return None;
+        }
         self.localabs.uts.unroll_to(depth);
         for k in self.localabs.kslv + 1..=depth {
             self.localabs
@@ -169,19 +189,23 @@ impl IC3 {
             }
         }
         assump.shuffle(&mut self.rng);
-        if let Some(assump) = self.localabs.check(assump) {
-            for l in assump {
-                let ln = self.localabs.opt_rev[&l.var()];
-                assert!(!self.localabs.refine.contains(&ln));
-                self.localabs.refine.insert(ln);
-                self.localabs.solver.add_clause(&[l]);
+        match self.localabs.check(assump, self.cfg.adaptive) {
+            Refinement::Concrete => None,
+            Refinement::Core(assump) => {
+                for l in assump {
+                    let ln = self.localabs.opt_rev[&l.var()];
+                    assert!(!self.localabs.refine.contains(&ln));
+                    self.localabs.refine.insert(ln);
+                    self.localabs.solver.add_clause(&[l]);
+                }
+                info!("localabs: refine size: {}", self.localabs.refine.len());
+                Some(false)
             }
-            info!("localabs: refine size: {}", self.localabs.refine.len());
-            false
-        } else {
-            info!("localabs: cex checking passed");
-            self.localabs.foundcex = true;
-            true
+            Refinement::Witness => {
+                info!("localabs: cex checking passed");
+                self.localabs.foundcex = true;
+                Some(true)
+            }
         }
     }
 }

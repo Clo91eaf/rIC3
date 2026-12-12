@@ -113,12 +113,16 @@ fn bound_does_not_prevent_a_proof() {
 /// A constrained input propagates through a delay line. Each latch stays
 /// in the property cone. There are no short counterexamples to sample.
 fn delay_line(enabled: bool) -> Transys {
+    delay_line_of_length(enabled, 20)
+}
+
+fn delay_line_of_length(enabled: bool, length: usize) -> Transys {
     let mut ts = Transys::new();
     let input = ts.new_var();
     ts.add_input(input);
     ts.constraint.push(input.lit().not_if(!enabled));
     let mut next = input.lit();
-    for _ in 0..20 {
+    for _ in 0..length {
         let latch = ts.new_var();
         ts.add_latch(latch, Some(Lit::FALSE), next);
         next = latch.lit();
@@ -173,5 +177,63 @@ fn adaptive_search_leaves_explicit_strategies_alone() {
             .unwrap();
         let engine = IC3::new(cfg, delay_line(true), VarSymbols::default());
         assert!(!engine.cfg.adaptive);
+    }
+}
+
+#[test]
+fn simulation_checks_the_original_transition_system() {
+    let mut engine = ic3(usize::MAX, false, delay_line_of_length(true, 70));
+    assert_eq!(engine.check()[0], McResult::SAT(70));
+    let trace = engine.simulated.as_ref().unwrap();
+    assert_eq!(trace.len(), 71);
+    let ts = &engine.ots;
+    assert_eq!(trace.replay_complete(ts, true), Some(0));
+    for k in 0..trace.len() {
+        assert!(trace.input[k].contains(&ts.input[0].lit()));
+        assert_eq!(trace.state[k].contains(&ts.bad[0]), k == 70);
+    }
+    let mut fake = trace.clone();
+    fake.input[70][0] = !fake.input[70][0];
+    assert_eq!(fake.replay_complete(ts, true), None);
+    for k in [0, 17, 70] {
+        let mut fake = trace.clone();
+        fake.state[k][0] = !fake.state[k][0];
+        assert_eq!(fake.replay_complete(ts, true), None);
+    }
+    let mut partial = trace.clone();
+    partial.state[6].clear();
+    assert_eq!(partial.replay_complete(ts, true), None);
+    partial.exact_state(ts, true);
+    assert_eq!(partial.replay_complete(ts, true), Some(0));
+}
+
+#[test]
+fn simulation_cannot_prove_safety_or_override_bounds() {
+    for (enabled, end) in [(false, usize::MAX), (true, 30)] {
+        let engine = ic3(end, false, delay_line_of_length(enabled, 70));
+        assert!(engine.simulate_cex().is_none());
+    }
+}
+
+#[test]
+fn refinement_budget_restores_concrete_lifting() {
+    for enabled in [false, true] {
+        let mut ts = delay_line(enabled);
+        let constraint = ts.constraint[0];
+        ts.constraint.push(constraint);
+        let mut engine = ic3(usize::MAX, false, ts);
+        assert!(engine.cfg.abs_cst && engine.cfg.abs_trans);
+        assert_eq!(engine.check_cex_by_bmc(65), None);
+        engine.restart_concrete();
+        assert!(!engine.cfg.abs_cst && !engine.cfg.abs_trans);
+        assert!(engine.localabs.cex().is_none());
+        assert_eq!(
+            engine.check()[0],
+            if enabled {
+                McResult::SAT(20)
+            } else {
+                McResult::UNSAT
+            }
+        );
     }
 }
