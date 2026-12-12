@@ -1,6 +1,6 @@
 //! Synchronized one-hot controllers. SAT checks the cycle and the possible
-//! idle self-loop. Try constants and equalities among data registers first.
-//! On long cycles use sampled history if correlations are lost.
+//! idle self-loop. Use sampled history on long cycles, or constants and
+//! equalities among data registers when a shorter proof is available.
 mod history;
 use super::{Builder, functional, get};
 use crate::{
@@ -93,16 +93,22 @@ impl Ring {
                 return None;
             }
         }
-        self.aliases(ts, &gates, &stop).or_else(|| {
+        let phases = self.phases(ts, &gates, &stop)?;
+        self.aliases(ts, &phases, &stop).or_else(|| {
             if n > 16 && !stop() {
-                self.history(ts, &gates, &stop)
+                self.history(ts, &phases, &stop)
             } else {
                 None
             }
         })
     }
 
-    fn aliases(&self, ts: &Transys, gates: &[Var], stop: &impl Fn() -> bool) -> Option<BlProof> {
+    fn aliases(
+        &self,
+        ts: &Transys,
+        phases: &[history::Phase],
+        stop: &impl Fn() -> bool,
+    ) -> Option<BlProof> {
         let n = self.len();
         let mut proof = ts.clone();
         let mut regions = vec![];
@@ -130,7 +136,7 @@ impl Ring {
                 mode.push(proof.rel.new_xnor(x, y));
             }
             regions.push(proof.rel.new_and(mode));
-            Builder::default().eval(&ts.rel, &mut out, &mut map, gates)?;
+            phases[k].eval(ts, &mut Builder::default(), &mut out, &mut map)?;
             if get(&map, ts.bad[0]) != Lit::FALSE {
                 return None;
             }
@@ -138,15 +144,12 @@ impl Ring {
                 break;
             }
             let mut seen: GHashMap<Var, Lit> = GHashMap::default();
-            let mut values: Vec<_> = self
-                .data
-                .iter()
-                .map(|&v| get(&map, ts.next(v.lit())))
-                .collect();
+            let live = &phases[k + 1].state;
+            let mut values: Vec<_> = live.iter().map(|&v| get(&map, ts.next(v.lit()))).collect();
             if n > 16 {
                 refine(&out, &mut values, stop)?;
             }
-            for (&v, expr) in self.data.iter().zip(values) {
+            for (&v, expr) in live.iter().zip(values) {
                 let x = v.lit();
                 if expr.var().is_constant() {
                     eqs.push((x, expr));
