@@ -113,6 +113,14 @@ def check(tools, model, proof, work):
             if not any(line.startswith("Networks are equivalent.") for line in output.splitlines()):
                 return 1
             continue
+        if path.stem == "Inductive" and "INDUCTIVE_CHECK" in os.environ:
+            result = subprocess.run([os.environ["INDUCTIVE_CHECK"], path])
+            if result.returncode == 0:
+                print("Checking Inductive unit None", flush=True)
+                print("s UNSATISFIABLE", flush=True)
+                continue
+            if result.returncode != 2:
+                return 1
         if path.stem == "Inductive" and "SPLIT_CONTROLS" in os.environ:
             import check_factors
             controls = list(map(int, os.environ["SPLIT_CONTROLS"].split(",")))

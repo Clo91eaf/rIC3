@@ -222,6 +222,19 @@ Only a constant zero output of the actual Certifaiger Transition obligation
 passes. An inconclusive reduction exits with code 2 and falls back to the
 usual ABC or SAT check. No other obligation is skipped.
 
+For history registers with a shared shift enable, build
+`cargo build --release --locked --example check_induction` and set
+`INDUCTIVE_CHECK="$PWD/target/release/examples/check_induction"` in the
+environment of `check_split.py`. This checker only reads Certifaiger's
+Inductive output. It walks the top conjunction looking for pairs of clauses
+that imply an equality between a primary input and a signal. It splits on
+both values of the most widely shared internal gate in those signals and
+requires the chosen value to match the actual gate. Each case evaluates
+all right sides before replacing any input, preserving every satisfying
+assignment. Both cases must reduce to zero or be proved UNSAT by CaDiCaL.
+An inconclusive result falls back to the original check. The other eight
+obligations are unchanged.
+
 For two banks of initialized controller bits, set `SPLIT_PHASES=1` to
 partition Inductive using the first bank. The checker requires UNSAT for
 each selected bit set individually and for all selected bits clear. These
