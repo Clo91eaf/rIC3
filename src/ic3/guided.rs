@@ -647,11 +647,31 @@ pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn
     Box::new(IC3::new(cfg, ts, symbols))
 }
 
+impl Deferred {
+    fn finish_trace(&mut self, trace: BlCex) -> MpMcResult {
+        self.set_result(0, McResult::SAT(trace.len() - 1));
+        if self.tracer.need_cert() {
+            self.tracer
+                .trace_cert(&McCertificate::Bl(McBlCertificate::SAT(trace)));
+        }
+        self.finish_checking()
+    }
+}
+
 impl Engine for Deferred {
     fn check(&mut self) -> MpMcResult {
         if let Some((mut cfg, ts, symbols, probe)) = self.pending.take() {
             let now = Instant::now();
             let interrupted = || self.ctrl.is_terminated() || cfg.time_limit_hit(now);
+            if let Probe::Valid(valid) = probe
+                && let Some(trace) = slice::branch(&ts, valid, || {
+                    interrupted() || now.elapsed().as_secs() >= 12
+                })
+            {
+                let depth = trace.len() - 1;
+                log::info!("IC3 replayed a branch exit at depth {depth}");
+                return self.finish_trace(trace);
+            }
             if matches!(probe, Probe::Valid(_))
                 && ts.rel.num_var() <= 2_500_000
                 && ts.input.len() >= ts.latch.len()
@@ -679,12 +699,7 @@ impl Engine for Deferred {
             if let Some(trace) = result {
                 let depth = trace.len() - 1;
                 log::info!("IC3 replayed a concrete trace at depth {depth} before preprocessing");
-                self.set_result(0, McResult::SAT(depth));
-                if self.tracer.need_cert() {
-                    self.tracer
-                        .trace_cert(&McCertificate::Bl(McBlCertificate::SAT(trace)));
-                }
-                return self.finish_checking();
+                return self.finish_trace(trace);
             }
             if interrupted() {
                 return self.finish_checking();

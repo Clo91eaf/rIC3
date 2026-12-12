@@ -87,6 +87,70 @@ fn replay(ts: &Transys, solver: &CaDiCaL, steps: Vec<(Vec<Lit>, Vec<Lit>)>) -> O
 }
 
 pub(super) fn search(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<BlCex> {
+    unroll(ts, valid, &[], 7, 1500, stop)
+}
+
+// Composed programs can have several distinct error locations. Detect
+// these by evaluating the property on a small set of input-driven
+// control bits. Try the first nonzero, non-error location as a loop
+// header. It is only a hint, and we check for an exit before fixing it.
+fn location(ts: &Transys) -> Option<Vec<Lit>> {
+    let deps = ts.rel.fanins([ts.bad[0].var()]);
+    let controls: Vec<_> = ts
+        .latch()
+        .filter(|v| deps.contains(v) && ts.input.contains(&ts.next(v.lit()).var()))
+        .map(|v| v.lit())
+        .collect();
+    if !(2..=6).contains(&controls.len()) || deps.len() > 64 {
+        return None;
+    }
+    let mut prop = Prop::new(ts);
+    let mut exits = 0;
+    let mut header = None;
+    for x in 0..(1usize << controls.len()) {
+        prop.reset();
+        for v in ts
+            .latch()
+            .filter(|v| deps.contains(v) && !controls.contains(&v.lit()))
+        {
+            // Other property registers are assumed active in the loop.
+            prop.set(v.lit());
+        }
+        let cube: Vec<_> = controls
+            .iter()
+            .rev()
+            .enumerate()
+            .map(|(i, &l)| l.not_if(x & (1 << i) == 0))
+            .collect();
+        for &l in &cube {
+            prop.set(l);
+        }
+        match prop.eval(ts.bad[0], 0) {
+            1 => exits += 1,
+            -1 if x > 0 && header.is_none() => header = Some(cube),
+            0 => return None,
+            _ => {}
+        }
+    }
+    if exits < 2 {
+        return None;
+    }
+    header
+}
+
+pub(super) fn branch(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<BlCex> {
+    let header = location(ts)?;
+    unroll(ts, valid, &header, 20, 8000, stop)
+}
+
+fn unroll(
+    ts: &Transys,
+    valid: Lit,
+    header: &[Lit],
+    depth: usize,
+    conflicts: i32,
+    stop: impl Fn() -> bool,
+) -> Option<BlCex> {
     if stop() || ts.init.values().any(|l| l.try_constant().is_none()) {
         return None;
     }
@@ -109,7 +173,8 @@ pub(super) fn search(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Optio
         .input()
         .enumerate()
         .filter_map(|(i, v)| {
-            (!driven[idx(v.lit())] && if wide { i % 32 < 28 } else { i < 29 }).then_some(!v.lit())
+            (header.is_empty() && !driven[idx(v.lit())] && if wide { i % 32 < 28 } else { i < 29 })
+                .then_some(!v.lit())
         })
         .collect::<Vec<_>>();
     let mut frame = Frame {
@@ -117,7 +182,7 @@ pub(super) fn search(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Optio
         visited: vec![false; ts.rel.num_var()],
     };
     let mut steps = vec![];
-    for k in 0..=7 {
+    for k in 0..=depth {
         if stop() {
             return None;
         }
@@ -142,12 +207,18 @@ pub(super) fn search(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Optio
             } else {
                 frame.map(&mut solver, bad)
             };
-            if solver.solve_limited(&[b], 1500) == Some(true) {
+            if solver.solve_limited(&[b], conflicts) == Some(true) {
                 steps.push((state, frame.inputs(&prop)));
                 return replay(ts, &solver, steps);
             }
         }
-        if k == 7 || stop() || !prop.force(valid) || !prop.propagate() {
+        if k == depth || stop() {
+            return None;
+        }
+        if k >= 2 && !header.iter().all(|&l| prop.force(l)) {
+            return None;
+        }
+        if !prop.force(valid) || !prop.propagate() {
             return None;
         }
         let mut roots = vec![];
@@ -178,6 +249,34 @@ pub(super) fn search(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Optio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn check_for_exits_before_restricting_the_loop_header() {
+        let mut ts = Transys::new();
+        let a = ts.new_var();
+        let b = ts.new_var();
+        ts.add_input(a);
+        ts.add_input(b);
+        let x = ts.new_var();
+        let y = ts.new_var();
+        ts.add_latch(x, Some(Lit::TRUE), a.lit());
+        ts.add_latch(y, Some(Lit::TRUE), b.lit());
+        let mut delay = Lit::TRUE;
+        for _ in 0..10 {
+            let q = ts.new_var();
+            ts.add_latch(q, Some(Lit::FALSE), delay);
+            delay = q.lit();
+        }
+        let toggle = ts.rel.new_xor(b.lit(), delay);
+        let valid = ts.rel.new_and([a.lit(), toggle]);
+        ts.bad.push(ts.rel.new_xor(x.lit(), y.lit()));
+        assert!(branch(&ts, valid, || true).is_none());
+        let trace = branch(&ts, valid, || false).unwrap();
+        assert_eq!(trace.len(), 12);
+        assert_eq!(trace.replay_complete(&ts, true), Some(0));
+        ts.bad[0] = ts.rel.new_and([x.lit(), !y.lit()]);
+        assert!(location(&ts).is_none());
+    }
 
     #[test]
     fn crosses_frames_and_rejects_a_spurious_path() {
