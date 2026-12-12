@@ -450,13 +450,32 @@ impl IC3 {
         unroll.unroll_to(depth);
         let mut solver = kissat::Kissat::new();
         ts.load_init(&mut solver);
+        Self::load_temporal_cone(&unroll, &mut solver, || self.is_interrupted())?;
+        if !solver.solve_bounded(100_000, || self.is_interrupted())? {
+            return None;
+        }
+        let trace = self.rst.restore_cex(&unroll.cex(&solver));
+        drop(solver);
+        self.replay_cone(&trace)
+    }
+
+    // The caller chooses whether to restrict the starting state. A
+    // satisfying assignment may omit logic outside the cone, but UNSAT
+    // excludes every complete transition sequence at this depth.
+    pub(super) fn load_temporal_cone(
+        unroll: &TransysUnroll<Transys>,
+        solver: &mut kissat::Kissat,
+        stop: impl Fn() -> bool,
+    ) -> Option<()> {
+        let ts = &**unroll;
+        let depth = unroll.num_unroll;
         solver.new_var_to(unroll.max_var);
         solver.add_clause(&[logicrs::Lit::TRUE]);
         let mut needed = vec![ts.bad[0].var()];
         let mut seen = vec![0; ts.rel.num_var()];
         let mut clause = Vec::new();
         for k in (0..=depth).rev() {
-            if self.is_interrupted() {
+            if stop() {
                 return None;
             }
             for l in ts.constraint() {
@@ -486,12 +505,7 @@ impl IC3 {
             }
             needed = prev;
         }
-        if !solver.solve_bounded(100_000, || self.is_interrupted())? {
-            return None;
-        }
-        let trace = self.rst.restore_cex(&unroll.cex(&solver));
-        drop(solver);
-        self.replay_cone(&trace)
+        Some(())
     }
 
     // Deep pipelines can advance dozens of frames before the first

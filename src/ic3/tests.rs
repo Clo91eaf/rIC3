@@ -324,6 +324,44 @@ fn induction_uses_a_proven_prefix_and_checks_every_missing_base_case() {
 }
 
 #[test]
+fn relational_induction_needs_both_base_and_arbitrary_state_queries() {
+    for case in 0..3 {
+        let mut ts = Transys::new();
+        for _ in 0..256 {
+            let input = ts.new_var();
+            ts.add_input(input);
+        }
+        let reset = ts.new_var();
+        let valid = ts.new_var();
+        let active = ts.rel.new_or([!reset.lit(), valid.lit()]);
+        ts.add_latch(reset, Some(Lit::FALSE), Lit::TRUE);
+        ts.add_latch(valid, Some(Lit::FALSE), active);
+        // A pulse leaves this line at depth six, even though a seven
+        // step path from an arbitrary state can no longer see it.
+        let mut driver = if case == 1 { !reset.lit() } else { Lit::FALSE };
+        for i in 0..6 {
+            let q = ts.new_var();
+            let next = if case == 2 && i == 5 { q.lit() } else { driver };
+            ts.add_latch(q, Some(Lit::FALSE), next);
+            driver = q.lit();
+        }
+        ts.bad.push(driver);
+        for _ in 8..128 {
+            let q = ts.new_var();
+            ts.add_latch(q, None, q.lit());
+        }
+        let mut engine = ic3(usize::MAX, false, ts);
+        assert!(engine.try_induction(5).is_none());
+        engine.complete_depth(5);
+        assert_eq!(
+            engine.try_induction(5),
+            (case == 0).then_some(McResult::UNSAT)
+        );
+        assert_eq!(engine.induction_depth, (case == 0).then_some(7));
+    }
+}
+
+#[test]
 fn closed_set_covers_every_choice_and_checks_bad_before_blocking() {
     let mut ts = Transys::new();
     let input = ts.new_var();

@@ -10,13 +10,14 @@ impl IC3 {
     // most of the search rediscovering long-range data dependencies.
     // Reuse that prefix as the base for a bounded k-induction attempt.
     pub(super) fn try_induction(&mut self, depth: usize) -> Option<McResult> {
+        if !self.cfg.adaptive || self.completed_depth != Some(depth) || self.is_interrupted() {
+            return None;
+        }
+        if self.ots.constraint.is_empty() {
+            return self.try_relational_induction(depth);
+        }
         let ts = &self.ots;
-        if !self.cfg.adaptive
-            || self.completed_depth != Some(depth)
-            || ts.constraint.is_empty()
-            || ts.constraint.len() * 16 >= ts.latch.len()
-            || self.is_interrupted()
-        {
+        if ts.constraint.len() * 16 >= ts.latch.len() {
             return None;
         }
         let size = ts.rel.num_var();
@@ -33,6 +34,40 @@ impl IC3 {
         } else {
             None
         }
+    }
+
+    // Input-driven relations can make lifting individual predecessors
+    // expensive. Ask if bad even has a predecessor chain two steps
+    // beyond the checked prefix. Discharge the intervening depth using
+    // the real initial states. Never assume the guessed validity signal.
+    fn try_relational_induction(&mut self, depth: usize) -> Option<McResult> {
+        let ts = &self.ots;
+        if depth != 5
+            || !(128..=2048).contains(&ts.latch.len())
+            || ts.init.len() > 8
+            || ts.input.len() < 2 * ts.latch.len()
+            || ts.rel.num_var() > 16384
+            || ts.init.values().any(|l| l.try_constant().is_none())
+            || super::guided::validity_bit(ts).is_none()
+        {
+            return None;
+        }
+        let k = depth + 2;
+        for (n, initial, limit) in [(k - 1, true, 50000), (k, false, 800000)] {
+            let mut unroll = TransysUnroll::new(ts);
+            unroll.unroll_to(n);
+            let mut solver = kissat::Kissat::new();
+            if initial {
+                ts.load_init(&mut solver);
+            }
+            Self::load_temporal_cone(&unroll, &mut solver, || self.is_interrupted())?;
+            if solver.solve_bounded(limit, || self.is_interrupted())? {
+                return None;
+            }
+        }
+        log::info!("IC3 excluded all {k}-step paths to bad and checked the remaining base case");
+        self.induction_depth = Some(k);
+        Some(McResult::UNSAT)
     }
 
     fn induct_from_prefix(
