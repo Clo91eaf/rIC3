@@ -430,7 +430,7 @@ enum Probe {
     Shallow,
 }
 
-fn shallow(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<BlCex> {
+pub(super) fn shallow(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<BlCex> {
     if interrupted() {
         return None;
     }

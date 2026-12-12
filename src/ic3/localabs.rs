@@ -429,7 +429,63 @@ impl IC3 {
         {
             return None;
         }
-        self.search_cone((**ts).clone(), 8, None)
+        self.search_temporal_cone(8)
+    }
+
+    // Walk backwards from the property at the requested depth. A register
+    // encountered at k only needs its driver at k-1. Constraints are roots
+    // at every step, even when independent of the property.
+    fn search_temporal_cone(&self, depth: usize) -> Option<BlCex> {
+        let ts = &*self.ts;
+        if ts.init.values().any(|l| l.try_constant().is_none()) {
+            return None;
+        }
+        let mut unroll = TransysUnroll::new(ts);
+        unroll.unroll_to(depth);
+        let mut solver = kissat::Kissat::new();
+        ts.load_init(&mut solver);
+        solver.new_var_to(unroll.max_var);
+        solver.add_clause(&[logicrs::Lit::TRUE]);
+        let mut needed = vec![ts.bad[0].var()];
+        let mut seen = vec![0; ts.rel.num_var()];
+        let mut clause = Vec::new();
+        for k in (0..=depth).rev() {
+            if self.is_interrupted() {
+                return None;
+            }
+            for l in ts.constraint() {
+                needed.push(l.var());
+                solver.add_clause(&[unroll.lit_next(l, k)]);
+            }
+            if k == depth {
+                solver.add_clause(&[unroll.lit_next(ts.bad[0], k)]);
+            }
+            let mut prev = vec![];
+            while let Some(v) = needed.pop() {
+                if std::mem::replace(&mut seen[usize::from(v)], k + 1) == k + 1 {
+                    continue;
+                }
+                if let Some(n) = ts.next.get(&v) {
+                    if k > 0 {
+                        prev.push(n.var());
+                    }
+                    continue;
+                }
+                needed.extend(ts.rel.dep(v));
+                for c in &ts.rel[v] {
+                    clause.clear();
+                    clause.extend(c.iter().map(|&x| unroll.lit_next(x, k)));
+                    solver.add_clause(&clause);
+                }
+            }
+            needed = prev;
+        }
+        if !solver.solve_bounded(100_000, || self.is_interrupted())? {
+            return None;
+        }
+        let trace = self.rst.restore_cex(&unroll.cex(&solver));
+        drop(solver);
+        self.replay_cone(&trace)
     }
 
     // Deep pipelines can advance dozens of frames before the first
@@ -463,7 +519,6 @@ impl IC3 {
     }
 
     fn search_cone(&self, ts: Transys, depth: usize, seed: Option<u64>) -> Option<BlCex> {
-        use super::sim::Simulation;
         let mut ts = ts.remove_dep();
         ts.assert_constraint();
         let mut unroll = TransysUnroll::new(&ts);
@@ -485,6 +540,11 @@ impl IC3 {
         }
         let trace = self.rst.restore_cex(&unroll.cex(&solver));
         drop(solver);
+        self.replay_cone(&trace)
+    }
+
+    fn replay_cone(&self, trace: &BlCex) -> Option<BlCex> {
+        use super::sim::Simulation;
         // Restoring the cone omits irrelevant inputs and initial latches.
         // Fill them and simulate forward, checking the original constraints.
         let mut bits = vec![0; self.ots.rel.num_var()];
@@ -527,7 +587,29 @@ fn wide_probe_replays_a_trace_with_omitted_latches() {
     ts.bad.push(y.lit());
     let solver = IC3::new(IC3Config::default(), ts, VarSymbols::default());
     assert!(solver.wide_lookahead((*solver.ts).clone(), 1).is_none());
+    assert!(solver.search_temporal_cone(1).is_none());
+    let trace = solver.search_temporal_cone(2).unwrap();
+    assert_eq!(trace.replay_complete(&solver.ots, true), Some(0));
     let path = solver.wide_lookahead((*solver.ts).clone(), 2).unwrap();
     assert_eq!(path.len(), 3);
     assert_eq!(path.replay_complete(&solver.ots, true), Some(0));
+}
+
+#[cfg(test)]
+#[test]
+fn temporal_cone_checks_inputs_at_each_step() {
+    use logicrs::{Lit, VarSymbols};
+    let mut ts = Transys::new();
+    let x = ts.new_var();
+    let y = ts.new_var();
+    let i = ts.new_var();
+    ts.add_input(i);
+    ts.add_latch(x, Some(Lit::FALSE), !x.lit());
+    ts.add_latch(y, Some(Lit::FALSE), i.lit());
+    ts.constraint.push(i.lit());
+    ts.bad.push(ts.rel.new_and([x.lit(), y.lit()]));
+    let solver = IC3::new(IC3Config::default(), ts, VarSymbols::default());
+    let path = solver.search_temporal_cone(1).unwrap();
+    assert_eq!(path.replay_complete(&solver.ots, true), Some(0));
+    assert!(solver.search_temporal_cone(2).is_none());
 }

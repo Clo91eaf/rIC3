@@ -605,7 +605,18 @@ impl Engine for IC3 {
             .or_else(|| self.probe_words())
             .or_else(|| self.probe_wide_inputs())
             .or_else(|| {
-                if self.ots.rel.num_var() >= 8192 {
+                // For a compact input-heavy relation, search all inputs before
+                // sampling sparse words. Replay guards every proposed witness.
+                if self.cfg.adaptive
+                    && self.cfg.inn
+                    && self.ots.constraint.is_empty()
+                    && self.ots.rel.num_var() <= 16384
+                    && self.ots.latch.len() >= 128
+                    && self.ots.input.len() >= 4 * self.ots.latch.len()
+                    && self.ots.init.len() * 8 < self.ots.latch.len()
+                {
+                    guided::shallow(&self.ots, || self.is_interrupted())
+                } else if self.ots.rel.num_var() >= 8192 {
                     self.probe_relational(6)
                 } else {
                     None
