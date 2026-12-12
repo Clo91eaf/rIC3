@@ -40,6 +40,7 @@ mod localabs;
 mod mab;
 mod mic;
 mod occupancy;
+mod offset;
 mod predprop;
 mod proofoblig;
 mod propagate;
@@ -775,6 +776,7 @@ impl Engine for IC3 {
             .or_else(|| self.reset_proof())
             .or_else(|| self.ring_proof())
             .or_else(|| self.projected_proof())
+            .or_else(|| self.offset_proof())
         {
             info!("IC3 proved a strengthened invariant");
             self.strengthened = Some(proof);
