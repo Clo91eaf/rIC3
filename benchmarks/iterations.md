@@ -51,6 +51,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [042694b](results/all-042694b-60.csv) | 156 | 262 | 106 | 0 | 68 | 11609.47 | 5569.67 | 2.08× |
 | [c40b9b5](results/all-c40b9b5-60.csv) | 164 | 267 | 103 | 0 | 63 | 11102.31 | 4643.66 | 2.39× |
 | [101bc09](results/all-101bc09-60.csv) | 162 | 268 | 106 | 0 | 62 | 11164.41 | 4724.48 | 2.36× |
+| [120d123](results/all-120d123-60.csv) | 161 | 267 | 106 | 0 | 63 | 11257.03 | 4809.11 | 2.34× |
 
 ## Changes after the initial comparison
 
@@ -966,3 +967,26 @@ Median times rose from 1.02 to 1.16 s for collision.1 and from 0.58 to
 1.17 s for minepump product24. The third, butterfly ck1 p428, went
 from 1.06 to 1.04 s. With adaptation off, the medians were 1.34,
 1.10 and 1.17 s respectively.
+
+### Retrying pushes in small frames
+
+`120d123` delays witness caching until a frame has at least 64 lemmas
+on unconstrained systems with fewer than 128 inputs and 65–511 latches
+after simplification. The [three-run comparison](results/witness-recheck-120d123-60.csv)
+uses `101bc09` as the control. Median times in seconds for the control,
+the change and adaptation disabled were 9.67, 4.41 and 7.27 for brp2.3,
+2.26, 2.17 and 2.32 for bakery.3, and 1.14, 0.71 and 0.91 for collision.1.
+
+Against `036f363`, 27 common solves slowed down. None exceeded both
+thresholds for [rechecks](results/recheck-120d123-60.csv). The group
+ratios were 14.91×, 5.19×, 1.78× and 1.48×. The two hardest groups
+gained 26 and 22 solves. Excluding mann gives 2.01×. The
+[audit](results/certificates-120d123.csv) verified 99 SAT and 168 UNSAT
+answers. The 63 timeouts cost 3780 s against a 10× budget of 1125.70 s.
+
+Compared with `101bc09`, p568 went from 59.32 s to a timeout.
+[Three alternating reruns](results/history-recheck-120d123-60.csv)
+gave 26.67 s, timeout and 54.92 s for the previous version, and
+27.27 s, 47.08 s and 41.74 s for this version. Disabling adaptation
+timed out three times. The constrained model does not use the changed
+cache threshold. The lost solve remains in the full run.

@@ -1,0 +1,28 @@
+model,trial,variant,flags,result,seconds
+2019/beem/bakery.3.prop1-func-interl.aig,0,base,,UNSAT,2.361952306004241
+2019/beem/bakery.3.prop1-func-interl.aig,0,new,,UNSAT,2.202539588091895
+2019/beem/bakery.3.prop1-func-interl.aig,0,off,--adaptive false,UNSAT,2.3228926369920373
+2019/beem/bakery.3.prop1-func-interl.aig,1,new,,UNSAT,2.1670013529947028
+2019/beem/bakery.3.prop1-func-interl.aig,1,off,--adaptive false,UNSAT,2.195787110948004
+2019/beem/bakery.3.prop1-func-interl.aig,1,base,,UNSAT,2.2612905219430104
+2019/beem/bakery.3.prop1-func-interl.aig,2,off,--adaptive false,UNSAT,2.3278557209996507
+2019/beem/bakery.3.prop1-func-interl.aig,2,base,,UNSAT,2.2325124390190467
+2019/beem/bakery.3.prop1-func-interl.aig,2,new,,UNSAT,2.1294871469726786
+2019/beem/brp2.3.prop3-func-interl.aig,0,new,,UNSAT,4.230538437957875
+2019/beem/brp2.3.prop3-func-interl.aig,0,off,--adaptive false,UNSAT,7.210285191074945
+2019/beem/brp2.3.prop3-func-interl.aig,0,base,,UNSAT,9.623716511996463
+2019/beem/brp2.3.prop3-func-interl.aig,1,off,--adaptive false,UNSAT,7.267455386929214
+2019/beem/brp2.3.prop3-func-interl.aig,1,base,,UNSAT,9.671296073007397
+2019/beem/brp2.3.prop3-func-interl.aig,1,new,,UNSAT,4.530130887054838
+2019/beem/brp2.3.prop3-func-interl.aig,2,base,,UNSAT,10.130783504922874
+2019/beem/brp2.3.prop3-func-interl.aig,2,new,,UNSAT,4.410087067983113
+2019/beem/brp2.3.prop3-func-interl.aig,2,off,--adaptive false,UNSAT,7.577109019039199
+2019/beem/collision.1.prop1-func-interl.aig,0,off,--adaptive false,UNSAT,0.9096348809543997
+2019/beem/collision.1.prop1-func-interl.aig,0,base,,UNSAT,1.114342639921233
+2019/beem/collision.1.prop1-func-interl.aig,0,new,,UNSAT,0.685310298926197
+2019/beem/collision.1.prop1-func-interl.aig,1,base,,UNSAT,1.1392628400353715
+2019/beem/collision.1.prop1-func-interl.aig,1,new,,UNSAT,0.7441395150963217
+2019/beem/collision.1.prop1-func-interl.aig,1,off,--adaptive false,UNSAT,0.8961151429684833
+2019/beem/collision.1.prop1-func-interl.aig,2,new,,UNSAT,0.7089963450562209
+2019/beem/collision.1.prop1-func-interl.aig,2,off,--adaptive false,UNSAT,0.9083784950198606
+2019/beem/collision.1.prop1-func-interl.aig,2,base,,UNSAT,1.1356912479968742
