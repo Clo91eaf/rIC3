@@ -1,0 +1,10 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,base,,UNSAT,2.754507835023105
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,new,,UNSAT,2.67081625002902
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,0,off,--adaptive false,UNSAT,2.866122168954462
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,new,,UNSAT,3.0014994830125943
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,off,--adaptive false,UNSAT,2.800571224070154
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,1,base,,UNSAT,2.959005628945306
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,off,--adaptive false,UNSAT,2.8341121079865843
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,base,,UNSAT,2.8116343719884753
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p133.aig,2,new,,UNSAT,2.744600869016722

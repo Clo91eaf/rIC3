@@ -2511,3 +2511,41 @@ SAT calls agreed in every run. Summing the 12 CPU time medians gave
 159.65 s before and 156.23 s after. Summed wall time medians were
 160.54 and 157.11 s. The largest CPU improvement was p472 (7.32 to
 6.22 s). The only increase was p18 (12.26 to 12.34 s).
+
+### Full run for fd44e2e
+
+[All 330 paired trials](results/all-fd44e2e-60.csv) took 11,222.137 s for
+036f363 and 3,073.738 s for fd44e2e, a 3.6510× improvement. The candidate
+solved 305 models (110 SAT, 195 UNSAT) against 162, retaining every
+baseline solution. [All 305 certificates](results/certificates-fd44e2e.csv)
+match the verified files from the repeat of 3e53910 byte for byte.
+The 126 initial models gained 15.88×, the remaining 204 gained 3.46×,
+and the 106 hardest gained 2.54× with 82 solved. The 25 timeouts cost
+1,500 s and the successful runs 1,573.738 s. Either alone exceeds the
+1,122.214 s target. The workspace suite passed 310 tests with 4 ignored.
+
+[All 19 increases](results/recheck-all-fd44e2e-60.csv) against 036f363
+occurred on the initial sample. Ten remained on three-trial medians
+for a combined 0.050 s. The only one above both original thresholds,
+[qspiflash-p133](results/recheck-fd44e2e-60.csv), went from 2.812 to
+2.745 s on recheck. These rechecks do not change the full timings.
+
+The queue experiment's small gain did not carry over to this full run.
+On 71 common baseline solves previously taking more than 2 s, the same
+baseline binary took 6% longer in aggregate. [Host samples](results/load-fd44e2e-60.csv)
+have a gap between 15:32:46 and 15:33:18. All three losses against the
+repeat of 3e53910 came back in [alternating trials](results/history-recheck-fd44e2e-60.csv).
+Disabling adaptive search timed out in all nine runs.
+
+In [three additional pairs per loss](results/bucket-recheck-fd44e2e-60.csv)
+on fixed logical CPUs, each model had identical generalization,
+literal removal and SAT call counts across all six solves. CPU time
+medians in seconds were 18.64 → 16.99 for fastfir_second-p10,
+11.37 → 14.95 for fastfir_second-p45 and 13.93 → 11.39 for
+Piccolo_LUI_sanity. The p45 slowdown remains a risk despite its
+opposite direction in the unpinned trials. The [11 slower cases against
+3e53910](results/slow-recheck-fd44e2e-60.csv) saved 6.56 s on summed
+paired medians. The [17 against 45f75bd](results/peak-recheck-fd44e2e-60.csv)
+saved 0.04 s. The [nine bridge models](results/bridge-recheck-fd44e2e-60.csv)
+saved 0.68 s. None of these samples establishes a full-suite speedup
+over the preceding engine.

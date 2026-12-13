@@ -1,0 +1,28 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,base,,UNSAT,32.03717772499658
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,new,,UNSAT,16.434697282034904
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,new,,UNSAT,16.410320707946084
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,base,,UNSAT,18.19732000597287
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,base,,UNSAT,24.4709068069933
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,new,,UNSAT,15.1281592809828
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,0,new,,UNSAT,26.53592271497473
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,0,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,0,base,,UNSAT,19.707493355032057
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,1,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,1,base,,UNSAT,21.678021742030978
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,1,new,,UNSAT,13.065909464028664
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,2,base,,UNSAT,14.263516035978682
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,2,new,,UNSAT,12.531602557050064
+2019/wolf/2019C/dspfilters_fastfir_second-p45.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,base,,UNSAT,10.704341427073814
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,new,,UNSAT,9.875290781026706
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,base,,UNSAT,10.138211013982072
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,new,,UNSAT,17.91715812694747
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,new,,UNSAT,10.912927572033368
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,base,,UNSAT,10.208388083963655
