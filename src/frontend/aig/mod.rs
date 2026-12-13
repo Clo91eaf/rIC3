@@ -131,13 +131,15 @@ impl Transys {
                 }
             }
         }
-        if (290..=304).contains(&n)
+        if ((290..=304).contains(&n) || (226..=240).contains(&n))
             && aig.inputs.len() <= 128
             && (8192..=100000).contains(&aig.num_nodes())
             && !aig.constraints.is_empty()
         {
             let raw = Self::from_aig(aig, false);
-            if crate::transys::product::shift_tests(&raw).is_some() {
+            if crate::transys::product::shift_tests(&raw).is_some()
+                || crate::transys::product::guarded::Guarded::read(&raw).is_some()
+            {
                 return (raw, aig.nodes_range_with_false().map(Var).collect());
             }
         }

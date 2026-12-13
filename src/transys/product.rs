@@ -1,6 +1,7 @@
 //! Recover arithmetic from the weighted sum of an equality's output bits.
 //! Integer coefficients wrap modulo 2^64. Each AIG variable is Boolean,
 //! so duplicate factors in a monomial can be removed.
+pub(crate) mod guarded;
 use crate::transys::{Transys, TransysIf};
 use logicrs::{Lit, Var};
 use std::{collections::BTreeMap, num::Wrapping};
@@ -65,6 +66,9 @@ impl Circuit {
     // words (!a_i) and (b_i) agree. The order of the bits is a
     // proposal only. Each comparison must occur in the decomposition.
     fn comparisons(&self, root: Lit) -> Option<Vec<And>> {
+        self.columns(root, 64)
+    }
+    fn columns(&self, root: Lit, width: usize) -> Option<Vec<And>> {
         let mut stack = vec![root];
         let mut bits = Vec::new();
         while let Some(l) = stack.pop() {
@@ -74,13 +78,22 @@ impl Circuit {
                 let (a, b) = self.gate(l)?;
                 stack.extend([b, a]);
             }
-            if bits.len() + stack.len() > 64 {
+            if bits.len() + stack.len() > width {
                 return None;
             }
         }
-        (bits.len() == 64).then_some(bits)
+        (bits.len() == width).then_some(bits)
     }
     fn difference(&self, bits: &[And]) -> Option<Polynomial> {
+        self.expand(bits, 100000, 32000, 16)
+    }
+    fn expand(
+        &self,
+        bits: &[And],
+        steps: usize,
+        terms: usize,
+        degree: usize,
+    ) -> Option<Polynomial> {
         let mut coeff = vec![Wrapping(0u64); self.gates.len()];
         let mut c = Wrapping(0u64);
         let mut add = |term: Lit, w: Coeff| {
@@ -109,7 +122,7 @@ impl Circuit {
         // Substitute the remaining AND definitions in reverse topological
         // order. Stop if expansion ceases to be sparse.
         let mut result = Polynomial::new();
-        for _ in 0..100000 {
+        for _ in 0..steps {
             let Some((mut monomial, w)) = poly.pop_last() else {
                 return Some(result);
             };
@@ -127,7 +140,7 @@ impl Circuit {
                 result.insert(monomial, w);
                 continue;
             };
-            if poly.len() > 32000 || monomial.len() > 16 {
+            if poly.len() > terms || monomial.len() > degree {
                 return None;
             }
             monomial.remove(0);

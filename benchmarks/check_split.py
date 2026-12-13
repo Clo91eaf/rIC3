@@ -128,6 +128,12 @@ def check(tools, model, proof, work):
             check_factors.control_cases(tools, path, controls)
             print("s UNSATISFIABLE", flush=True)
             continue
+        if path.stem == "Inductive" and os.environ.get("CHECK_GUARDED") == "1":
+            import check_guarded
+            print("Checking Inductive unit None", flush=True)
+            check_guarded.check(tools, path)
+            print("s UNSATISFIABLE", flush=True)
+            continue
         circuit = path
         if path.stem == "Inductive" and os.environ.get("CHECK_PRODUCTS") == "1":
             import check_product

@@ -1,4 +1,5 @@
 //! Prove modular loop properties using SAT closure over guarded word equalities.
+mod guarded;
 use crate::transys::{Transys, TransysIf, product::find_product_comparison};
 use logicrs::{Lit, satif::Satif};
 
@@ -138,6 +139,12 @@ impl crate::ic3::IC3 {
             && (8192..=100000).contains(&ts.rel.num_var())
             && !self.is_interrupted()
         {
+            if (226..=240).contains(&ts.latch.len()) {
+                let mut proof = ts.clone();
+                let inv = guarded::close(&mut proof, || self.is_interrupted())?;
+                proof.bad[0] = proof.rel.new_or([!inv, ts.bad[0]]);
+                return Some(crate::BlProof::new(proof));
+            }
             let layout = crate::transys::product::shift_tests(ts)?;
             // Both products commute. Try both choices of the shifted word
             // and both assignments of the original operands.
