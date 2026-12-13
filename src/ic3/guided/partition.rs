@@ -4,6 +4,7 @@
 //! Restore definitions for the remaining cone before excluding a case.
 mod backward;
 mod projection;
+mod units;
 use super::idx;
 use crate::transys::{Transys, TransysIf};
 pub(super) use backward::Samples;
@@ -507,9 +508,13 @@ fn enumerate(
     let mut solver = CaDiCaL::new();
     solver.new_var_to(Var::CONST);
     let mut map = vec![None; (query.depth() + 1) * window.stride];
+    let mut original = vec![0];
     let mut remap = |l: Lit, s: &mut CaDiCaL| {
         map[idx(l)]
-            .get_or_insert_with(|| s.new_var().lit())
+            .get_or_insert_with(|| {
+                original.push(idx(l));
+                s.new_var().lit()
+            })
             .not_if(!l.polarity())
     };
     let mut outer = vec![];
@@ -525,6 +530,7 @@ fn enumerate(
     }
     let split: Vec<_> = guards.iter().map(|&l| remap(l, &mut solver)).collect();
     drop(map);
+    let mut units = (!outer.is_empty()).then(|| units::Units::new(&outer, original));
     if !outer.is_empty() {
         projection::load(outer, &split, &mut solver);
     }
@@ -558,7 +564,11 @@ fn enumerate(
             block.push(a.not_if(b));
             set(&mut vals, g.not_if(!b));
         }
-        propagate(&cnf, &mut vals)?;
+        if let Some(u) = &mut units {
+            u.apply(&block, &mut vals)?;
+        } else {
+            propagate(&cnf, &mut vals)?;
+        }
         block.truncate(cover(&vals, &groups, cache)?);
         solver.add_clause(&block);
     }
