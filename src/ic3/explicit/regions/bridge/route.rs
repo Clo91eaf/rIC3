@@ -126,8 +126,8 @@ impl<'a> Route<'a> {
     }
 }
 
-// Search from the initial arrangement on the receiving side before any
-// transfer. Keep separate components when identical data leave different
+// Search from the initial arrangement on the receiving side without receiving
+// any additional bits. Keep separate components when identical data leave different
 // sets of control positions accessible.
 pub(super) fn prefix(
     front: &mut Side,
@@ -153,7 +153,7 @@ pub(super) fn prefix(
         index.entry(state.1).or_default().push(id);
         front.seen.entry(state.1).or_default().merge(region);
         for &n in &moves {
-            if n.1.count_ones() == start.1.count_ones()
+            if n.1.count_ones() <= start.1.count_ones()
                 && !front.seen.get(&n.1).is_some_and(|r| r.has(n.0))
             {
                 front.nodes.push((n, id));

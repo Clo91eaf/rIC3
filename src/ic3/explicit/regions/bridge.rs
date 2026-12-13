@@ -1,14 +1,16 @@
 //! If all goal bits lie on one side of a bridge, try transferring bits
-//! across it in one direction only. Both searches run backwards. They
-//! ignore guards outside their own side, so the schedules must be joined
+//! in one direction first, then try clearing the destination before
+//! sending bits back. Each side ignores guards on the other side.
+//! The projected schedules must therefore be joined
 //! using the full moves before the ordinary concrete trace check.
+mod return_path;
 mod route;
 use super::super::{bits, projection};
 use super::{Costs, Encoding, INF, Move, Side, State, flood};
 use giputils::hash::GHashMap;
 use std::collections::{VecDeque, hash_map::Entry};
 
-fn partition(enc: &Encoding, start: u128, goal: u128, sparse: bool) -> Option<u128> {
+fn cuts(enc: &Encoding, start: u128, goal: u128, sparse: bool) -> Vec<u128> {
     let mut neighbors = vec![0u128; enc.data.len()];
     for a in enc.forward.iter().flatten() {
         for i in bits(a.flip) {
@@ -51,6 +53,11 @@ fn partition(enc: &Encoding, start: u128, goal: u128, sparse: bool) -> Option<u1
     // Consecutive bridges may describe the same transfer. Prefer a
     // central cut so both projections keep part of the connecting path.
     cuts.sort_by_key(|s| s.count_ones());
+    cuts
+}
+
+fn partition(enc: &Encoding, start: u128, goal: u128, sparse: bool) -> Option<u128> {
+    let cuts = cuts(enc, start, goal, sparse);
     if sparse {
         // Retain one segment on the receiving side for the first transfer.
         cuts.get(cuts.len().saturating_sub(2)).copied()
@@ -82,13 +89,20 @@ fn restrict(actions: &[Vec<Move>], mask: u128, remove: bool) -> (Vec<Vec<Move>>,
     (projected, boundary)
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Plan {
+    Dense,
+    Sparse,
+    ClearFirst,
+}
+
 fn schedule(
     enc: &Encoding,
     dist: &[Vec<i32>],
     start: State,
     goals: &[State],
     mask: u128,
-    sparse: bool,
+    plan: Plan,
     stop: &impl Fn() -> bool,
 ) -> Option<Vec<u128>> {
     // If every set bit must cross the bridge, first explore rearrangements
@@ -125,7 +139,10 @@ fn schedule(
     } else {
         start
     };
-    let end = origin.1 & mask;
+    let clear = plan == Plan::ClearFirst;
+    // A clearing prefix can remove bits from the destination. Backward
+    // search may meet any nonempty arrangement in that prefix.
+    let end = if clear { 0 } else { origin.1 & mask };
     let init = goals.first()?.1 & mask;
     let remove = init.count_ones() > end.count_ones();
     let (actions, boundary) = restrict(&enc.backward, mask, remove);
@@ -133,7 +150,17 @@ fn schedule(
         return None;
     }
     let boundary = boundary.trailing_zeros() as usize;
-    let route = if sparse && remove {
+    let route = if clear {
+        let paths = restrict(&enc.forward, mask, true).0;
+        route::prefix(
+            &mut front,
+            &mut index,
+            &paths,
+            (start.0, start.1 & mask),
+            stop,
+        )?;
+        None
+    } else if plan == Plan::Sparse && remove {
         let route = route::Route::new(&actions, &dist[boundary], init, end);
         // Only pay for this search if the first sampled control region
         // has no unobstructed path to a transfer.
@@ -146,7 +173,7 @@ fn schedule(
     } else {
         None
     };
-    let tables = if route.is_none() && (remove || transfer_all) {
+    let tables = if !clear && route.is_none() && (remove || transfer_all) {
         let (opposite, _) = restrict(&enc.forward, mask, !remove);
         projection::tables(enc, &opposite, (origin.0, end), stop)?
     } else {
@@ -159,7 +186,12 @@ fn schedule(
     let mut d = dist.to_vec();
     let size = init.count_ones().max(end.count_ones());
     let mut pad = vec![0u128];
-    for k in bits(!mask).take(init.count_ones().abs_diff(end.count_ones()) as usize) {
+    let placeholders = if clear {
+        0
+    } else {
+        init.count_ones().abs_diff(end.count_ones())
+    };
+    for k in bits(!mask).take(placeholders as usize) {
         if k >= d.len() {
             return None;
         }
@@ -173,7 +205,7 @@ fn schedule(
         }
     }
     let padded = |x: u128| x | pad[(size - x.count_ones()) as usize];
-    let costs = Costs::new(&d, padded(end), true);
+    let costs = (!clear).then(|| Costs::new(&d, padded(end), true));
     let mut side = Side::default();
     for &(i, z) in goals {
         if z & mask != init {
@@ -182,14 +214,16 @@ fn schedule(
         let id = side.nodes.len();
         side.open.push((0, 0, id));
         side.nodes.push(((i, init), id));
-        side.matching.push(costs.build(padded(init)));
+        if let Some(costs) = &costs {
+            side.matching.push(costs.build(padded(init)));
+        }
         if route.is_some() {
             break;
         }
     }
     let mut next = Vec::new();
     let mut moves = Vec::new();
-    let mut random = if sparse { 13u64 } else { 21u64 };
+    let mut random = if plan == Plan::Sparse { 13u64 } else { 21u64 };
     for _ in 0..65000 {
         if stop() || side.nodes.len() > 400000 {
             return None;
@@ -201,11 +235,31 @@ fn schedule(
         'candidate: for &(j, x) in &next {
             let remaining =
                 (x.count_ones() as i32 - end.count_ones() as i32) * if remove { 1 } else { -1 };
-            if remaining < 0 || side.seen.get(&x).is_some_and(|r| r.has(j)) {
+            if remaining < i32::from(clear) || side.seen.get(&x).is_some_and(|r| r.has(j)) {
                 continue;
             }
-            let m = costs.update(side.matching[id], padded(state.1), padded(x));
-            if m.cost >= INF {
+            let matching = costs
+                .as_ref()
+                .map(|c| c.update(side.matching[id], padded(state.1), padded(x)));
+            // With a clearing prefix there is no fixed arrangement to
+            // match. A bit that cannot arrive from the bridge can still
+            // stay in its initial position for the entire trace.
+            let cost = matching.map_or_else(
+                || {
+                    bits(x)
+                        .map(|b| {
+                            let d = dist[boundary][b];
+                            if d >= INF && start.1 & (1 << b) != 0 {
+                                0
+                            } else {
+                                d
+                            }
+                        })
+                        .sum::<i32>()
+                },
+                |m| m.cost,
+            );
+            if cost >= INF {
                 continue;
             }
             moves.clear();
@@ -241,18 +295,30 @@ fn schedule(
             // before inserting more. The matching cost already charges
             // the distance from the bridge for every missing bit.
             let priority = if transfer_all {
-                35 * remaining - 10 * diff - 8 * m.cost
+                35 * remaining - 10 * diff - 8 * cost
             } else {
-                -5 * remaining - 8 * diff - 10 * m.cost
+                -5 * remaining - 8 * diff - 10 * cost
             };
-            let key = if let Some(route) = &route {
-                route.score((j, x), region, &moves, m.cost, random)
+            let key = if clear {
+                // Favor moving toward the bridge while leaving some of the
+                // initial positions occupied to meet the forward search.
+                let near = bits(x).map(|b| dist[boundary][b]).min()?.min(50);
+                let mobile = region.0.iter().map(|v| v.count_ones() as i32).sum::<i32>();
+                150 * (x & start.1).count_ones() as i32 + mobile + 2 * moves.len() as i32
+                    - 10 * (x & init).count_ones() as i32
+                    - 3 * near
+                    - 50 * remaining
+                    - 5 * cost
+            } else if let Some(route) = &route {
+                route.score((j, x), region, &moves, cost, random)
             } else {
                 -12 * projected + priority + moves.len() as i32 + (random % 32) as i32
             };
             side.open.push((key, neg - 1, side.nodes.len()));
             side.nodes.push(((j, x), id));
-            side.matching.push(m);
+            if let Some(m) = matching {
+                side.matching.push(m);
+            }
         }
     }
     None
@@ -327,8 +393,29 @@ pub(super) fn search(
         (partition(enc, start.1, goal, true)?, true)
     };
     let all = u128::MAX >> (128 - enc.data.len());
-    let right = schedule(enc, dist, start, goals, all & !mask, sparse, stop)?;
-    let left = schedule(enc, dist, start, goals, mask, sparse, stop)?;
+    let plan = if sparse { Plan::Sparse } else { Plan::Dense };
+    if let Some(right) = schedule(enc, dist, start, goals, all & !mask, plan, stop)
+        && let Some(left) = schedule(enc, dist, start, goals, mask, plan, stop)
+        && let Some(path) = join(enc, start, goals, mask, &left, &right, stop)
+    {
+        return Some(path);
+    }
+    if !sparse || stop() {
+        return None;
+    }
+    // Keep an extra segment of the bridge on the destination side for
+    // staging the outward moves.
+    let choices = cuts(enc, start.1, goal, true);
+    let mask = *choices.get(choices.len().saturating_sub(3))?;
+    if (start.1 & !mask).count_ones() < 2 {
+        return None;
+    }
+    let right = schedule(enc, dist, start, goals, all & !mask, Plan::ClearFirst, stop)?;
+    let peak = start.1.count_ones() - right.iter().map(|z| z.count_ones()).min()?;
+    if peak <= (start.1 & mask).count_ones() {
+        return None;
+    }
+    let left = return_path::schedule(enc, dist, start, goals, mask, peak, stop)?;
     join(enc, start, goals, mask, &left, &right, stop)
 }
 
@@ -392,9 +479,30 @@ mod tests {
             edge(&mut enc, 0, 0, 1 << i, 2 << i);
         }
         let dist = super::super::distances(&enc);
-        let masks = schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, false, &|| false);
+        let masks = schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, Plan::Dense, &|| false);
         assert_eq!(masks.unwrap(), [1, 2, 4, 0]);
-        assert!(schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, false, &|| true).is_none());
+        assert!(schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, Plan::Dense, &|| true).is_none());
+    }
+
+    #[test]
+    fn temporarily_clear_the_destination_and_reverse_the_transfer() {
+        let mut enc = network(2);
+        // The control can leave location zero only by sending 4 back
+        // across the bridge. The other moves require control location one.
+        edge(&mut enc, 0, 1, 4, 2);
+        edge(&mut enc, 1, 1, 2, 4);
+        edge(&mut enc, 1, 1, 4, 8);
+        edge(&mut enc, 1, 1, 1, 2);
+        let start = (0, 21);
+        let goals = [(1, 28)];
+        let dist = super::super::distances(&enc);
+        let right = schedule(&enc, &dist, start, &goals, 252, Plan::ClearFirst, &|| false).unwrap();
+        assert_eq!(right, [20, 16, 20, 24, 28]);
+        let left = return_path::schedule(&enc, &dist, start, &goals, 3, 2, &|| false).unwrap();
+        assert_eq!(left, [1, 3, 1, 2, 0]);
+        let path = join(&enc, start, &goals, 3, &left, &right, &|| false).unwrap();
+        assert_eq!(path, [(0, 21), (1, 19), (1, 21), (1, 25), (1, 26), (1, 28)]);
+        assert!(return_path::schedule(&enc, &dist, start, &goals, 3, 2, &|| true).is_none());
     }
 
     #[test]
