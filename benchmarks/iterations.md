@@ -1838,3 +1838,21 @@ with token_ring (one timeout on 8fe568a), 25.73 and 26.07 for
 Problem17_label44, 18.63 and 18.34 for p131, and 22.09 and 24.03 for
 veer_axi-p73. Every adaptive-off repeat timed out. The two largest median
 regressions occurred outside the changed paired-clock search.
+
+### Adaptive search on and off in 385d7ca
+
+[This diagnostic run](results/adaptive-385d7ca-60.csv) paired the same
+executable with and without `--adaptive false`. It measures the combined
+effect of the optional searches and strategy selection. Both sides include
+the other engine changes since 036f363. With the same 60 s deadline, the
+disabled configuration solved 173 in 10827.04 s and the default configuration
+solved 300 in 3012.52 s (3.59×). The latter kept all 173 and solved 76 of
+the 106 difficult cases. The [certificate audit](results/adaptive-certificates-385d7ca.csv)
+covers 103 SAT and 197 UNSAT results including the six additional solves
+relative to the 385d7ca run against 036f363. For example, xepic_a17-p0
+finished in 59.62 s this time. The earlier timeout still stands.
+
+All [22 slower cases](results/adaptive-recheck-385d7ca-60.csv) were
+from the easiest group. On three alternating repeats, 18 had higher
+medians with adaptive search. The positive differences summed to 0.316 s.
+The largest was 2.46 to 2.62 s on qspiflash_dualflexpress_divfive-p133.
