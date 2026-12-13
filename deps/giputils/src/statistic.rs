@@ -10,6 +10,13 @@ pub struct Average {
     num: usize,
 }
 
+impl Average {
+    /// Arithmetic mean of the observations, or None before the first one.
+    pub fn mean(&self) -> Option<f64> {
+        (self.num != 0).then(|| self.sum / self.num as f64)
+    }
+}
+
 impl Debug for Average {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{:.6}", self.sum / self.num as f64)

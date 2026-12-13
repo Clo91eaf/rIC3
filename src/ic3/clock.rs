@@ -397,6 +397,17 @@ fn check_closure(
 }
 
 impl IC3 {
+    // Broad obligations that resist literal deletion suggest that the
+    // environment still matters. Dropping bus constraints in this case
+    // can create spurious paths or many near-duplicate blocking clauses.
+    fn prefer_full_pair(&self) -> bool {
+        self.statistic
+            .avg_po_cube_len
+            .mean()
+            .is_some_and(|n| n >= 128.0)
+            && self.statistic.mic_drop.rate().is_some_and(|r| r < 0.25)
+    }
+
     // When both searches generalize over internal signals, use the
     // first search as a trial of parent-guided literal deletion. Try
     // activity order alone if fewer than one in four attempts worked.
@@ -499,6 +510,7 @@ impl IC3 {
         let projected = allow_projection
             && !internal
             && ts.input.len() * 32 >= ts.latch.len()
+            && !self.prefer_full_pair()
             && project_constraints(&mut w, ts.constraint.len());
         if projected {
             log::info!(
@@ -697,6 +709,25 @@ mod tests {
         assert_eq!(engine.try_clock(), Some(McResult::UNSAT));
         ts.constraint.pop();
         assert!(replay_pairs(&ts, &fixed, &trace).is_some());
+    }
+
+    #[test]
+    fn broad_obligations_keep_the_environment_when_few_deletions_succeed() {
+        let mut ts = Transys::new();
+        let x = ts.new_var();
+        ts.add_latch(x, Some(Lit::FALSE), x.lit());
+        ts.bad.push(x.lit());
+        let mut engine = IC3::new(IC3Config::default(), ts, VarSymbols::default());
+        assert!(!engine.prefer_full_pair());
+        engine.statistic.avg_po_cube_len += 64usize;
+        for _ in 0..3 {
+            engine.statistic.mic_drop.fail();
+        }
+        assert!(!engine.prefer_full_pair());
+        engine.statistic.avg_po_cube_len += 192usize;
+        assert!(engine.prefer_full_pair());
+        engine.statistic.mic_drop.success();
+        assert!(!engine.prefer_full_pair());
     }
 
     #[test]
