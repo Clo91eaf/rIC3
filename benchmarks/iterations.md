@@ -2402,3 +2402,62 @@ of a frame before deletion attempts. It also recovers both original
 steps of a counterexample found by the paired IC3 search. The first
 violation in [the checked p567 trace](witnesses/README.md#cv32e40x-p567)
 is at step 13.
+
+### Paired IC3 and replay in 3e53910
+
+The [first run](results/all-3e53910-60.csv) used the same 330 models,
+32 jobs and 60 s external deadline as 45f75bd. The baseline solved 156
+and the candidate solved 300, including all 156. Time fell from
+11,708.65 to 3,555.16 s (3.29×). Speedup was 16.25× on the initial 126
+and 3.08× on the other 204. On the difficult 106 the candidate solved
+77 with a 2.29× speedup. The 30 timeouts cost 1,800 s and the 300
+finishes cost 1,755.16 s. Each exceeds the entire 1,170.86 s target.
+
+[Host samples](results/load-3e53910-60.csv) start after 87 pairs and
+include a gap in collection. In 35 of 38 snapshots at least 70 other
+C++ compilation processes were present. The mean of the solver processes'
+CPU percentages reported by `ps` fell to 65.3% in one snapshot. These
+are process lifetime averages. We kept the measured wall times unchanged.
+
+The [certificate audit](results/certificates-3e53910.csv) covers 109
+counterexamples and 191 proofs. The 299 unchanged files match hashes
+from 45f75bd. The new p567 counterexample passed independent replay.
+We also checked nine additional results outside the timed run, including
+the seven new timeouts relative to 45f75bd.
+
+Among the 156 solves common to 036f363, [all 15 increases](results/recheck-all-3e53910-60.csv)
+were retested three times in rotating order. Five median increases
+remained, totalling 0.62 s. The largest two were cal86 (8.46 to 8.77 s)
+and qflexpress_divfive-p39 (1.26 to 1.52 s). The [threshold filter](results/recheck-3e53910-60.csv)
+flagged qspiflash-p161. It went from 1.12 to 2.29 s in the full run
+and from 1.26 to 0.73 s in the repeats by median.
+
+[Seven regressions against 45f75bd](results/history-recheck-3e53910-60.csv)
+were repeated three times with a third variant disabling adaptation.
+The median includes every timeout at 60 s. The candidate solved 20
+of the 21 attempts and 45f75bd solved 19. Disabling adaptation timed
+out in all 21. These results overlap the other diagnostic runs.
+
+| Model | 45f75bd median (s) | 3e53910 median (s) | Timeouts in 45f75bd / 3e53910 |
+| --- | ---: | ---: | ---: |
+| Problem05_label49+token_ring | 30.41 | 51.00 | 1 / 0 |
+| Problem17_label44 | 41.80 | 33.25 | 1 / 1 |
+| cv32e40x-p131 | 22.30 | 20.78 | 0 / 0 |
+| cv32e40x-p144 | 33.90 | 25.82 | 0 / 0 |
+| cv32e40x-p743 | 26.42 | 23.24 | 0 / 0 |
+| veer_axi-p71 | 24.43 | 23.48 | 0 / 0 |
+| veer_axi-p73 | 23.35 | 24.81 | 0 / 0 |
+
+In the [separate fixed-CPU pairs](results/slow-recheck-3e53910-60.csv)
+for all 30 models that lost at least 10 s against 45f75bd, 12 had a
+higher median in the candidate. Four differences exceeded 5 s. These
+were p131 (+14.98 s), fastfir_second-p45 (+8.83 s), p18 (+7.14 s) and
+p568 (+5.40 s). The p131 direction reversed between the two groups of
+trials. [Against 467af30](results/peak-recheck-3e53910-60.csv), 15
+of 31 similarly selected models had a higher median.
+
+The [six clock comparisons](results/clock-recheck-3e53910-60.csv)
+showed p567 going from 26.66 to 16.12 s. Both medians on p151 were
+timeouts. On [nine Sokoban models](results/bridge-recheck-3e53910-60.csv)
+six medians increased, by at most 1.87 s. The paired clock change
+does not run on those models.
