@@ -157,13 +157,71 @@ pub(super) fn search(
     interrupted: impl Fn() -> bool,
 ) -> Option<Vec<State>> {
     let dist = distances(enc);
-    let path = explore(enc, start, goals, &dist, &[], &interrupted);
-    // Pay for projected distances only if both cheap searches failed.
+    let path = explore(enc, start, goals, &dist, Search::Basic, &interrupted);
     if path.is_some() || interrupted() || enc.data.len() < 17 {
         return path;
     }
-    let tables = super::projection::tables(enc, start, &interrupted)?;
-    explore(enc, start, goals, &dist, &tables, &interrupted)
+    // A remote initial state with many set bits can be a poor guide for
+    // reverse search. Aim for a mobile state in the forward perimeter.
+    let mode = if start.1.count_ones() > 16 {
+        Search::Meeting
+    } else {
+        Search::Projected
+    };
+    explore(enc, start, goals, &dist, mode, &interrupted)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Search {
+    Basic,
+    Projected,
+    Meeting,
+}
+
+// Optimistically remove every bit that could be moved, even if the
+// moves conflict. A remaining bit outside the target makes this state
+// a poor choice to guide the other frontier.
+fn frozen((i, mut z): State, target: u128, actions: &[Vec<Move>], moves: &mut Vec<State>) -> bool {
+    while z & !target != 0 {
+        moves.clear();
+        flood((i, z), actions, moves);
+        let mobile = moves.iter().fold(0, |mask, &(_, y)| mask | (z & !y));
+        if mobile == 0 {
+            return true;
+        }
+        z &= !mobile;
+    }
+    false
+}
+
+fn meeting_target(
+    front: &Side,
+    enc: &Encoding,
+    start: State,
+    target: u128,
+    stop: &impl Fn() -> bool,
+) -> Option<State> {
+    let mut best = None;
+    let mut moves = Vec::new();
+    for (idx, &(state @ (i, z), _)) in front.nodes.iter().enumerate() {
+        if idx % 1024 == 0 && stop() {
+            return None;
+        }
+        // Stay close to the seed so that many different forward paths
+        // can still connect to a nearby reverse state.
+        if (z & !start.1).count_ones() > 6 {
+            continue;
+        }
+        moves.clear();
+        let region = flood(state, &enc.forward, &mut moves);
+        let mobile = moves.iter().fold(0, |mask, &(_, y)| mask | (z & !y));
+        let score = region.0.iter().map(|w| w.count_ones()).sum::<u32>() + 3 * mobile.count_ones();
+        let key = (score, i, z);
+        if best.is_none_or(|old| key > old) && !frozen(state, target, &enc.forward, &mut moves) {
+            best = Some(key);
+        }
+    }
+    best.map(|(_, i, z)| (i, z))
 }
 
 fn explore(
@@ -171,22 +229,25 @@ fn explore(
     start: State,
     goals: &[State],
     dist: &[Vec<i32>],
-    tables: &[super::projection::Projection],
+    mode: Search,
     interrupted: &impl Fn() -> bool,
 ) -> Option<Vec<State>> {
     let target = goals.first()?.1;
     let mut front = Side::default();
     let forward_cost = Costs::new(dist, target, false);
-    let backward_cost = Costs::new(dist, start.1, true);
     front.seed(start, &forward_cost);
     let mut rear = Side::default();
-    for &g in goals {
-        rear.seed(g, &backward_cost);
-    }
-    let (steps, perimeter, mut random) = if tables.is_empty() {
-        (150_000, 1_000, 194u64)
+    let mut origin = start;
+    let mut backward_cost = Costs::new(dist, start.1, true);
+    let (steps, perimeter, mut random) = match mode {
+        Search::Basic => (150_000, 1_000, 194u64),
+        Search::Projected => (450_000, 20_000, 21u64),
+        Search::Meeting => (150_000, 25_000, 21u64),
+    };
+    let mut tables = if mode == Search::Meeting {
+        super::projection::tables(enc, &enc.backward, goals[0], interrupted)?
     } else {
-        (450_000, 20_000, 21u64)
+        Vec::new()
     };
     let mut next = Vec::with_capacity(128);
     let mut moves = Vec::with_capacity(64);
@@ -196,8 +257,21 @@ fn explore(
         }
         // Build a small forward perimeter, then search back from the goals.
         let reverse = step >= perimeter || front.open.is_empty();
+        if reverse && rear.nodes.is_empty() {
+            if mode == Search::Meeting {
+                origin = meeting_target(&front, enc, start, target, interrupted)?;
+                backward_cost = Costs::new(dist, origin.1, true);
+            }
+            if mode != Search::Basic {
+                drop(tables);
+                tables = super::projection::tables(enc, &enc.forward, origin, interrupted)?;
+            }
+            for &g in goals {
+                rear.seed(g, &backward_cost);
+            }
+        }
         let (s, other, act, goal, costs) = if reverse {
-            (&mut rear, &front, &enc.backward, start.1, &backward_cost)
+            (&mut rear, &front, &enc.backward, origin.1, &backward_cost)
         } else {
             (&mut front, &rear, &enc.forward, target, &forward_cost)
         };
@@ -219,7 +293,7 @@ fn explore(
             s.seen.entry(x).or_default().merge(region);
             if reverse
                 && (other.seen.get(&x).is_some_and(|r| r.has(j))
-                    || x == goal && region.has(start.0))
+                    || x == start.1 && region.has(start.0))
             {
                 for (idx, _) in other
                     .nodes
@@ -247,16 +321,18 @@ fn explore(
             // Overlapping projections may count the same move. Use their
             // maximum to supplement the independent matching estimate.
             let mut projected = 0;
-            if reverse {
-                for table in tables {
-                    let Some(distance) = table.cost((j, x)) else {
-                        continue 'candidate;
-                    };
-                    projected = projected.max(distance);
-                }
+            for table in &tables {
+                let Some(distance) = table.cost((j, x)) else {
+                    continue 'candidate;
+                };
+                projected = projected.max(distance);
             }
-            let key =
-                -10 * cost - 8 * (diff + projected) + moves.len() as i32 + (random % 32) as i32;
+            let mut key = -10 * cost - 8 * diff + moves.len() as i32 + (random % 32) as i32;
+            if reverse {
+                key -= if mode == Search::Meeting { 6 } else { 8 } * projected;
+            } else if mode == Search::Meeting {
+                key += 40 * neg;
+            }
             s.open.push((key, neg - 1, s.nodes.len()));
             s.nodes.push(((j, x), id));
             s.matching.push(matching);
@@ -295,10 +371,15 @@ mod tests {
         let start = (0, 1);
         let goals = [(5, 4)];
         assert_eq!(distances(&enc)[0][2], 2);
-        assert_eq!(
-            search(&enc, start, &goals, || false).unwrap(),
-            vec![(0, 1), (1, 1), (2, 2), (3, 2), (4, 4), (5, 4)]
-        );
+        let expected = vec![(0, 1), (1, 1), (2, 2), (3, 2), (4, 4), (5, 4)];
+        assert_eq!(search(&enc, start, &goals, || false).unwrap(), expected);
+        for mode in [Search::Projected, Search::Meeting] {
+            let path = explore(&enc, start, &goals, &distances(&enc), mode, &|| false);
+            assert_eq!(path.unwrap(), expected);
+        }
+        // Bit zero cannot move from this control position, even after removing bit one.
+        assert!(!frozen((2, 2), 4, &enc.forward, &mut Vec::new()));
+        assert!(frozen((2, 3), 4, &enc.forward, &mut Vec::new()));
         assert!(search(&enc, start, &goals, || true).is_none());
         enc.forward[2].clear();
         assert!(expand(&enc, start, &goals, &[1, 2, 4]).is_none());

@@ -1,7 +1,7 @@
 //! Project the inferred moves onto overlapping sets of data bits. Each
 //! projection relaxes guards on hidden bits, so it can rule out a suffix
 //! during witness search. It never establishes safety of the circuit.
-use super::{Encoding, State, bits};
+use super::{Encoding, Move, State, bits};
 use std::collections::{BTreeSet, VecDeque};
 
 const WIDTH: usize = 17;
@@ -27,10 +27,15 @@ impl Projection {
         (d != UNSEEN).then_some(i32::from(d))
     }
 
-    fn build(enc: &Encoding, start: State, mask: u128, stop: &impl Fn() -> bool) -> Option<Self> {
+    fn build(
+        enc: &Encoding,
+        actions: &[Vec<Move>],
+        start: State,
+        mask: u128,
+        stop: &impl Fn() -> bool,
+    ) -> Option<Self> {
         // Collapse mutually traversable control edges unaffected by the
         // visible bits. Other control edges can still be taken at zero cost.
-        let actions = &enc.forward;
         let mut control = vec![usize::MAX; actions.len()];
         let mut stride = 0usize;
         for &root in &enc.control {
@@ -115,13 +120,14 @@ impl Projection {
 
 pub(super) fn tables(
     enc: &Encoding,
+    actions: &[Vec<Move>],
     start: State,
     stop: &impl Fn() -> bool,
 ) -> Option<Vec<Projection>> {
     // Prefer bits used in the same move, then select overlapping groups
     // with few edges to hidden bits and good coverage of the initial state.
     let mut neighbors = vec![0u128; enc.data.len()];
-    for a in enc.forward.iter().flatten() {
+    for a in actions.iter().flatten() {
         let affected = a.clear | a.flip;
         for i in bits(affected) {
             neighbors[i] |= affected;
@@ -159,14 +165,13 @@ pub(super) fn tables(
         };
         pool.remove(&mask);
         covered |= mask;
-        result.push(Projection::build(enc, start, mask, stop)?);
+        result.push(Projection::build(enc, actions, start, mask, stop)?);
     }
     Some(result)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::Move;
     use super::*;
 
     #[test]
@@ -193,13 +198,13 @@ mod tests {
             });
         }
         let start = (0, high);
-        let p = Projection::build(&enc, start, high | 1, &|| false).unwrap();
+        let p = Projection::build(&enc, &enc.forward, start, high | 1, &|| false).unwrap();
         assert_eq!(p.control[0], p.control[1]);
         assert_eq!(p.cost((2, high | 2)), Some(0));
         assert_eq!(p.cost((3, 1)), Some(1));
         assert_eq!(p.cost((4, 1)), None);
-        let full = Projection::build(&enc, start, high | 7, &|| false).unwrap();
+        let full = Projection::build(&enc, &enc.forward, start, high | 7, &|| false).unwrap();
         assert_eq!(full.cost((2, high)), None);
-        assert!(tables(&enc, start, &|| true).is_none());
+        assert!(tables(&enc, &enc.forward, start, &|| true).is_none());
     }
 }
