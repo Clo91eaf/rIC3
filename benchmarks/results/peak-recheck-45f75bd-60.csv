@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,base,,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,new,,UNSAT,49.3592016689945
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,new,,UNSAT,38.59012462303508
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,base,,UNSAT,36.229247432085685
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,base,,UNSAT,31.26955554401502
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,new,,UNSAT,32.8824002740439
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,0,base,,UNSAT,57.18528057599906
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,0,new,,UNSAT,47.71070882596541
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,1,new,,UNSAT,34.279470917070284
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,1,base,,UNSAT,23.016264937934466
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,2,base,,UNSAT,24.548869187012315
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,2,new,,UNSAT,17.75073589303065

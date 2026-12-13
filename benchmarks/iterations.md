@@ -2312,3 +2312,57 @@ gave 27.14 to 26.79 and 21.37 to 20.53 seconds respectively. All
 [seven earlier transfer cases](results/bridge-recheck-467af30-60.csv)
 remained solved. Median time rose from 10.31 to 11.67 seconds for
 level_10 and from 5.10 to 5.56 seconds for level_16.
+
+### Reverse search and indexed unit propagation in 45f75bd
+
+[All 330 pairs](results/all-45f75bd-60.csv) used 036f363 as the baseline,
+one single-threaded IC3 run per binary and model, up to 32 models in
+parallel, and a 60 s external deadline. The baseline solved 168 and the
+candidate solved 307, including all 168. Total time fell from 11,004.01
+to 2,692.29 s (4.09×). The initial 126 improved 18.23×, the other 204
+improved 3.89×. The candidate solved 83 of the 106 difficult cases with a
+2.83× improvement. The 23 timeouts alone cost 1,380 s, above the
+1,100.40 s budget. The 307 solves took another 1,312.29 s.
+
+[Certificate records](results/certificates-45f75bd.csv) cover 110
+counterexamples and 197 proofs. Regeneration and verification ran after
+timing. Of the 307 certificates, 304 matched a previously verified file
+byte for byte. Every one of the 305 solved in both this run and 467af30
+had an unchanged hash. Two additional proofs for xepic_a17-p0 and
+cv32e40x-p151 passed validation outside the time limit.
+
+The [level 90 witness](witnesses/README.md#level-90) took 13.30 s in
+the full run. [Three pairs on one CPU](results/single-recheck-45f75bd-60.csv)
+gave three timeouts on 467af30 and 17.52, 17.75 and 11.29 s on 45f75bd.
+The search moves one set bit repeatedly while keeping the others fixed,
+first in reverse and then toward a configuration reached in reverse.
+It restores all intermediate transitions. [All eight other transfer
+cases](results/bridge-recheck-45f75bd-60.csv) still solved in three trials
+each. Level 10 took 14.28 to 14.99 s by median.
+
+The other change builds occurrence lists for the residual clauses of
+a guard query before projecting out variables. It starts each branch
+with fresh assignments. On [two fixed-CPU comparisons](results/units-recheck-45f75bd-60.csv)
+Problem15_label46 went from 39.83 to 29.52 s by median and Problem17_label44
+from 40.55 to 39.92 s. The latter timed out once on 467af30, and in the
+full run went from a timeout to 45.70 s.
+
+Of [16 slower cases against 036f363](results/recheck-all-45f75bd-60.csv),
+11 still had higher medians after three repeats. Their positive
+differences totaled 0.254 s, including 0.127 s on butterfly_ck2_r0-p229.
+All 16 are in the fastest official group.
+
+The following comparisons use 467af30 as the reference. Concurrent
+compilation, certificate checks and experiments affected repeat times.
+The only lost solve was cv32e40x-p151, from 54.65 s to a timeout. In
+[three repeats with an additional disabled configuration](results/history-recheck-45f75bd-60.csv)
+both default builds solved all three, with medians of 36.18 and 35.33 s.
+All three with adaptive search disabled timed out. In
+[fixed-CPU pairs for increases of 5 to 10 s](results/medium-recheck-45f75bd-60.csv)
+the same model timed out once on the earlier version and twice here.
+The medians for fastfir_second-p45 increased from 26.58 to 27.99 s and
+Problem05_label49+token_ring.06 from 38.13 to 41.12 s. For
+[increases of at least 10 s](results/slow-recheck-45f75bd-60.csv) veer_axi-p71
+went from 33.46 to 37.89 s, miter 95 from 27.60 to 34.48 s and
+Problem14_label52 from 24.08 to 20.63 s. [Repeats against 68585e1](results/peak-recheck-45f75bd-60.csv)
+also showed higher medians for p151 and miter 95.
