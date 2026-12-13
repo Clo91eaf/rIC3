@@ -1,0 +1,10 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,base,,UNSAT,16.020309834042564
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,new,,UNSAT,16.65066849894356
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,new,,UNSAT,15.728999180952087
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,base,,UNSAT,15.721719407010823
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,off,--adaptive false,TIMEOUT,60
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,base,,UNSAT,15.136951282038353
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,new,,UNSAT,14.67839695198927

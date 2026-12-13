@@ -87,6 +87,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [86c0edb](results/all-86c0edb-60.csv) | 163 | 297 | 134 | 0 | 33 | 11111.36 | 3452.20 | 3.22× |
 | [8fe568a](results/all-8fe568a-60.csv) | 164 | 299 | 135 | 0 | 31 | 11089.42 | 3300.86 | 3.36× |
 | [385d7ca](results/all-385d7ca-60.csv) | 164 | 294 | 130 | 0 | 36 | 11082.01 | 3370.12 | 3.29× |
+| [be8d97c](results/all-be8d97c-60.csv) | 165 | 300 | 135 | 0 | 30 | 11113.93 | 3331.52 | 3.34× |
 
 ## Changes after the initial comparison
 
@@ -1856,3 +1857,29 @@ All [22 slower cases](results/adaptive-recheck-385d7ca-60.csv) were
 from the easiest group. On three alternating repeats, 18 had higher
 medians with adaptive search. The positive differences summed to 0.316 s.
 The largest was 2.46 to 2.62 s on qspiflash_dualflexpress_divfive-p133.
+
+### Overlapping projections in be8d97c
+
+The [330 paired timings](results/all-be8d97c-60.csv) gave 3.34× overall,
+16.04× on the original sample and 3.17× on the other 204 cases. Of the
+106 difficult cases 76 finished, with a 2.27× speedup on that group.
+All [104 SAT and 196 UNSAT certificates](results/certificates-be8d97c.csv)
+passed. All 293 common results with 385d7ca had identical certificate hashes.
+
+Of the seven gains since 385d7ca, six also finished in the earlier
+adaptive comparison. The [level 16 witness](witnesses/README.md#level-16)
+is new. Its first run took 3.87 s and the [paired repeats](results/projection-recheck-be8d97c-60.csv)
+went from three timeouts to a 3.18 s median. For levels 5 and 73 the
+medians changed from 0.505 to 0.522 s and from 3.316 to 3.271 s.
+
+The one loss, dspfilters_fastfir_second-p10, went from 32.97 s to a
+timeout. [Alternating repeats](results/history-recheck-be8d97c-60.csv)
+finished all three times on both versions, with medians of 15.722
+and 15.729 s. The longer certification run produced the same proof as
+385d7ca. With adaptive search disabled, all three repeats timed out.
+
+On [repeating the 19 slower cases](results/recheck-all-be8d97c-60.csv),
+nine had a higher median than 036f363, totalling 0.049 s of positive
+differences. The largest original slowdown was qspiflash_dualflexpress_divfive-p133,
+from 3.20 to 4.05 s. A [separate repeat](results/recheck-be8d97c-60.csv)
+gave 2.52 and 2.39 s.
