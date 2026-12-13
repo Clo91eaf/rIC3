@@ -118,6 +118,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [e11c703](results/all-e11c703-60.csv) | 164 | 314 | 150 | 0 | 16 | 11132.37 | 2367.69 | 4.70× |
 | [f0c35b0](results/all-f0c35b0-60.csv) | 167 | 314 | 147 | 0 | 16 | 11053.48 | 2345.72 | 4.71× |
 | [a58ba1d](results/all-a58ba1d-60.csv) | 162 | 308 | 146 | 0 | 22 | 11473.00 | 3054.63 | 3.76× |
+| [37f2691](results/all-37f2691-60.csv) | 163 | 314 | 151 | 0 | 16 | 11196.44 | 2405.20 | 4.66× |
 
 ## Changes after the initial comparison
 
@@ -3086,3 +3087,28 @@ For [22 other slowdowns of at least 10 s](results/slow-recheck-a58ba1d-60.csv),
 Only one was slower in every pair. The [24 comparisons with 6804646](results/peak-recheck-a58ba1d-60.csv)
 gave 11, eight and one respectively. [Nine Sokoban cases](results/bridge-recheck-a58ba1d-60.csv)
 had four higher wall medians. Repeats do not replace the original timings.
+
+### Incremental word-region checks and SAT watch prefetch (37f2691)
+
+The [330 paired runs](results/all-37f2691-60.csv) took 11,196.44 s on
+036f363 and 2,405.20 s on 37f2691, a 4.66× speedup. The initial 126 cases
+gave 16.05× and the remaining 204 gave 4.44×. The 106 hard cases accounted
+for 1,936.96 s, with 90 solved and a 3.28× speedup. [All timed answers](results/certificates-37f2691.csv)
+passed verification, including 204 proofs and 110 counterexamples.
+All 307 common solves with a58ba1d retained the same certificate hashes.
+The [12 first-run slowdowns against 036f363](results/recheck-all-37f2691-60.csv)
+all fell within the original sample. Six remained slower by medians
+for a combined increase of 0.034 s. All 163 baseline solves were retained.
+
+All seven losses in a58ba1d recovered. The one new timeout xepic_a17-p0
+[finished on all three repeats](results/history-recheck-37f2691-60.csv) on
+37f2691, with one timeout on a58ba1d. The medians rose from 42.87 to
+43.22 s. On [two other cases at least 10 s slower](results/slow-recheck-37f2691-60.csv),
+the Piccolo_LUI_sanity median fell by 0.56 s and p151 rose by 0.65 s.
+[Separate fixed-core trials](results/watch-recheck-37f2691-60.csv) on
+four paired proofs gave 11 wins in 12 pairs, with wall medians totaling
+102.25 s and 91.99 s respectively. This time p151 was faster in each
+pair. The [two word-region cases](results/words-recheck-37f2691-60.csv)
+fell from 14.32 to 13.07 s by summed medians. Five of [nine Sokoban cases](results/bridge-recheck-37f2691-60.csv)
+had higher medians. Repeats overlapped validation and the two changes
+were built together. No repeat replaced the first timed run.

@@ -1,0 +1,7 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/x-epic/xepic_a17-p0.aig,0,base,,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,0,new,,UNSAT,51.20754979504272
+2024/hkust/x-epic/xepic_a17-p0.aig,1,new,,UNSAT,43.21594993700273
+2024/hkust/x-epic/xepic_a17-p0.aig,1,base,,UNSAT,42.87435918895062
+2024/hkust/x-epic/xepic_a17-p0.aig,2,base,,UNSAT,40.84573309402913
+2024/hkust/x-epic/xepic_a17-p0.aig,2,new,,UNSAT,39.27727393899113

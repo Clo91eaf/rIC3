@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,base,,UNSAT,19.45959939493332
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,0,new,,UNSAT,16.678553292993456
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,new,,UNSAT,14.10397384595126
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,1,base,,UNSAT,14.063978576101363
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,base,,UNSAT,15.000157072907314
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,2,new,,UNSAT,14.439571909955703
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,base,,UNSAT,46.99908738594968
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,new,,UNSAT,31.112038557999767
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,new,,UNSAT,29.071118591935374
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,base,,UNSAT,27.435540563077666
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,base,,UNSAT,28.419396045967005
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,new,,UNSAT,26.475598060991615
