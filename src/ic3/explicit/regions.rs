@@ -1,6 +1,7 @@
 //! Search on data changes, closing over control moves before enqueueing.
 //! The final path is expanded back into single transitions for SAT replay.
 mod bridge;
+mod single;
 use super::{Costs, Encoding, INF, Move, State, matching::Matching};
 use giputils::hash::GHashMap;
 use std::collections::{BinaryHeap, VecDeque};
@@ -174,7 +175,12 @@ pub(super) fn search(
     } else {
         Search::Projected
     };
-    explore(enc, start, goals, &dist, mode, &interrupted)
+    explore(enc, start, goals, &dist, mode, &interrupted).or_else(|| {
+        if mode != Search::Meeting || interrupted() {
+            return None;
+        }
+        single::search(enc, start, goals, &dist, 4096, &interrupted)
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
