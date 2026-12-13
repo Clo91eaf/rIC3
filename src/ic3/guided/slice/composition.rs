@@ -2,7 +2,7 @@
 //! with a backward closure for another loop. The suggested locations,
 //! byte boundaries and ordering hypotheses are never trusted.
 use super::super::partition::Samples;
-use super::{Frame, Prop, idx};
+use super::{Frame, Prop, location_cube, verify_step};
 use crate::{
     BlProof,
     transys::{Transys, TransysIf},
@@ -30,14 +30,6 @@ fn eligible(ts: &Transys, valid: Lit, header: &[Lit]) -> bool {
             .all(|v| ts.input.contains(&ts.next(v.lit()).var()))
 }
 
-fn location(t: &Transys, bits: usize, pc: usize) -> Vec<Lit> {
-    t.latch()
-        .take(bits + 2)
-        .enumerate()
-        .map(|(i, v)| v.lit().not_if(i >= 2 && pc >> (bits + 1 - i) & 1 == 0))
-        .collect()
-}
-
 // Sample an entry or a loop step with the destination fixed to location 1.
 // Nothing from this restricted search is assumed during verification.
 struct Edge {
@@ -49,10 +41,10 @@ impl Edge {
     fn new(t: &Transys, bits: usize, pc: usize) -> Option<Self> {
         let mut p = Prop::new(t);
         let valid = t.next(t.latch[0].lit());
-        for x in location(t, bits, pc) {
+        for x in location_cube(t, bits, pc) {
             p.set(x);
         }
-        for x in location(t, bits, 1).into_iter().skip(2) {
+        for x in location_cube(t, bits, 1).into_iter().skip(2) {
             p.set(t.next(x.var().lit()).not_if(!x.polarity()));
         }
         if p.eval(valid, 0) < 0 {
@@ -249,74 +241,6 @@ fn learn(t: &mut Transys, bits: usize, stop: &impl Fn() -> bool) -> Option<Lit> 
     Some(t.rel.new_or(rows))
 }
 
-fn verify(t: &Transys, bits: usize, region: &[Lit], stop: &impl Fn() -> bool) -> Option<()> {
-    let v = t.latch[0].lit();
-    let bad = t.bad[0];
-    let l = t.latch().map(|v| v.lit()).collect::<Vec<_>>();
-    let mut p = Prop::new(t);
-    let mut p2 = Prop::new(t);
-    // Partition on the validity and reset bits. With both high, check
-    // every location except the cube already covered by backward closure.
-    let reset = l[1];
-    let cases = [vec![!v, !reset], vec![!v, reset], vec![v, !reset]]
-        .into_iter()
-        .chain(
-            (0..(1usize << bits))
-                .map(|pc| location(t, bits, pc))
-                .filter(|cube| cube.as_slice() != region),
-        );
-    for case in cases {
-        if stop() {
-            return None;
-        }
-        p.reset();
-        p2.reset();
-        for x in case {
-            p.set(x);
-        }
-        // Only evaluate consequences of this case. Every unresolved
-        // successor latch is tied to its actual driver in the first frame.
-        if p.eval(bad, 0) > 0 {
-            continue;
-        }
-        let mut s = CaDiCaL::new();
-        s.new_var_to(Var::CONST);
-        s.add_clause(&[Lit::TRUE]);
-        let mut a = Frame::new(t);
-        let mut b = Frame::new(t);
-        let mut roots = vec![bad];
-        for &x in &l {
-            let y = t.next(x);
-            let z = p.eval(y, 0);
-            if z != 0 {
-                p2.set(x.not_if(z < 0));
-            } else {
-                roots.push(y);
-                b.mapping[idx(x)] = Some(a.map(&mut s, y));
-            }
-        }
-        let out = p2.eval(bad, 0);
-        if out < 0 {
-            continue;
-        }
-        if p.get(bad) == 0 {
-            let q = a.map(&mut s, bad);
-            s.add_clause(&[!q]);
-        }
-        if out == 0 {
-            let q = b.map(&mut s, bad);
-            s.add_clause(&[q]);
-        }
-        a.emit(&p, &mut s, roots)?;
-        b.emit(&p2, &mut s, vec![bad])?;
-
-        if s.solve_limited(&[], 20000)? {
-            return None;
-        }
-    }
-    Some(())
-}
-
 pub(in crate::ic3::guided) fn prove(
     ts: &Transys,
     valid: Lit,
@@ -330,15 +254,15 @@ pub(in crate::ic3::guided) fn prove(
     let bits = header.len();
     let mut t = ts.clone();
     let inv = learn(&mut t, bits, &stop)?;
-    let mut failure = location(ts, bits, 1);
+    let mut failure = location_cube(ts, bits, 1);
     failure.push(!inv);
     let fail = t.rel.new_and(failure);
     let invalid = t.rel.new_and([t.latch[0].lit(), !t.latch[1].lit()]);
     let old = t.bad[0];
     t.bad[0] = t.rel.new_or([old, fail, invalid]);
-    let region = location(ts, bits, 2);
+    let region = location_cube(ts, bits, 2);
     let candidate = Samples::conditional(t, &region, input, &stop)?;
-    verify(&candidate, bits, &region, &stop)?;
+    verify_step(&candidate, bits, &region, &[], &stop)?;
     Some(BlProof::new(candidate))
 }
 
@@ -358,9 +282,9 @@ mod tests {
         let error = ts.new_var();
         ts.add_latch(error, Some(Lit::FALSE), Lit::FALSE);
         ts.bad.push(error.lit());
-        let region = location(&ts, 2, 2);
-        assert!(verify(&ts, 2, &region, &|| false).is_some());
-        assert!(verify(&ts, 2, &region, &|| true).is_none());
+        let region = location_cube(&ts, 2, 2);
+        assert!(verify_step(&ts, 2, &region, &[], &|| false).is_some());
+        assert!(verify_step(&ts, 2, &region, &[], &|| true).is_none());
 
         for code in 0..16 {
             let mut guard: Vec<_> = ts
@@ -372,8 +296,11 @@ mod tests {
             guard.push(!input.lit());
             let step = ts.rel.new_and(guard);
             ts.next.insert(error, step);
-            assert_eq!(verify(&ts, 2, &region, &|| false).is_some(), code == 0b1110);
-            assert!(verify(&ts, 2, &[], &|| false).is_none());
+            assert_eq!(
+                verify_step(&ts, 2, &region, &[], &|| false).is_some(),
+                code == 0b1110
+            );
+            assert!(verify_step(&ts, 2, &[], &[], &|| false).is_none());
         }
     }
 
@@ -389,8 +316,8 @@ mod tests {
         let x = ts.new_var();
         ts.add_latch(x, None, !input.lit());
         ts.bad.push(ts.rel.new_and([x.lit(), input.lit()]));
-        assert!(verify(&ts, 2, &[], &|| false).is_none());
+        assert!(verify_step(&ts, 2, &[], &[], &|| false).is_none());
         ts.next.insert(x, Lit::FALSE);
-        assert!(verify(&ts, 2, &[], &|| false).is_some());
+        assert!(verify_step(&ts, 2, &[], &[], &|| false).is_some());
     }
 }

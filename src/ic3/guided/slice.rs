@@ -1,8 +1,8 @@
-//! Incremental witness search for input-driven transitions.
+//! Residual SAT queries for input-driven transitions.
 //! Propagation fixes the entry state and simplifies the validity predicate.
 //! Only allocate variables for residual clauses, data crossing a frame
-//! boundary, and the property. Guesses may prune legal executions, so a
-//! failed query carries no information back to IC3.
+//! boundary, and the property. Witness search may prune legal executions.
+//! The separate induction check covers all assignments without guesses.
 pub(super) mod composition;
 use super::{Prop, idx};
 use crate::{
@@ -10,7 +10,7 @@ use crate::{
     transys::{Transys, TransysIf},
 };
 use cadical::CaDiCaL;
-use logicrs::{Lit, satif::Satif};
+use logicrs::{Lit, Var, satif::Satif};
 
 struct Frame {
     mapping: Vec<Option<Lit>>,
@@ -72,6 +72,112 @@ impl Frame {
             })
             .collect()
     }
+}
+
+fn location_cube(t: &Transys, bits: usize, pc: usize) -> Vec<Lit> {
+    t.latch()
+        .take(bits + 2)
+        .enumerate()
+        .map(|(i, v)| v.lit().not_if(i >= 2 && pc >> (bits + 1 - i) & 1 == 0))
+        .collect()
+}
+
+// Check one-step closure by specializing the two leading latches and
+// then the location bits. Their meaning affects only the size of the
+// residual SAT instances. Only a complete cube proved elsewhere can
+// be omitted. The hints need not cover all ways to violate the property.
+pub(in crate::ic3) fn verify_step(
+    t: &Transys,
+    bits: usize,
+    region: &[Lit],
+    hints: &[Lit],
+    stop: &impl Fn() -> bool,
+) -> Option<()> {
+    if t.latch.len() < 2 || t.bad.len() != 1 || bits > 6 {
+        return None;
+    }
+    let v = t.latch[0].lit();
+    let bad = t.bad[0];
+    let l = t.latch().map(|v| v.lit()).collect::<Vec<_>>();
+    let mut p = Prop::new(t);
+    let mut p2 = Prop::new(t);
+    // Partition on the validity and reset bits. With both high, check
+    // every location except the cube already covered by backward closure.
+    let reset = l[1];
+    let cases = [vec![!v, !reset], vec![!v, reset], vec![v, !reset]]
+        .into_iter()
+        .chain(
+            (0..(1usize << bits))
+                .map(|pc| location_cube(t, bits, pc))
+                .filter(|cube| cube.as_slice() != region),
+        );
+    for case in cases {
+        if stop() {
+            return None;
+        }
+        p.reset();
+        p2.reset();
+        for x in case {
+            p.set(x);
+        }
+        // Only evaluate consequences of this case. Every unresolved
+        // successor latch is tied to its actual driver in the first frame.
+        if p.eval(bad, 0) > 0 {
+            continue;
+        }
+        let mut s = CaDiCaL::new();
+        s.new_var_to(Var::CONST);
+        s.add_clause(&[Lit::TRUE]);
+        let mut a = Frame::new(t);
+        let mut b = Frame::new(t);
+        let mut roots = vec![bad];
+        for &x in &l {
+            let y = t.next(x);
+            let z = p.eval(y, 0);
+            if z != 0 {
+                p2.set(x.not_if(z < 0));
+            } else {
+                roots.push(y);
+                b.mapping[idx(x)] = Some(a.map(&mut s, y));
+            }
+        }
+        let out = p2.eval(bad, 0);
+        if out < 0 {
+            continue;
+        }
+        if p.get(bad) == 0 {
+            let q = a.map(&mut s, bad);
+            s.add_clause(&[!q]);
+        }
+        if out == 0 {
+            let q = b.map(&mut s, bad);
+            s.add_clause(&[q]);
+        }
+        a.emit(&p, &mut s, roots)?;
+        let mut terms = vec![];
+        for &h in hints {
+            if p2.eval(h, 0) == 0 {
+                terms.push(b.map(&mut s, h));
+            }
+        }
+        let mut goals = vec![bad];
+        goals.extend_from_slice(hints);
+        b.emit(&p2, &mut s, goals)?;
+
+        // Split a wide disjunction into cheaper subqueries. Only add a
+        // unit after refuting it under the complete violation query.
+        let limit = if hints.is_empty() { 20000 } else { 40000 };
+        for term in terms {
+            if stop() || s.solve_limited(&[term], limit)? {
+                return None;
+            }
+            s.add_clause(&[!term]);
+        }
+        if stop() || s.solve_limited(&[], limit)? {
+            return None;
+        }
+    }
+    Some(())
 }
 
 fn replay(ts: &Transys, solver: &CaDiCaL, steps: Vec<(Vec<Lit>, Vec<Lit>)>) -> Option<BlCex> {
@@ -258,6 +364,48 @@ fn unroll(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn step_with_partial_hints_matches_exhaustive_successors() {
+        // Each bit of table is the next data bit for (pc, data, input).
+        // The two leading latches remain unconstrained by the property.
+        for table in 0..256 {
+            let mut ts = Transys::new();
+            let input = ts.new_var();
+            ts.add_input(input);
+            for _ in 0..2 {
+                let x = ts.new_var();
+                ts.add_latch(x, None, x.lit());
+            }
+            let pc = ts.new_var();
+            let data = ts.new_var();
+            ts.add_latch(pc, None, !input.lit());
+            let vars = [input, data, pc];
+            let mut rows = vec![];
+            for k in 0..8 {
+                if table & (1 << k) != 0 {
+                    rows.push(
+                        ts.rel.new_and(
+                            vars.iter()
+                                .enumerate()
+                                .map(|(j, v)| v.lit().not_if(k & (1 << j) == 0)),
+                        ),
+                    );
+                }
+            }
+            let next = ts.rel.new_or(rows);
+            ts.add_latch(data, None, next);
+            let bad = ts.rel.new_and([pc.lit(), data.lit()]);
+            ts.bad.push(bad);
+            let closed = (0..8).all(|k| k >= 6 || k & 1 != 0 || table & (1 << k) == 0);
+            let hints = [!data.lit(), input.lit()];
+            assert_eq!(
+                verify_step(&ts, 1, &[], &hints, &|| false).is_some(),
+                closed,
+                "table {table}"
+            );
+        }
+    }
 
     #[test]
     fn check_for_exits_before_restricting_the_loop_header() {

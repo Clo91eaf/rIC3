@@ -3,7 +3,7 @@
 use super::{IC3, IC3Config, sim::evaluate};
 use crate::{
     BlProof, Engine, EngineBase, McResult,
-    transys::{Transys, TransysIf, certify::Restore, unroll::TransysUnroll},
+    transys::{Transys, TransysIf, certify::Restore},
 };
 use cadical::CaDiCaL;
 use logicrs::{Lit, Var, VarLMap, VarSymbols, satif::Satif};
@@ -341,7 +341,7 @@ fn lift(
     p: &Projection,
     high: Vec<Lit>,
     cubes: Vec<logicrs::LitVec>,
-) -> Option<Transys> {
+) -> Option<(Transys, Vec<Lit>)> {
     let mut proof = ts.clone();
     let dx = subtract(&mut proof, l.word(p.x), l.word(p.y));
     let mut map: Vec<_> = (0..ts.rel.num_var()).map(|i| Var::new(i).lit()).collect();
@@ -375,10 +375,18 @@ fn lift(
     let wrong = proof.rel.new_and([active, l.valid, err]);
     let early = proof.rel.new_and([l.valid, !l.reset]);
     proof.bad[0] = proof.rel.new_or([ts.bad[0], wrong, early]);
-    Some(proof)
+    let mut hints = vec![ts.bad[0], early];
+    for term in [hi_err, diff_err, inv_err] {
+        hints.push(proof.rel.new_and([active, l.valid, term]));
+    }
+    Some((proof, hints))
 }
 
-fn verify(proof: Transys, pc: &[Lit], stop: &impl Fn() -> bool) -> Option<BlProof> {
+fn verify(
+    (proof, hints): (Transys, Vec<Lit>),
+    pc: &[Lit],
+    stop: &impl Fn() -> bool,
+) -> Option<BlProof> {
     let bad = proof.bad[0];
     let mut base = CaDiCaL::new();
     proof.load_init(&mut base);
@@ -387,31 +395,9 @@ fn verify(proof: Transys, pc: &[Lit], stop: &impl Fn() -> bool) -> Option<BlProo
         return None;
     }
     drop(base);
-    let mut u = TransysUnroll::new(&proof);
-    u.unroll();
-    let mut sat = CaDiCaL::new();
-    sat.new_var_to(u.max_var);
-    sat.add_clause(&[!bad]);
-    sat.add_clause(&[u.lit_next(bad, 1)]);
-    u.load_trans(&mut sat, 0, true);
-    // Only the candidate error is queried in the second frame. Dropping
-    // unrelated clauses weakens the query, so UNSAT still proves the step.
-    let cone = proof.rel.fanins([bad.var()]);
-    for (v, clauses) in proof.rel.iter() {
-        if cone.contains(&v) {
-            for c in clauses {
-                let next: Vec<_> = c.iter().map(|&l| u.lit_next(l, 1)).collect();
-                sat.add_clause(&next);
-            }
-        }
-    }
-    // Reuse learned clauses but split on *all* current control codes.
-    // The projection's active list is only a heuristic for building I.
-    for code in 0..1 << pc.len() {
-        if stop() || sat.solve_limited(&mode(pc, code), 40000)? {
-            return None;
-        }
-    }
+    // The active location list only guides construction. Include
+    // every control valuation, even those absent from the projection.
+    super::guided::verify_step(&proof, pc.len(), &[], &hints, stop)?;
     Some(BlProof::new(proof))
 }
 
@@ -582,6 +568,8 @@ mod tests {
         ts.add_latch(flag, Some(Lit::FALSE), last);
         let bad = ts.rel.new_and([flag.lit(), pc[0]]);
         ts.bad.push(bad);
-        assert!(verify(ts, &pc, &|| false).is_none());
+        // This hint is irrelevant. The final unsplit query still has
+        // to find the transition from the last control code.
+        assert!(verify((ts, vec![!pc[0]]), &pc, &|| false).is_none());
     }
 }

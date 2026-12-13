@@ -14,6 +14,7 @@ use crate::{
 use derive_more::{Deref, DerefMut};
 use giputils::hash::GHashSet;
 use logicrs::{Lit, LitVec, VarSymbols, satif::Satif};
+pub(super) use slice::verify_step;
 use std::collections::VecDeque;
 use std::time::Instant;
 
