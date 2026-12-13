@@ -186,6 +186,45 @@ impl<'a> Prop<'a> {
     }
 }
 
+// A candidate path through a relational circuit. Only replay can confirm
+// a transition because propagation may leave auxiliary inputs unresolved.
+pub(super) struct Proposals<'a>(Prop<'a>);
+
+impl<'a> Proposals<'a> {
+    pub(super) fn new(ts: &'a Transys) -> Self {
+        Self(Prop::new(ts))
+    }
+
+    pub(super) fn step(
+        &mut self,
+        assignments: &[Lit],
+        successor_units: &[Lit],
+    ) -> Option<(LitVec, Vec<u64>)> {
+        let p = &mut self.0;
+        let ts = p.ts;
+        p.reset();
+        for &l in assignments {
+            p.set(l);
+        }
+        if !ts
+            .constraint()
+            .chain(successor_units.iter().copied())
+            .all(|l| p.force(l))
+            || !p.propagate()
+        {
+            return None;
+        }
+        // Leave unresolved bits at zero. An incomplete successor is only
+        // a key for finding a possible loop, never a proof of reachability.
+        let state = ts
+            .latch()
+            .map(|v| v.lit().not_if(p.eval(ts.next(v.lit()), 0) <= 0))
+            .collect();
+        let input = ts.input().map(|v| u64::from(p.get(v.lit()) > 0)).collect();
+        Some((state, input))
+    }
+}
+
 struct Node {
     state: LitVec,
     input: LitVec,

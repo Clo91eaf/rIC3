@@ -1,7 +1,7 @@
 //! Search for loops in a relational encoding of a safety property.
 //! A saved-state monitor can hide a short loop behind a long prefix.
 //! Discover the loop first, then try arming the monitor at its entry.
-use super::{IC3, sim::Simulation};
+use super::{IC3, guided::Proposals, sim::Simulation};
 use crate::{
     BlCex,
     transys::{Transys, TransysIf},
@@ -35,8 +35,9 @@ fn monitor(ts: &Transys) -> Option<Var> {
 
 // Substitute the next-state functions into state-only constraints. This
 // filters dead ends without loading a second copy of a large relation.
-fn successor_filter(ts: &Transys, solver: &mut impl Satif) -> bool {
+fn successor_filter(ts: &Transys, solver: &mut impl Satif) -> Option<LitVec> {
     let mut added = false;
+    let mut units = LitVec::new();
     for guard in ts.constraint() {
         let deps = ts.rel.dep(guard.var());
         if deps.is_empty() || !deps.iter().all(|v| ts.latch.contains(v)) {
@@ -49,11 +50,19 @@ fn successor_filter(ts: &Transys, solver: &mut impl Satif) -> bool {
             {
                 let next: LitVec = args.iter().map(|&l| ts.next(l)).collect();
                 solver.add_clause(&next);
+                // Once reset becomes constant, a guard such as
+                // reset OR valid can force the entire validity cone.
+                let mut remaining = next.iter().copied().filter(|&l| l != Lit::FALSE);
+                if let (Some(l), None) = (remaining.next(), remaining.next())
+                    && l != Lit::TRUE
+                {
+                    units.push(l);
+                }
                 added = true;
             }
         }
     }
-    added
+    added.then_some(units)
 }
 
 fn close_loop(
@@ -116,15 +125,33 @@ impl IC3 {
         }
         let mut solver = cadical::CaDiCaL::new();
         ts.load_trans(&mut solver, true);
-        if !successor_filter(ts, &mut solver) {
-            return None;
-        }
+        let units = successor_filter(ts, &mut solver)?;
         let mut init = LitVec::new();
         for v in ts.latch() {
             if let Some(l) = ts.init(v) {
                 init.push(v.lit().not_if(!l.try_constant()?));
             }
         }
+        if !units.is_empty()
+            && let Some(trace) = self.find_cycle(&mut solver, index, init.clone(), &units)
+        {
+            return Some(trace);
+        }
+        // Start over with a fresh visited set. Guesses must not suppress
+        // any of the original SAT-based successors.
+        self.find_cycle(&mut solver, index, init, &[])
+    }
+
+    fn find_cycle(
+        &self,
+        solver: &mut cadical::CaDiCaL,
+        index: usize,
+        init: LitVec,
+        units: &[Lit],
+    ) -> Option<BlCex> {
+        let ts = &self.ots;
+        let trigger = ts.input[index];
+        let mut proposals = (!units.is_empty()).then(|| Proposals::new(ts));
         let mut nodes = vec![Step {
             state: init,
             input: Vec::new(),
@@ -134,7 +161,7 @@ impl IC3 {
         let mut pending = vec![0];
         let mut budget = 2048usize;
         while let Some(parent) = pending.pop() {
-            // Try small positive words, leaving every auxiliary input to SAT.
+            // Fix a small positive word and leave auxiliary inputs open.
             for word in 1u32..=if parent == 0 { 1 } else { 6 } {
                 budget = budget.checked_sub(1)?;
                 if self.is_interrupted() {
@@ -148,23 +175,35 @@ impl IC3 {
                         .enumerate()
                         .map(|(i, v)| v.lit().not_if(word & (1 << (31 - i)) == 0)),
                 );
-                if !solver.solve_limited(&a, 2000)? {
-                    continue;
-                }
-                if parent == 0 {
-                    nodes[0].state = ts
+                let (state, input) = if parent != 0
+                    && let Some(p) = &mut proposals
+                {
+                    let Some(step) = p.step(&a, units) else {
+                        continue;
+                    };
+                    step
+                } else {
+                    // The initial state can be partial. Let SAT complete it
+                    // before trying any propagation-only transitions.
+                    if !solver.solve_limited(&a, 2000)? {
+                        continue;
+                    }
+                    if parent == 0 {
+                        nodes[0].state = ts
+                            .latch()
+                            .map(|v| solver.sat_value_lit(v))
+                            .collect::<Option<_>>()?;
+                    }
+                    let state: LitVec = ts
                         .latch()
-                        .map(|v| solver.sat_value_lit(v))
+                        .map(|v| Some(v.lit().not_if(!solver.sat_value(ts.next(v.lit()))?)))
                         .collect::<Option<_>>()?;
-                }
-                let state: LitVec = ts
-                    .latch()
-                    .map(|v| Some(v.lit().not_if(!solver.sat_value(ts.next(v.lit()))?)))
-                    .collect::<Option<_>>()?;
-                let input = ts
-                    .input()
-                    .map(|v| Some(u64::from(solver.sat_value(v.lit())?)))
-                    .collect::<Option<Vec<_>>>()?;
+                    let input = ts
+                        .input()
+                        .map(|v| Some(u64::from(solver.sat_value(v.lit())?)))
+                        .collect::<Option<Vec<_>>>()?;
+                    (state, input)
+                };
                 let end = nodes.len();
                 let previous = seen.get(&state).copied();
                 if previous.is_none() {
@@ -194,6 +233,50 @@ mod tests {
     use super::*;
     use crate::ic3::IC3Config;
     use logicrs::VarSymbols;
+
+    #[test]
+    fn incomplete_loop_inputs_require_replay_and_a_fresh_sat_search() {
+        let mut ts = Transys::new();
+        for _ in 0..32 {
+            let v = ts.new_var();
+            ts.add_input(v);
+        }
+        let index = ts.input.len();
+        let trigger = ts.new_var();
+        let enable = ts.new_var();
+        let x = ts.new_var();
+        let y = ts.new_var();
+        for v in [trigger, enable, x, y] {
+            ts.add_input(v);
+        }
+        let saved = ts.new_var();
+        let reset = ts.new_var();
+        let valid = ts.new_var();
+        let sticky = ts.rel.new_or([saved.lit(), trigger.lit()]);
+        ts.add_latch(saved, Some(Lit::FALSE), sticky);
+        ts.add_latch(reset, Some(Lit::FALSE), Lit::TRUE);
+        ts.add_latch(valid, Some(Lit::TRUE), enable.lit());
+        let invalid = ts.rel.new_and([reset.lit(), !valid.lit()]);
+        ts.constraint.push(!invalid);
+        // Neither input alone is forced, but setting both to zero while
+        // the monitor is disarmed makes the proposed path illegal.
+        let accepted = ts.rel.new_or([saved.lit(), x.lit(), y.lit()]);
+        ts.constraint.push(accepted);
+        ts.bad.push(saved.lit());
+        let mut solver = cadical::CaDiCaL::new();
+        ts.load_trans(&mut solver, true);
+        let units = successor_filter(&ts, &mut solver).unwrap();
+        assert_eq!(units.as_slice(), &[enable.lit()]);
+        let init = LitVec::from_iter([!saved.lit(), !reset.lit(), valid.lit()]);
+        let engine = IC3::new(IC3Config::default(), ts, VarSymbols::default());
+        assert!(
+            engine
+                .find_cycle(&mut solver, index, init.clone(), &units)
+                .is_none()
+        );
+        let trace = engine.find_cycle(&mut solver, index, init, &[]).unwrap();
+        assert_eq!(trace.replay_complete(&engine.ots, true), Some(0));
+    }
 
     #[test]
     fn arming_must_be_legal_in_the_original_relation() {
