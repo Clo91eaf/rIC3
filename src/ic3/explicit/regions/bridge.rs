@@ -86,7 +86,41 @@ fn schedule(
     mask: u128,
     stop: &impl Fn() -> bool,
 ) -> Option<Vec<u128>> {
-    let end = start.1 & mask;
+    // If every set bit must cross the bridge, first explore rearrangements
+    // that leave them all on the original side. Use a mobile state to
+    // estimate distances, but permit a meeting anywhere in the frontier.
+    let transfer_all = start.1 & !mask == 0 && goals.first()?.1 & mask == 0;
+    let mut front = Side::default();
+    let mut index = GHashMap::default();
+    let origin = if transfer_all {
+        const LIMIT: usize = 15_000;
+        front.nodes.push((start, 0));
+        index.insert(start.1, 0);
+        let mut moves = Vec::new();
+        for id in 0..LIMIT {
+            if stop() || front.nodes.len() > 150_000 {
+                return None;
+            }
+            let Some(&(state, _)) = front.nodes.get(id) else {
+                break;
+            };
+            moves.clear();
+            flood(state, &enc.forward, &mut moves);
+            for &next in &moves {
+                if next.1 & !mask == 0
+                    && let Entry::Vacant(slot) = index.entry(next.1)
+                {
+                    slot.insert(front.nodes.len());
+                    front.nodes.push((next, id));
+                }
+            }
+        }
+        let nodes = &front.nodes[..LIMIT.min(front.nodes.len())];
+        super::meeting_target(nodes, enc, start, goals[0].1, stop).unwrap_or(start)
+    } else {
+        start
+    };
+    let end = origin.1 & mask;
     let init = goals.first()?.1 & mask;
     let remove = init.count_ones() > end.count_ones();
     let (actions, boundary) = restrict(&enc.backward, mask, remove);
@@ -94,9 +128,9 @@ fn schedule(
         return None;
     }
     let boundary = boundary.trailing_zeros() as usize;
-    let tables = if remove {
-        let (opposite, _) = restrict(&enc.forward, mask, false);
-        projection::tables(enc, &opposite, (start.0, end), stop)?
+    let tables = if remove || transfer_all {
+        let (opposite, _) = restrict(&enc.forward, mask, !remove);
+        projection::tables(enc, &opposite, (origin.0, end), stop)?
     } else {
         Vec::new()
     };
@@ -155,7 +189,14 @@ fn schedule(
             }
             moves.clear();
             let region = flood((j, x), &actions, &mut moves);
-            if x == end && region.has(start.0) {
+            if let Some(&k) = index.get(&x) {
+                if region.has(front.nodes[k].0.0) {
+                    let mut masks = front.masks(k);
+                    masks.reverse();
+                    masks.extend(side.masks(id));
+                    return Some(masks);
+                }
+            } else if x == end && region.has(start.0) {
                 let mut masks = vec![x];
                 masks.extend(side.masks(id));
                 return Some(masks);
@@ -175,9 +216,15 @@ fn schedule(
             random ^= random >> 7;
             random ^= random << 17;
             let diff = (end & !x).count_ones() as i32;
-            let key = -12 * projected - 5 * remaining - 8 * diff - 10 * m.cost
-                + moves.len() as i32
-                + (random % 32) as i32;
+            // With a completely empty side, keep room to rearrange bits
+            // before inserting more. The matching cost already charges
+            // the distance from the bridge for every missing bit.
+            let priority = if transfer_all {
+                35 * remaining - 10 * diff - 8 * m.cost
+            } else {
+                -5 * remaining - 8 * diff - 10 * m.cost
+            };
+            let key = -12 * projected + priority + moves.len() as i32 + (random % 32) as i32;
             side.open.push((key, neg - 1, side.nodes.len()));
             side.nodes.push(((j, x), id));
             side.matching.push(m);
@@ -306,6 +353,18 @@ mod tests {
         assert!(search(&enc, start, &goals, &dist, &|| true).is_none());
         edge(&mut enc, 0, 0, 1, 128);
         assert_eq!(partition(&enc, 15, 240), None);
+    }
+
+    #[test]
+    fn restore_local_prefix_before_the_first_transfer() {
+        let mut enc = network(1);
+        for i in 0..3 {
+            edge(&mut enc, 0, 0, 1 << i, 2 << i);
+        }
+        let dist = super::super::distances(&enc);
+        let masks = schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, &|| false);
+        assert_eq!(masks.unwrap(), [1, 2, 4, 0]);
+        assert!(schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, &|| true).is_none());
     }
 
     #[test]

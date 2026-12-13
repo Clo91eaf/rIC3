@@ -56,6 +56,20 @@ gzip -dc benchmarks/witnesses/level_16.cex.gz > "$tmp/level_16.cex"
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_16.cex"
 ```
 
+## Level 27
+
+The [level 27 witness](level_27.cex.gz) reaches property 0 at depth 2,868.
+Every initially set bit has to cross the same bridge. A short forward
+search collected reachable arrangements before the first crossing.
+The reverse search met one of these arrangements and recovered its prefix.
+The input trace passed independent replay with Certifaiger.
+
+```sh
+model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_27.aig"
+gzip -dc benchmarks/witnesses/level_27.cex.gz > "$tmp/level_27.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_27.cex"
+```
+
 ## Level 48
 
 The [level 48 witness](level_48.cex.gz) reaches property 0 at depth 1,213.

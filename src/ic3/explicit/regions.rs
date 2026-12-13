@@ -201,7 +201,7 @@ fn frozen((i, mut z): State, target: u128, actions: &[Vec<Move>], moves: &mut Ve
 }
 
 fn meeting_target(
-    front: &Side,
+    nodes: &[(State, usize)],
     enc: &Encoding,
     start: State,
     target: u128,
@@ -209,7 +209,7 @@ fn meeting_target(
 ) -> Option<State> {
     let mut best = None;
     let mut moves = Vec::new();
-    for (idx, &(state @ (i, z), _)) in front.nodes.iter().enumerate() {
+    for (idx, &(state @ (i, z), _)) in nodes.iter().enumerate() {
         if idx % 1024 == 0 && stop() {
             return None;
         }
@@ -265,7 +265,7 @@ fn explore(
         let reverse = step >= perimeter || front.open.is_empty();
         if reverse && rear.nodes.is_empty() {
             if mode == Search::Meeting {
-                origin = meeting_target(&front, enc, start, target, interrupted)?;
+                origin = meeting_target(&front.nodes, enc, start, target, interrupted)?;
                 backward_cost = Costs::new(dist, origin.1, true);
             }
             if mode != Search::Basic {
