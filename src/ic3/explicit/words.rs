@@ -1,8 +1,9 @@
 //! Abstract reachability with a concrete control location and a partition
 //! of data words. Keep small values separate until a larger value is seen.
 //! The partition retains equalities even when absolute values are unknown.
-//! A separate induction check validates the entire union on the input TS.
-use super::{IC3, closure};
+//! Check closure on the original transition relation by reusing the
+//! exclusions from exploration. Check the base and safety independently.
+use super::IC3;
 use crate::{
     BlProof,
     ic3::sim::{evaluate, read},
@@ -23,6 +24,17 @@ enum Value {
 }
 
 type Key = (usize, Vec<Option<u32>>);
+
+// Every test in the final region must follow from the blocked region.
+// Two words with the same old value share either a constant or a
+// representative. A singleton imposes no condition.
+fn covered(old: &[Value], region: &[Value]) -> bool {
+    old.len() == region.len()
+        && region.iter().enumerate().all(|(i, &v)| match v {
+            Value::Class(j) => old.get(j) == Some(&old[i]),
+            Value::Constant(_) => old[i] == v,
+        })
+}
 
 // Split equalities broken by the sample and weaken constants to equality
 // classes. Two different old classes may never be reunited by one sample.
@@ -158,6 +170,8 @@ fn explore(
         }
     }
     let mut eq = Equalities::default();
+    let mut excluded = Vec::new();
+    let mut illegal = Vec::new();
     let mut budget = 2048usize;
     while let Some(key) = queue.pop_front() {
         let pos = key.0;
@@ -212,18 +226,50 @@ fn explore(
                         sat.set_polarity(x.var(), Some(!x.polarity()));
                     }
                 }
+                excluded.push((target.clone(), states[&target].clone()));
                 if changed && !queue.contains(&target) {
                     queue.push_back(target);
                 }
+            } else {
+                illegal.push(dst);
             }
             sat.add_clause(&block);
+        }
+    }
+    log::info!("IC3 checking {} regions of word equalities", states.len());
+    // The only permanent restrictions on successors are the clauses
+    // above. Validate each one before relying on an UNSAT answer.
+    for (target, row) in excluded {
+        if !covered(&row, states.get(&target)?) {
+            return None;
+        }
+    }
+    if !illegal.is_empty() {
+        // Classification used simulation. Prove that no legal state at
+        // any excluded location exists, without assuming reachability.
+        let mut check = CaDiCaL::new();
+        ts.load_trans(&mut check, true);
+        for pos in illegal {
+            let at = control(pc, pos).collect::<Vec<_>>();
+            if stop() || check.solve_limited(&at, 10_000)? {
+                return None;
+            }
+        }
+    }
+    // A legal transition out of the final union would satisfy every
+    // exclusion. Recheck every final source, including widened ones,
+    // without relying on queue order or on exhaustive one-hot encoding.
+    for ((pos, _), row) in states.iter() {
+        let mut source = control(pc, *pos).collect::<Vec<_>>();
+        source.extend(eq.encode(&mut sat, data, row));
+        if stop() || sat.solve_limited(&source, 10_000)? {
+            return None;
         }
     }
     Some(states)
 }
 
 struct Layout {
-    indices: Vec<usize>,
     pc: Vec<Lit>,
     data: Vec<Lit>,
 }
@@ -245,13 +291,12 @@ fn layout(ts: &Transys) -> Option<Layout> {
     let pc = bits(&indices);
     let data = bits(&other);
     location(&pc, |l| ts.init(l.var())?.try_constant())?;
-    Some(Layout { indices, pc, data })
+    Some(Layout { pc, data })
 }
 
 fn prove(ts: &Transys, stop: &impl Fn() -> bool) -> Option<BlProof> {
-    let Layout { indices, pc, data } = layout(ts)?;
+    let Layout { pc, data } = layout(ts)?;
     let states = explore(ts, &pc, &data, stop)?;
-    log::info!("IC3 checking {} regions of word equalities", states.len());
     let mut proof = ts.clone();
     let mut terms = vec![];
     let mut cache = GHashMap::default();
@@ -266,7 +311,15 @@ fn prove(ts: &Transys, stop: &impl Fn() -> bool) -> Option<BlProof> {
         terms.push(proof.rel.new_and(tests));
     }
     let inv = proof.rel.new_or(terms);
-    closure::verify(&proof, inv, &indices, stop)?;
+    let mut check = CaDiCaL::new();
+    proof.load_trans(&mut check, true);
+    if stop() || check.solve_limited(&[inv, ts.bad[0]], 5000)? {
+        return None;
+    }
+    proof.load_init(&mut check);
+    if stop() || check.solve_limited(&[!inv], 5000)? {
+        return None;
+    }
     proof.bad[0] = proof.rel.new_or([ts.bad[0], !inv]);
     Some(BlProof::new(proof))
 }
@@ -296,6 +349,38 @@ impl IC3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn excluded_words_must_imply_every_final_test() {
+        use Value::{Class, Constant};
+        let equal = [Class(0), Class(0)];
+        let free = [Class(0), Class(1)];
+        assert!(covered(&[Constant(5), Constant(5)], &equal));
+        assert!(covered(&equal, &free));
+        assert!(!covered(&free, &equal));
+        assert!(!covered(&[Constant(5), Constant(4)], &equal));
+        assert!(!covered(&equal, &[Constant(5), Constant(5)]));
+        assert!(!covered(&free, &[Class(0), Class(2)]));
+    }
+
+    #[test]
+    fn an_excluded_location_must_be_impossible_for_all_inputs() {
+        let mut ts = Transys::new();
+        let start = ts.new_var();
+        let end = ts.new_var();
+        let input = ts.new_var();
+        ts.add_input(input);
+        ts.add_latch(start, Some(Lit::TRUE), Lit::FALSE);
+        ts.add_latch(end, Some(Lit::FALSE), Lit::TRUE);
+        ts.bad.push(end.lit());
+        let pc = [start.lit(), end.lit()];
+        // Bypass layout's support filter. Simulation sees input = 0
+        // and classifies end as illegal in both versions.
+        ts.constraint.push(ts.rel.new_or([!end.lit(), input.lit()]));
+        assert!(explore(&ts, &pc, &[], &|| false).is_none());
+        ts.constraint[0] = !end.lit();
+        assert!(explore(&ts, &pc, &[], &|| false).is_some());
+    }
 
     #[test]
     fn weakening_preserves_shared_constants_and_never_joins_distinct_histories() {
