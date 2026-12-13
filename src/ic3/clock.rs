@@ -328,18 +328,29 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
 }
 
 impl IC3 {
-    // Abandon the parent preference only when most of the finite
-    // lemmas are stuck at the frontier at the end of the first budget.
-    // With progress spread over earlier frames, keep their guidance.
     pub(super) fn paired_parent_bias(&self) -> bool {
-        if !matches!(self.retry, Some((budget, super::Retry::InternalThenScorr))
-            if self.statistic.num_mic >= budget)
-            || self.frame.len() < 3
-        {
+        let Some((budget, super::Retry::InternalThenScorr)) = self.retry else {
+            return true;
+        };
+        if self.frame.len() < 3 {
             return true;
         }
-        let earlier: usize = (1..self.frame.len() - 1).map(|i| self.frame[i].len()).sum();
-        self.frame.last().len() <= earlier
+        let previous = self.frame.len() - 2;
+        let earlier: usize = (1..=previous).map(|i| self.frame[i].len()).sum();
+        let frontier = self.frame.last().len();
+        // After exhausting the first budget, diversify if most learned
+        // clauses are stuck at the frontier. On an early handoff, check
+        // whether enough clauses have reached it to guide deletion.
+        if self.statistic.num_mic >= budget {
+            frontier <= earlier
+        } else if self.level() >= 8
+            && self.ots.input.len() < 1024
+            && self.statistic.num_down == self.down_at_extend
+        {
+            frontier * previous >= earlier
+        } else {
+            true
+        }
     }
 
     pub(super) fn clock_due(&self) -> bool {
@@ -355,8 +366,8 @@ impl IC3 {
                     // switch at a fresh frame. Switching in the middle of
                     // a burst can change which parent lemmas we prefer.
                     || (self.ots.input.len() < 1024
-                        && self.level() >= 10
-                        && self.statistic.num_mic >= 512
+                        && self.level() >= 8
+                        && self.statistic.num_mic >= 128
                         && self.statistic.num_down == self.down_at_extend)
                     || (self.ots.input.len() >= 1024
                         && self.statistic.num_mic >= 192

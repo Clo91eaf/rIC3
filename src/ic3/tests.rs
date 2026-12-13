@@ -249,7 +249,7 @@ fn interrupted_induction_is_not_a_proof() {
 }
 
 #[test]
-fn paired_search_diversifies_only_after_a_concentrated_stall() {
+fn paired_search_diversifies_after_a_concentrated_stall() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     engine.retry = Some((1280, Retry::InternalThenScorr));
     for _ in 0..3 {
@@ -273,7 +273,32 @@ fn paired_search_diversifies_only_after_a_concentrated_stall() {
 }
 
 #[test]
-fn early_clock_attempt_waits_for_depth_and_pending_lookahead() {
+fn early_clock_attempt_uses_lemmas_reaching_the_fresh_frame() {
+    let mut engine = ic3(usize::MAX, false, counter(3));
+    engine.clock_search = clock::Schedule::AtStall;
+    engine.retry = Some((1280, Retry::InternalThenScorr));
+    for _ in 0..8 {
+        engine.extend();
+    }
+    engine.statistic.num_mic = 128;
+    assert!(!engine.clock_due());
+    engine.extend();
+    engine.statistic.num_mic = 127;
+    assert!(!engine.clock_due());
+    engine.statistic.num_mic = 128;
+    assert!(engine.clock_due());
+    let lo = engine.tsctx.latch[0].lit();
+    let hi = engine.tsctx.latch[1].lit();
+    engine.add_lemma(2, LitVec::from(hi), false, None);
+    assert!(!engine.paired_parent_bias());
+    engine.add_lemma(8, LitVec::from(lo), false, None);
+    assert!(engine.paired_parent_bias());
+    engine.statistic.num_down += 1;
+    assert!(!engine.clock_due());
+}
+
+#[test]
+fn mid_frame_clock_attempt_waits_for_depth_and_pending_lookahead() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     engine.clock_search = clock::Schedule::AtStall;
     engine.retry = Some((1280, Retry::InternalThenScorr));
@@ -281,8 +306,10 @@ fn early_clock_attempt_waits_for_depth_and_pending_lookahead() {
         engine.extend();
     }
     engine.statistic.num_mic = 256;
+    engine.statistic.num_down += 1;
     assert!(!engine.clock_due());
     engine.extend();
+    engine.statistic.num_down += 1;
     engine.statistic.num_mic = 255;
     assert!(!engine.clock_due());
     engine.statistic.num_mic = 256;
