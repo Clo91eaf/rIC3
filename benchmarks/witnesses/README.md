@@ -56,6 +56,20 @@ gzip -dc benchmarks/witnesses/level_16.cex.gz > "$tmp/level_16.cex"
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_16.cex"
 ```
 
+## Level 48
+
+The [level 48 witness](level_48.cex.gz) reaches property 0 at depth 1,213.
+Removing one edge separates the data movement graph into two components.
+The search generated two local schedules, then tracked both schedule
+positions and the control state to find an executable interleaving.
+Certifaiger replayed the resulting input sequence on the original model.
+
+```sh
+model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_48.aig"
+gzip -dc benchmarks/witnesses/level_48.cex.gz > "$tmp/level_48.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_48.cex"
+```
+
 ## Level 73
 
 The published table has no definitive answer for `level_73` either.

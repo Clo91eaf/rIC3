@@ -1,5 +1,6 @@
 //! Search on data changes, closing over control moves before enqueueing.
 //! The final path is expanded back into single transitions for SAT replay.
+mod bridge;
 use super::{Costs, Encoding, INF, Move, State, matching::Matching};
 use giputils::hash::GHashMap;
 use std::collections::{BinaryHeap, VecDeque};
@@ -157,6 +158,11 @@ pub(super) fn search(
     interrupted: impl Fn() -> bool,
 ) -> Option<Vec<State>> {
     let dist = distances(enc);
+    if start.1.count_ones() > 16
+        && let Some(path) = bridge::search(enc, start, goals, &dist, &interrupted)
+    {
+        return Some(path);
+    }
     let path = explore(enc, start, goals, &dist, Search::Basic, &interrupted);
     if path.is_some() || interrupted() || enc.data.len() < 17 {
         return path;

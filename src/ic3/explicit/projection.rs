@@ -135,6 +135,11 @@ pub(super) fn tables(
     }
     let mut pool = BTreeSet::new();
     for i in 0..neighbors.len() {
+        // Bits hidden by a previous projection have no moves or guards.
+        // A singleton table for such a bit would waste a table slot.
+        if neighbors[i] == 0 {
+            continue;
+        }
         let mut z = 1u128 << i;
         for _ in 1..WIDTH {
             let adjacent = bits(z).fold(0, |mask, j| mask | neighbors[j]) & !z;
