@@ -2271,3 +2271,44 @@ cv32e40x p18 went from 14.21 to 14.70 seconds, veer_axi p71 from
 23.64 to 24.78. The largest median increase among the [seven transfer
 cases](results/bridge-recheck-68585e1-60.csv) was 0.29 seconds on level_16
 relative to 3b60a77.
+
+### Temporary transfers in 467af30
+
+The [paired run](results/all-467af30-60.csv) solved 306 of 330, keeping
+all 164 solved by 036f363. With 60 seconds charged per timeout, the
+aggregate fell from 11,071.94 to 2,705.15 seconds (4.09×). The initial
+126 models improved 19.53×, the other 204 improved 3.89×. On the 106
+hard cases the candidate solved 82 and improved 2.80×. The 10× budget
+was 1,107.19 seconds. The 24 timeouts cost 1,440 seconds and the other
+306 cases took 1,265.15 seconds.
+
+The [audit](results/certificates-467af30.csv) covers 109 counterexamples
+and 197 proofs. It includes 303 identical copies of previously verified
+witnesses. Of 305 solves shared with 68585e1, the only changed hash was
+Problem05 after removal of six auxiliary gates. Two proofs obtained
+outside the deadline, Problem17_label44 and xepic_a17-p0, passed
+validation separately. Their original rows still cost 60 seconds each.
+
+The new [level 20 trace](witnesses/README.md#level-20) took 4.43 seconds
+in the full run. [Three pairs on a fixed CPU](results/return-recheck-467af30-60.csv)
+gave three timeouts on 68585e1 and 3.90, 4.13 and 3.79 seconds here.
+The search temporarily transfers four set bits out of the destination,
+then sends 17 in. It combines consecutive moves of one bit, checks small
+groups against a reverse reachability table, and synchronizes both
+schedules before recovering the concrete trace.
+
+Problem17_label44 went from 59.95 seconds to a timeout. In
+[alternating repeats](results/history-recheck-467af30-60.csv) both
+versions solved all three, with medians of 26.55 and 26.24 seconds.
+All three runs with adaptive search off timed out. Seven of the
+[12 slower models](results/recheck-all-467af30-60.csv) still had
+higher medians than 036f363, totaling 0.086 seconds extra.
+
+Two models took over ten seconds more than in 68585e1. In
+[CPU-pinned repeats](results/slow-recheck-467af30-60.csv) p151 went
+from 41.83 to 26.71 seconds and p743 from 20.53 to 20.27 seconds.
+There was substantial trial variation. [Repeats against c5ede1d](results/peak-recheck-467af30-60.csv)
+gave 27.14 to 26.79 and 21.37 to 20.53 seconds respectively. All
+[seven earlier transfer cases](results/bridge-recheck-467af30-60.csv)
+remained solved. Median time rose from 10.31 to 11.67 seconds for
+level_10 and from 5.10 to 5.56 seconds for level_16.

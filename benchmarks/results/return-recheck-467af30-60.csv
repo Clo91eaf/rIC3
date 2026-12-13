@@ -1,0 +1,7 @@
+model,trial,variant,flags,result,seconds
+2025/ntu/sat/xsokoban/level_20.aig,0,base,,TIMEOUT,60
+2025/ntu/sat/xsokoban/level_20.aig,0,new,,SAT,3.903716614935547
+2025/ntu/sat/xsokoban/level_20.aig,1,new,,SAT,4.1293295660289004
+2025/ntu/sat/xsokoban/level_20.aig,1,base,,TIMEOUT,60
+2025/ntu/sat/xsokoban/level_20.aig,2,base,,TIMEOUT,60
+2025/ntu/sat/xsokoban/level_20.aig,2,new,,SAT,3.7861670339480042
