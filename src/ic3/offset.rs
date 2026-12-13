@@ -375,10 +375,11 @@ fn lift(
     let wrong = proof.rel.new_and([active, l.valid, err]);
     let early = proof.rel.new_and([l.valid, !l.reset]);
     proof.bad[0] = proof.rel.new_or([ts.bad[0], wrong, early]);
-    let mut hints = vec![ts.bad[0], early];
-    for term in [hi_err, diff_err, inv_err] {
-        hints.push(proof.rel.new_and([active, l.valid, term]));
-    }
+    // Once the original error and early reset have been excluded, a
+    // successor violating the candidate must be valid and active. The
+    // remaining disjuncts can be queried directly, without adding gates
+    // to the certificate just for the SAT assumptions.
+    let hints = vec![ts.bad[0], early, hi_err, diff_err, inv_err];
     Some((proof, hints))
 }
 
