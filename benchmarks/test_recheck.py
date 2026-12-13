@@ -8,6 +8,21 @@ import recheck
 
 
 class RecheckTest(unittest.TestCase):
+    def test_adaptive_pair_preserves_flags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "results.csv"
+            data.write_text("model,base,new,base_flags\nm,SAT,SAT,--adaptive false\n")
+            out = Path(tmp) / "out.csv"
+            args = ["recheck", tmp, "a", "a", str(data), "--model", "m",
+                    "--repeat", "2", "--output", str(out)]
+            with patch("sys.argv", args), patch("recheck.measure", return_value=("SAT", 1)) as run:
+                recheck.main()
+            off = ["--adaptive", "false"]
+            self.assertEqual([c.args[-1] for c in run.call_args_list], [off, [], [], off])
+            with out.open() as f:
+                self.assertEqual([r["flags"] for r in csv.DictReader(f)],
+                                 ["--adaptive false", "", "", "--adaptive false"])
+
     def test_rotation(self):
         pair = ["base", "new"]
         self.assertEqual(recheck.trial_order(pair, 1, 0), pair[::-1])

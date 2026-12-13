@@ -105,11 +105,19 @@ def main():
         if missing:
             parser.error(f"unknown models {sorted(missing)}")
     answers = {row["model"]: reference(row) for row in selected}
+    for row in selected:
+        if row.get("base_flags"):
+            if row["base_flags"] != "--adaptive false":
+                parser.error("unsupported baseline flags")
+            if args.baseline.resolve() != args.candidate.resolve() or args.profiles:
+                parser.error("adaptive comparisons require one binary and no extra profiles")
 
     def tasks():
         for index, row in enumerate(selected):
-            configs = ([("base", []), ("new", [])] if args.pair_only
-                       else list(variants(profiles.get(row["model"])).items()))
+            if row.get("base_flags") or args.pair_only:
+                configs = [("base", row.get("base_flags", "").split()), ("new", [])]
+            else:
+                configs = list(variants(profiles.get(row["model"])).items())
             requests = []
             for trial in range(args.repeat):
                 for label, flags in trial_order(configs, index, trial):
