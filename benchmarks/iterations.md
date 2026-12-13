@@ -2366,3 +2366,18 @@ Problem05_label49+token_ring.06 from 38.13 to 41.12 s. For
 went from 33.46 to 37.89 s, miter 95 from 27.60 to 34.48 s and
 Problem14_label52 from 24.08 to 20.63 s. [Repeats against 68585e1](results/peak-recheck-45f75bd-60.csv)
 also showed higher medians for p151 and miter 95.
+
+The [180 s diagnostic](results/extended-45f75bd-180.csv) reran exactly
+the 23 candidate timeouts against 036f363. There was one alternating
+pair per model and up to 23 models in flight. This overlapped other
+development runs. The baseline timed out on all 23. The candidate
+proved p151 in 42.92 s and xepic_a17-p0 in 127.28 s. Neither result
+changes the 60 s comparison. The other 21 timed out in both runs.
+
+A [second fixed-CPU comparison](results/quiet-recheck-45f75bd-60.csv)
+paused our other CPU-intensive runs. An unrelated build started on
+the shared host partway through. All 42 runs finished within the deadline.
+The medians for p151 rose from 37.35 to 41.19 s and veer_axi-p71 from
+33.54 to 36.11 s. The other five medians fell. In particular, miter 95
+went from 20.63 to 17.23 s, reversing the earlier direction. The clock
+and miter searches were unchanged between these versions.
