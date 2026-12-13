@@ -74,8 +74,20 @@ impl Satif for CaDiCaL {
 
     #[inline]
     fn add_clause(&mut self, clause: &[Lit]) {
-        let clause: Vec<i32> = clause.iter().map(lit_to_cadical_lit).collect();
-        unsafe { cadical_solver_add_clause(self.solver, clause.as_ptr() as _, clause.len() as _) }
+        // Gate definitions mostly emit binary or ternary clauses. The
+        // binding consumes all literals before returning.
+        let mut local = [0; 4];
+        let mut large;
+        let encoded = if let Some(buf) = local.get_mut(..clause.len()) {
+            for (dst, src) in buf.iter_mut().zip(clause) {
+                *dst = lit_to_cadical_lit(src);
+            }
+            buf
+        } else {
+            large = clause.iter().map(lit_to_cadical_lit).collect::<Vec<_>>();
+            &mut large[..]
+        };
+        unsafe { cadical_solver_add_clause(self.solver, encoded.as_mut_ptr(), encoded.len() as _) }
     }
 
     fn solve(&mut self, assumps: &[Lit]) -> bool {
@@ -265,6 +277,24 @@ fn test() {
 mod clause_export_tests {
     use super::*;
     use logicrs::LitVvec;
+
+    #[test]
+    fn short_and_long_clauses_preserve_signs_and_length() {
+        for len in 0..=6 {
+            let mut solver = CaDiCaL::new();
+            let clause: Vec<_> = (0..len)
+                .map(|i| solver.new_var().lit().not_if(i % 2 == 0))
+                .collect();
+            solver.add_clause(&clause);
+            let mut assumptions: Vec<_> = clause.iter().map(|&l| !l).collect();
+            assert!(!solver.solve(&assumptions));
+            for i in 0..len {
+                assumptions[i] = clause[i];
+                assert!(solver.solve(&assumptions));
+                assumptions[i] = !clause[i];
+            }
+        }
+    }
 
     #[test]
     fn export_preserves_frozen_projection_and_owns_literals() {
