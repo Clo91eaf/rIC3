@@ -115,6 +115,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [ce6f697](results/all-ce6f697-60.csv) | 166 | 314 | 148 | 0 | 16 | 11083.18 | 2402.39 | 4.61× |
 | [3f8dbca](results/all-3f8dbca-60.csv) | 167 | 314 | 147 | 0 | 16 | 11045.77 | 2252.85 | 4.90× |
 | [d4cf728](results/all-d4cf728-60.csv) | 165 | 313 | 148 | 0 | 17 | 11122.00 | 2477.64 | 4.49× |
+| [e11c703](results/all-e11c703-60.csv) | 164 | 314 | 150 | 0 | 16 | 11132.37 | 2367.69 | 4.70× |
 
 ## Changes after the initial comparison
 
@@ -3000,3 +3001,34 @@ covers 203 proofs and 110 counterexamples. The only changed certificate
 among the 313 common solves was p73. Its new 31-step trace passed
 simulation. Both p151 and xepic_a17-p0 passed additional proof checks
 outside the deadline.
+
+## e11c703 screens individual reset literals with bit-parallel simulation
+
+The [full run](results/all-e11c703-60.csv) recovered cv32e40x-p151 at
+42.84 s and retained all 164 baseline solves. The 106 hard models
+accounted for 1,931.21 s, with 90 solved and a 3.29× ratio. The same
+314 models finished as in 3f8dbca, with 114.84 s more wall time in total.
+The [180 s repeats](results/extended-e11c703-180.csv) solved only
+xepic_a17-p0 in 54.04 s, with all 16 baseline runs timing out.
+Its separately checked proof does not change the official 60 s charge.
+
+Of [12 first-pass slowdowns](results/recheck-all-e11c703-60.csv)
+against 036f363, five persisted on medians, totaling 0.039 s.
+[Three regressions above 10 s](results/slow-recheck-e11c703-60.csv)
+against d4cf728 included mem_slave_tlm.4.cil, whose median rose
+from 20.00 to 25.78 s. In a [second set](results/systemc-recheck-e11c703-60.csv)
+it rose from 20.89 to 28.09 s, though the candidate was faster in
+two pairs by less than 0.4 s each. Both this model and p151 have
+environment constraints and skip the reset pass.
+
+[Projection alone](results/reset-projection-e11c703.csv) took
+59.94 and 44.03 s on sums of six development medians. On the
+[release binaries](results/reset-recheck-e11c703-60.csv) the sums
+of end-to-end wall medians were 99.23 and 82.22 s. The latter runs
+included debug logging and overlapped builds and proof checks.
+All [five further pairs for cal191](results/reset-repeat-e11c703-60.csv)
+slowed down, with a median paired increase of 0.80 s.
+[Five other affected models](results/reset-extra-e11c703-60.csv)
+improved on aggregate, with cal122 slower by 0.10 s.
+All 11 changed proofs passed verification. The [certificate list](results/certificates-e11c703.csv)
+covers all 204 safe and 110 unsafe results.

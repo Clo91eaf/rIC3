@@ -1,0 +1,11 @@
+model,cpu,trial,variant,result,seconds,cpu_s,num_mic,num_down,num_solve
+2019/goel/industry/cal191/cal191.aig,6,0,base,UNSAT,18.70937692001462,18.502745,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,0,new,UNSAT,28.19264647900127,27.757749,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,1,new,UNSAT,21.666351841995493,21.376189000000004,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,1,base,UNSAT,18.48430362995714,18.281766999999988,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,2,base,UNSAT,17.11917431699112,16.923789000000014,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,2,new,UNSAT,17.171556293033063,16.949522999999985,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,3,new,UNSAT,13.703084375010803,13.529207,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,3,base,UNSAT,12.900848239078186,12.712749000000002,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,4,base,UNSAT,11.774214692064561,11.610317000000009,0,0,0
+2019/goel/industry/cal191/cal191.aig,6,4,new,UNSAT,12.387327244039625,12.20496,0,0,0

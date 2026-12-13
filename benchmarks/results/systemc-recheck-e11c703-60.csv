@@ -1,0 +1,7 @@
+model,cpu,trial,variant,result,seconds,cpu_s,num_mic,num_down,num_solve
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,12,0,base,UNSAT,20.89463277696632,20.684376,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,12,0,new,UNSAT,28.09429416700732,27.803296999999993,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,12,1,new,UNSAT,31.94641810900066,24.123352000000004,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,12,1,base,UNSAT,32.208468711934984,17.879468000000003,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,12,2,base,UNSAT,13.343882541987114,13.226783999999995,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,12,2,new,UNSAT,12.95429006894119,12.851060000000004,0,0,0
