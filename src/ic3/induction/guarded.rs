@@ -113,20 +113,90 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
     prove_at(ts, depth, &pairs, stop).then_some(k)
 }
 
+// Restrict the fixed-depth query to gates feeding a comparison, the
+// complete bad predicate, an initial clause or any prefix constraint.
+// Removing other clauses can only weaken this UNSAT query.
 fn prove_at(ts: &Transys, depth: usize, pairs: &[(Lit, Lit)], stop: impl Fn() -> bool) -> bool {
     let mut u = TransysUnroll::new(ts);
     u.unroll_to(depth);
-    let mut s = cadical::CaDiCaL::new();
-    ts.load_init(&mut s);
-    for j in 0..=depth {
+    let id = |l: Lit| usize::from(l.var());
+    let mut needed = vec![false; usize::from(u.max_var) + 1];
+    needed[0] = true;
+    let init = ts.inits();
+    for clause in &init {
+        for &l in clause {
+            needed[id(l)] = true;
+        }
+    }
+    let bad = u.lit_next(ts.bad[0], depth);
+    needed[id(bad)] = true;
+    for &(a, b) in pairs {
+        needed[id(u.lit_next(a, depth))] = true;
+        needed[id(u.lit_next(b, depth))] = true;
+    }
+    // Work backwards through the unrolling. A latch already maps to
+    // its previous driver, including when its polarity has changed.
+    for k in (0..=depth).rev() {
         if stop() {
             return false;
         }
-        u.load_trans(&mut s, j, true);
+        for l in ts.constraint() {
+            needed[id(u.lit_next(l, k))] = true;
+        }
+        for (v, _) in ts.rel.iter().rev() {
+            if needed[id(u.lit_next(v.lit(), k))] {
+                for &d in ts.rel.dep(v) {
+                    needed[id(u.lit_next(d.lit(), k))] = true;
+                }
+            }
+        }
     }
-    s.add_clause(&[u.lit_next(ts.bad[0], depth)]);
+    // Keep the original variable order among the surviving gates.
+    let mut s = cadical::CaDiCaL::new();
+    let map: Vec<_> = needed
+        .iter()
+        .map(|&use_it| use_it.then(|| s.new_var().lit()))
+        .collect();
+    s.add_clause(&[Lit::TRUE]);
+    let remap = |x: Lit| {
+        map[id(x)]
+            .expect("unmarked comparison fanin")
+            .not_if(!x.polarity())
+    };
+    log::debug!(
+        "guarded window reduced from {} to {} variables",
+        needed.len(),
+        s.num_var()
+    );
+    let mut clause = vec![];
+    for k in 0..=depth {
+        if stop() {
+            return false;
+        }
+        for (v, cs) in ts.rel.iter().skip(1) {
+            if !needed[id(u.lit_next(v.lit(), k))] {
+                continue;
+            }
+            for c in cs {
+                clause.clear();
+                clause.extend(c.iter().map(|&l| remap(u.lit_next(l, k))));
+                s.add_clause(&clause);
+            }
+        }
+    }
+    for k in 0..=depth {
+        for c in ts.constraint() {
+            s.add_clause(&[remap(u.lit_next(c, k))]);
+        }
+    }
+    for c in init {
+        clause.clear();
+        clause.extend(c.iter().copied().map(remap));
+        s.add_clause(&clause);
+    }
+    s.add_clause(&[remap(bad)]);
     for &(x, y) in pairs {
-        let (a, b) = (u.lit_next(x, depth), u.lit_next(y, depth));
+        let (a, b) = (remap(u.lit_next(x, depth)), remap(u.lit_next(y, depth)));
         for test in [[!a, b], [a, !b]] {
             if stop() || s.solve_limited(&test, 120000) != Some(false) {
                 return false;
@@ -161,6 +231,30 @@ mod tests {
         assert_eq!(window(&ts, !g, || false), None);
         ts.next.insert(lo, !lo.lit());
         assert_eq!(window(&ts, g, || false), None);
+    }
+
+    #[test]
+    fn retain_symbolic_initial_values_and_prefix_constraints() {
+        let mut ts = Transys::new();
+        let a = ts.new_var();
+        let b = ts.new_var();
+        ts.add_input(a);
+        ts.add_input(b);
+        let x = ts.new_var();
+        let y = ts.new_var();
+        let both = ts.rel.new_and([a.lit(), b.lit()]);
+        let either = ts.rel.new_or([a.lit(), b.lit()]);
+        ts.add_latch(x, Some(!both), !x.lit());
+        ts.add_latch(y, Some(Lit::FALSE), !either);
+        ts.constraint.push(!either);
+        // The first latch starts high and toggles. The second samples
+        // the previous input, which is forced low in that frame.
+        ts.bad.push(ts.rel.new_or([x.lit(), !y.lit()]));
+        let pairs = [(x.lit(), !y.lit())];
+        assert!(prove_at(&ts, 1, &pairs, || false));
+        assert!(!prove_at(&ts, 2, &pairs, || false));
+        ts.constraint.clear();
+        assert!(!prove_at(&ts, 1, &pairs, || false));
     }
 
     #[test]
