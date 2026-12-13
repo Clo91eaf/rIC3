@@ -2,7 +2,6 @@ use super::{
     DagCnfSolver,
     cdb::{CREF_NONE, CRef, Clause},
 };
-use giputils::gvec::Gvec;
 use logicrs::{Lbool, Lit, LitMap, Var};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -18,32 +17,94 @@ impl Watcher {
     }
 }
 
+/// Each literal owns a segment in a shared watch array. Offsets survive
+/// reallocations while propagation grows a different list. Within each
+/// segment we preserve the original append and swap-remove order.
+#[derive(Default, Clone, Copy)]
+struct List {
+    start: u32,
+    len: u32,
+    capacity: u32,
+}
+
 #[derive(Default, Clone)]
 pub struct Watchers {
-    pub wtrs: LitMap<Gvec<Watcher>>,
+    lists: LitMap<List>,
+    pool: Vec<Watcher>,
+    // Free segments by log2(capacity). An empty list initially owns no space.
+    free: [Vec<u32>; 32],
 }
 
 impl Watchers {
     #[inline]
     pub fn extend_to(&mut self, var: Var) {
-        self.wtrs.extend_to(var)
+        self.lists.extend_to(var)
+    }
+
+    #[inline]
+    fn push(&mut self, key: Lit, watcher: Watcher) {
+        if self.lists[key].len == self.lists[key].capacity {
+            self.grow(key);
+        }
+        let list = &mut self.lists[key];
+        self.pool[(list.start + list.len) as usize] = watcher;
+        list.len += 1;
+    }
+
+    #[cold]
+    fn grow(&mut self, key: Lit) {
+        let list = &mut self.lists[key];
+        let capacity = list.capacity.max(1).checked_mul(2).unwrap();
+        let bucket = capacity.trailing_zeros() as usize;
+        let start = self.free[bucket].pop().unwrap_or_else(|| {
+            let start = u32::try_from(self.pool.len()).unwrap();
+            self.pool.resize(
+                start.checked_add(capacity).unwrap() as usize,
+                Watcher::default(),
+            );
+            start
+        });
+        if list.capacity != 0 {
+            self.pool.copy_within(
+                list.start as usize..(list.start + list.len) as usize,
+                start as usize,
+            );
+            self.free[bucket - 1].push(list.start);
+        }
+        list.start = start;
+        list.capacity = capacity;
     }
 
     #[inline]
     pub fn attach(&mut self, cref: CRef, cls: Clause) {
-        self.wtrs[!cls[0]].push(Watcher::new(cref, cls[1]));
-        self.wtrs[!cls[1]].push(Watcher::new(cref, cls[0]));
+        self.push(!cls[0], Watcher::new(cref, cls[1]));
+        self.push(!cls[1], Watcher::new(cref, cls[0]));
     }
 
     #[inline]
+    fn swap_remove(&mut self, key: Lit, index: u32) {
+        let list = &mut self.lists[key];
+        debug_assert!((list.start..list.start + list.len).contains(&index));
+        list.len -= 1;
+        self.pool[index as usize] = self.pool[(list.start + list.len) as usize];
+    }
+
     pub fn detach(&mut self, cref: CRef, cls: Clause) {
-        for l in 0..2 {
-            let l = cls[l];
-            for i in (0..self.wtrs[!l].len()).rev() {
-                if self.wtrs[!l][i].clause == cref {
-                    self.wtrs[!l].swap_remove(i);
+        for key in [!cls[0], !cls[1]] {
+            let list = self.lists[key];
+            for i in (list.start..list.start + list.len).rev() {
+                if self.pool[i as usize].clause == cref {
+                    self.swap_remove(key, i);
                     break;
                 }
+            }
+        }
+    }
+
+    pub fn relocate(&mut self, mut relocate: impl FnMut(CRef) -> CRef) {
+        for list in self.lists.iter() {
+            for w in &mut self.pool[list.start as usize..(list.start + list.len) as usize] {
+                w.clause = relocate(w.clause);
             }
         }
     }
@@ -63,107 +124,30 @@ impl DagCnfSolver {
     }
 
     #[inline]
-    fn propagate_full(&mut self) -> CRef {
+    fn propagate_inner<const LOCAL: bool>(&mut self) -> CRef {
         while self.propagated < self.trail.len() as u32 {
             let p = self.trail[self.propagated];
             self.propagated += 1;
-            let mut w = 0;
-            let wtrs_p_vec = &mut self.watchers.wtrs[p] as *mut Gvec<Watcher>;
-            let wtrs_p_dat = unsafe { (*wtrs_p_vec).as_mut_ptr() };
-            let mut wtrs_p_len = unsafe { (*wtrs_p_vec).len() };
-            'next_cls: while w < wtrs_p_len {
-                let blocker = unsafe { (*wtrs_p_dat.add(w)).blocker };
+            let list = self.watchers.lists[p];
+            let mut w = list.start;
+            let mut end = w + list.len;
+            'next_cls: while w < end {
+                let Watcher {
+                    clause: cid,
+                    blocker,
+                } = self.watchers.pool[w as usize];
                 let v = self.value.v(blocker);
-                if v == Lbool::TRUE {
+                if v == Lbool::TRUE || (LOCAL && !self.domain.has(blocker.var())) {
                     w += 1;
                     continue;
                 }
-                let cid = unsafe { (*wtrs_p_dat.add(w)).clause };
                 // For an original binary clause, the blocker is always
                 // the only other literal. Avoid fetching the clause body
                 // and orient the reason lazily during conflict analysis.
                 if cid.binary() {
                     if v.is_false() {
                         self.orient_conflict(cid, p);
-                        unsafe {
-                            (*wtrs_p_vec).set_len(wtrs_p_len);
-                        }
-                        return cid;
-                    }
-                    self.assign(blocker, cid);
-                    w += 1;
-                    continue;
-                }
-                let mut cref = self.cdb.get(cid);
-                if cref[0] == !p {
-                    cref.swap(0, 1);
-                }
-                let cref0 = cref[0];
-                if cref0 != blocker && self.value.v(cref[0]) == Lbool::TRUE {
-                    unsafe {
-                        (*wtrs_p_dat.add(w)).blocker = cref0;
-                    }
-                    w += 1;
-                    continue;
-                }
-                let cref_len = cref.len();
-                for i in 2..cref_len {
-                    let lit = cref[i];
-                    if !self.value.v(lit).is_false() {
-                        cref.swap(1, i);
-                        wtrs_p_len -= 1;
-                        unsafe {
-                            *wtrs_p_dat.add(w) = *wtrs_p_dat.add(wtrs_p_len);
-                        }
-                        self.watchers.wtrs[!cref[1]].push(Watcher::new(cid, cref0));
-                        continue 'next_cls;
-                    }
-                }
-                unsafe {
-                    (*wtrs_p_dat.add(w)).blocker = cref0;
-                }
-                if self.value.v(cref0).is_false() {
-                    unsafe {
-                        (*wtrs_p_vec).set_len(wtrs_p_len);
-                    }
-                    return cid;
-                }
-                self.assign(cref0, cid);
-                w += 1;
-            }
-            unsafe {
-                (*wtrs_p_vec).set_len(wtrs_p_len);
-            }
-        }
-        CREF_NONE
-    }
-
-    #[inline]
-    fn propagate_domain(&mut self) -> CRef {
-        while self.propagated < self.trail.len() as u32 {
-            let p = self.trail[self.propagated];
-            self.propagated += 1;
-            let mut w = 0;
-            let wtrs_p_vec = &mut self.watchers.wtrs[p] as *mut Gvec<Watcher>;
-            let wtrs_p_dat = unsafe { (*wtrs_p_vec).as_mut_ptr() };
-            let mut wtrs_p_len = unsafe { (*wtrs_p_vec).len() };
-            'next_cls: while w < wtrs_p_len {
-                let blocker = unsafe { (*wtrs_p_dat.add(w)).blocker };
-                let v = self.value.v(blocker);
-                if v == Lbool::TRUE || !self.domain.has(blocker.var()) {
-                    w += 1;
-                    continue;
-                }
-                let cid = unsafe { (*wtrs_p_dat.add(w)).clause };
-                // For an original binary clause, the blocker is always
-                // the only other literal. Avoid fetching the clause body
-                // and orient the reason lazily during conflict analysis.
-                if cid.binary() {
-                    if v.is_false() {
-                        self.orient_conflict(cid, p);
-                        unsafe {
-                            (*wtrs_p_vec).set_len(wtrs_p_len);
-                        }
+                        self.watchers.lists[p].len = end - list.start;
                         return cid;
                     }
                     self.assign(blocker, cid);
@@ -177,10 +161,8 @@ impl DagCnfSolver {
                 let cref0 = cref[0];
                 if cref0 != blocker {
                     let v = self.value.v(cref0);
-                    if v == Lbool::TRUE || !self.domain.has(cref0.var()) {
-                        unsafe {
-                            (*wtrs_p_dat.add(w)).blocker = cref0;
-                        }
+                    if v == Lbool::TRUE || (LOCAL && !self.domain.has(cref0.var())) {
+                        self.watchers.pool[w as usize].blocker = cref0;
                         w += 1;
                         continue;
                     }
@@ -190,29 +172,22 @@ impl DagCnfSolver {
                     let lit = cref[i];
                     if !self.value.v(lit).is_false() {
                         cref.swap(1, i);
-                        wtrs_p_len -= 1;
-                        unsafe {
-                            *wtrs_p_dat.add(w) = *wtrs_p_dat.add(wtrs_p_len);
-                        }
-                        self.watchers.wtrs[!cref[1]].push(Watcher::new(cid, cref0));
+                        end -= 1;
+                        self.watchers.pool[w as usize] = self.watchers.pool[end as usize];
+                        debug_assert_ne!(!cref[1], p);
+                        self.watchers.push(!cref[1], Watcher::new(cid, cref0));
                         continue 'next_cls;
                     }
                 }
-                unsafe {
-                    (*wtrs_p_dat.add(w)).blocker = cref0;
-                }
+                self.watchers.pool[w as usize].blocker = cref0;
                 if self.value.v(cref0).is_false() {
-                    unsafe {
-                        (*wtrs_p_vec).set_len(wtrs_p_len);
-                    }
+                    self.watchers.lists[p].len = end - list.start;
                     return cid;
                 }
                 self.assign(cref0, cid);
                 w += 1;
             }
-            unsafe {
-                (*wtrs_p_vec).set_len(wtrs_p_len);
-            }
+            self.watchers.lists[p].len = end - list.start;
         }
         CREF_NONE
     }
@@ -220,9 +195,9 @@ impl DagCnfSolver {
     #[inline]
     pub(super) fn propagate(&mut self) -> CRef {
         if self.highest_level() == 0 {
-            self.propagate_full()
+            self.propagate_inner::<false>()
         } else {
-            self.propagate_domain()
+            self.propagate_inner::<true>()
         }
     }
 
@@ -237,10 +212,10 @@ impl DagCnfSolver {
             _ => return true,
         };
         self.value.set_none(var);
-        let mut w = 0;
-        'next_cls: while w < self.watchers.wtrs[!l].len() {
-            let watchers = &mut self.watchers.wtrs[!l];
-            let cid = watchers[w].clause;
+        let list = self.watchers.lists[!l];
+        let mut w = list.start;
+        'next_cls: while w < list.start + self.watchers.lists[!l].len {
+            let cid = self.watchers.pool[w as usize].clause;
             let mut cref = self.cdb.get(cid);
             if cref[0] == l {
                 cref.swap(0, 1);
@@ -249,7 +224,7 @@ impl DagCnfSolver {
             let new_watcher = Watcher::new(cid, cref[0]);
             let v = self.value.v(cref[0]);
             if v == Lbool::TRUE || (v != Lbool::FALSE && !self.domain.has(cref[0].var())) {
-                watchers[w].blocker = cref[0];
+                self.watchers.pool[w as usize].blocker = cref[0];
                 w += 1;
                 continue;
             }
@@ -258,8 +233,8 @@ impl DagCnfSolver {
                 let v = self.value.v(lit);
                 if v.is_true() || (v.is_none() && !self.domain.has(lit.var())) {
                     cref.swap(1, i);
-                    watchers.swap_remove(w);
-                    self.watchers.wtrs[!cref[1]].push(new_watcher);
+                    self.watchers.swap_remove(!l, w);
+                    self.watchers.push(!cref[1], new_watcher);
                     continue 'next_cls;
                 }
             }
@@ -272,8 +247,43 @@ impl DagCnfSolver {
 
 #[cfg(test)]
 mod tests {
+    use super::{CRef, Watcher, Watchers};
     use crate::gipsat::DagCnfSolver;
     use logicrs::{DagCnf, Lit, LitVec, satif::Satif};
+
+    #[test]
+    fn watch_segments_are_reused_and_only_live_entries_are_relocated() {
+        let mut dc = DagCnf::default();
+        let a = dc.new_var().lit();
+        let b = dc.new_var().lit();
+        let mut watches = Watchers::default();
+        watches.extend_to(b.var());
+        for i in 0..2 {
+            watches.push(a, Watcher::new(CRef::from(i), b));
+        }
+        let old_start = watches.lists[a].start;
+        watches.push(a, Watcher::new(CRef::from(2), !b));
+        watches.push(!a, Watcher::new(CRef::from(3), !b));
+        assert_eq!(watches.lists[!a].start, old_start);
+        watches.swap_remove(a, watches.lists[a].start);
+        for i in 4..100 {
+            watches.push(b, Watcher::new(CRef::from(i), a));
+        }
+        let mut seen = Vec::new();
+        watches.relocate(|id| {
+            seen.push(id);
+            CRef::from(100 + seen.len())
+        });
+        assert_eq!(seen.len(), 99);
+        assert!(!seen.contains(&CRef::from(0)));
+        for i in 1..100 {
+            assert!(seen.contains(&CRef::from(i)));
+        }
+        let first = watches.lists[a].start as usize;
+        assert_eq!(watches.pool[first].blocker, !b);
+        assert_eq!(watches.pool[first + 1].blocker, b);
+        assert_eq!(watches.pool[old_start as usize].blocker, !b);
+    }
 
     #[test]
     fn temporary_conflict_does_not_skip_the_next_root_unit() {
