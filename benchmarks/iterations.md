@@ -2158,3 +2158,23 @@ the sum of medians went from 297.88 to 295.43 seconds and the sum of
 means from 299.52 to 294.51 seconds. Three medians increased, most on
 ILA_Piccolo_LUI_sanity (13.83 to 14.85 seconds). These diagnostics do
 not replace the four timeouts at the original higher concurrency.
+
+### VSIDS heap updates in dbaacf9
+
+The [full comparison](results/all-dbaacf9-60.csv) retained the 159
+baseline solves and added 141. Total time fell from 11365.25 to
+3225.83 seconds (3.52×). Speedups were 18.63× on the 126 original
+cases, 3.33× outside that set and 2.41× on the 106 hard cases (76
+solves). The [108 counterexamples and 192 proofs](results/certificates-dbaacf9.csv)
+passed validation. All 299 certificates shared with 617e35c had the
+same hashes. Five additional witnesses also passed validation.
+
+p144 finished in 28.17 seconds while xepic_a17-p0 timed out.
+[Three diagnostic trials](results/history-recheck-dbaacf9-60.csv)
+solved the latter with both 617e35c and dbaacf9, with medians of
+38.95 and 36.25 seconds. Disabling adaptive search timed out each time.
+Of [11 cases slower than the baseline](results/recheck-all-dbaacf9-60.csv),
+nine remained slower by median with a total increase of 0.043 seconds.
+The largest increase among the [seven transfer cases](results/bridge-recheck-dbaacf9-60.csv)
+was 0.25 seconds on level_10 relative to 617e35c. The heap change did
+not produce a clear improvement in overall runtime.
