@@ -84,6 +84,19 @@ gzip -dc benchmarks/witnesses/level_48.cex.gz > "$tmp/level_48.cex"
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_48.cex"
 ```
 
+## Level 66
+
+The [level 66 witness](level_66.cex.gz) reaches property 0 at depth 5,702.
+A backward search first opened a path to the bridge and then transferred
+11 set bits. On the receiving side the search met a forward path before
+its first crossing. Certifaiger replayed the complete trace after decompression.
+
+```sh
+model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_66.aig"
+gzip -dc benchmarks/witnesses/level_66.cex.gz > "$tmp/level_66.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_66.cex"
+```
+
 ## Level 73
 
 The published table has no definitive answer for `level_73` either.

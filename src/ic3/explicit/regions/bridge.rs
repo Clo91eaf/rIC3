@@ -2,12 +2,13 @@
 //! across it in one direction only. Both searches run backwards. They
 //! ignore guards outside their own side, so the schedules must be joined
 //! using the full moves before the ordinary concrete trace check.
+mod route;
 use super::super::{bits, projection};
 use super::{Costs, Encoding, INF, Move, Side, State, flood};
 use giputils::hash::GHashMap;
 use std::collections::{VecDeque, hash_map::Entry};
 
-fn partition(enc: &Encoding, start: u128, goal: u128) -> Option<u128> {
+fn partition(enc: &Encoding, start: u128, goal: u128, sparse: bool) -> Option<u128> {
     let mut neighbors = vec![0u128; enc.data.len()];
     for a in enc.forward.iter().flatten() {
         for i in bits(a.flip) {
@@ -37,9 +38,7 @@ fn partition(enc: &Encoding, start: u128, goal: u128) -> Option<u128> {
             }
             let count = (start & side).count_ones();
             let room = enc.data.len() as u32 - side.count_ones();
-            // Reserve this extra search for a dense destination and
-            // substantial traffic on the bridge.
-            if count < 4 || count < most || goal.count_ones() * 4 < room * 3 {
+            if count < 4 || count < most || sparse != (goal.count_ones() * 4 < room * 3) {
                 continue;
             }
             if count > most {
@@ -52,7 +51,12 @@ fn partition(enc: &Encoding, start: u128, goal: u128) -> Option<u128> {
     // Consecutive bridges may describe the same transfer. Prefer a
     // central cut so both projections keep part of the connecting path.
     cuts.sort_by_key(|s| s.count_ones());
-    cuts.get(cuts.len() / 2).copied()
+    if sparse {
+        // Retain one segment on the receiving side for the first transfer.
+        cuts.get(cuts.len().saturating_sub(2)).copied()
+    } else {
+        cuts.get(cuts.len() / 2).copied()
+    }
 }
 
 // Retain internal moves and one direction across the bridge. A transfer
@@ -84,6 +88,7 @@ fn schedule(
     start: State,
     goals: &[State],
     mask: u128,
+    sparse: bool,
     stop: &impl Fn() -> bool,
 ) -> Option<Vec<u128>> {
     // If every set bit must cross the bridge, first explore rearrangements
@@ -95,7 +100,7 @@ fn schedule(
     let origin = if transfer_all {
         const LIMIT: usize = 15_000;
         front.nodes.push((start, 0));
-        index.insert(start.1, 0);
+        index.insert(start.1, vec![0]);
         let mut moves = Vec::new();
         for id in 0..LIMIT {
             if stop() || front.nodes.len() > 150_000 {
@@ -110,7 +115,7 @@ fn schedule(
                 if next.1 & !mask == 0
                     && let Entry::Vacant(slot) = index.entry(next.1)
                 {
-                    slot.insert(front.nodes.len());
+                    slot.insert(vec![front.nodes.len()]);
                     front.nodes.push((next, id));
                 }
             }
@@ -128,7 +133,20 @@ fn schedule(
         return None;
     }
     let boundary = boundary.trailing_zeros() as usize;
-    let tables = if remove || transfer_all {
+    let route = if sparse && remove {
+        let route = route::Route::new(&actions, &dist[boundary], init, end);
+        // Only pay for this search if the first sampled control region
+        // has no unobstructed path to a transfer.
+        if route.blocked((goals[0].0, init)) == 0 {
+            return None;
+        }
+        let paths = restrict(&enc.forward, mask, false).0;
+        route::prefix(&mut front, &mut index, &paths, (start.0, end), stop)?;
+        Some(route)
+    } else {
+        None
+    };
+    let tables = if route.is_none() && (remove || transfer_all) {
         let (opposite, _) = restrict(&enc.forward, mask, !remove);
         projection::tables(enc, &opposite, (origin.0, end), stop)?
     } else {
@@ -165,10 +183,13 @@ fn schedule(
         side.open.push((0, 0, id));
         side.nodes.push(((i, init), id));
         side.matching.push(costs.build(padded(init)));
+        if route.is_some() {
+            break;
+        }
     }
     let mut next = Vec::new();
     let mut moves = Vec::new();
-    let mut random = 21u64;
+    let mut random = if sparse { 13u64 } else { 21u64 };
     for _ in 0..65000 {
         if stop() || side.nodes.len() > 400000 {
             return None;
@@ -189,8 +210,8 @@ fn schedule(
             }
             moves.clear();
             let region = flood((j, x), &actions, &mut moves);
-            if let Some(&k) = index.get(&x) {
-                if region.has(front.nodes[k].0.0) {
+            if let Some(ids) = index.get(&x) {
+                if let Some(&k) = ids.iter().find(|&&k| region.has(front.nodes[k].0.0)) {
                     let mut masks = front.masks(k);
                     masks.reverse();
                     masks.extend(side.masks(id));
@@ -224,7 +245,11 @@ fn schedule(
             } else {
                 -5 * remaining - 8 * diff - 10 * m.cost
             };
-            let key = -12 * projected + priority + moves.len() as i32 + (random % 32) as i32;
+            let key = if let Some(route) = &route {
+                route.score((j, x), region, &moves, m.cost, random)
+            } else {
+                -12 * projected + priority + moves.len() as i32 + (random % 32) as i32
+            };
             side.open.push((key, neg - 1, side.nodes.len()));
             side.nodes.push(((j, x), id));
             side.matching.push(m);
@@ -295,10 +320,15 @@ pub(super) fn search(
     dist: &[Vec<i32>],
     stop: &impl Fn() -> bool,
 ) -> Option<Vec<State>> {
-    let mask = partition(enc, start.1, goals.first()?.1)?;
+    let goal = goals.first()?.1;
+    let (mask, sparse) = if let Some(mask) = partition(enc, start.1, goal, false) {
+        (mask, false)
+    } else {
+        (partition(enc, start.1, goal, true)?, true)
+    };
     let all = u128::MAX >> (128 - enc.data.len());
-    let right = schedule(enc, dist, start, goals, all & !mask, stop)?;
-    let left = schedule(enc, dist, start, goals, mask, stop)?;
+    let right = schedule(enc, dist, start, goals, all & !mask, sparse, stop)?;
+    let left = schedule(enc, dist, start, goals, mask, sparse, stop)?;
     join(enc, start, goals, mask, &left, &right, stop)
 }
 
@@ -339,7 +369,7 @@ mod tests {
         }
         let start = (0, 15);
         let goals = [(0, 240)];
-        assert_eq!(partition(&enc, 15, 240), Some(15));
+        assert_eq!(partition(&enc, 15, 240, false), Some(15));
         let dist = super::super::distances(&enc);
         let path = search(&enc, start, &goals, &dist, &|| false).unwrap();
         assert_eq!(path.first(), Some(&start));
@@ -352,7 +382,7 @@ mod tests {
         }
         assert!(search(&enc, start, &goals, &dist, &|| true).is_none());
         edge(&mut enc, 0, 0, 1, 128);
-        assert_eq!(partition(&enc, 15, 240), None);
+        assert_eq!(partition(&enc, 15, 240, false), None);
     }
 
     #[test]
@@ -362,9 +392,9 @@ mod tests {
             edge(&mut enc, 0, 0, 1 << i, 2 << i);
         }
         let dist = super::super::distances(&enc);
-        let masks = schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, &|| false);
+        let masks = schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, false, &|| false);
         assert_eq!(masks.unwrap(), [1, 2, 4, 0]);
-        assert!(schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, &|| true).is_none());
+        assert!(schedule(&enc, &dist, (0, 1), &[(0, 8)], 7, false, &|| true).is_none());
     }
 
     #[test]
