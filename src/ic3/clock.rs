@@ -10,6 +10,8 @@ use crate::{
 use cadical::CaDiCaL;
 use logicrs::{Lit, LitVec, LitVvec, Var, VarLMap, VarSymbols, VarVMap, satif::Satif};
 
+mod fifo;
+
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(super) enum Schedule {
     #[default]

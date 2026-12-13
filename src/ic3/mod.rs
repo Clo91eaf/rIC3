@@ -701,6 +701,9 @@ impl Engine for IC3 {
             }
         }
         self.extend();
+        if self.queue_proof() {
+            return self.finish_with_result(McResult::UNSAT);
+        }
         if self.clock_search == clock::Schedule::BeforeBlocking
             && let Some(result) = self.try_clock()
         {
