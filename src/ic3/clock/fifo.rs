@@ -13,6 +13,7 @@ use aig::Aig;
 use logicrs::{Lit, LitVec, LitVvec, Var, satif::Satif};
 
 mod recognize;
+mod sequence;
 use recognize::recognize;
 
 impl IC3 {
@@ -20,17 +21,19 @@ impl IC3 {
         if self.clock_search == Schedule::Disabled || !self.cfg.adaptive || self.is_interrupted() {
             return false;
         }
-        let Some((ts, inv, size)) = prove(&self.ots, || self.is_interrupted()) else {
+        let Some((ts, inv, size, kind)) = prove(self) else {
             return false;
         };
         self.ots = ts;
         self.clock_invariant = Some(inv);
-        log::info!("IC3 verified a two-step queue invariant over {size} control states");
+        log::info!("IC3 verified a two-step queue invariant over {size} {kind}");
         true
     }
 }
 
-fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<(Transys, LitVvec, usize)> {
+fn prove(engine: &IC3) -> Option<(Transys, LitVvec, usize, &'static str)> {
+    let ts = &engine.ots;
+    let stop = || engine.is_interrupted();
     if ts.bad.len() != 1
         || ts.rel.num_var() > 80000
         || ts.input.len() < 4
@@ -51,7 +54,9 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<(Transys, LitVvec, usi
     let (mut d, f, _) = pair(&a, &quick);
     let enable = clock_gate(&d, &f)?;
     let coarse = active(&a, &mut d, &f, enable);
-    if !(7..=12).contains(&d.support(coarse.bad).len()) {
+    let width = d.support(coarse.bad).len();
+    let small = (7..=12).contains(&width);
+    if !small && (!(16..=1024).contains(&width) || sequence::counter(&d, &coarse).is_none()) {
         return None;
     }
     drop(d);
@@ -59,15 +64,21 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<(Transys, LitVvec, usi
     let (mut d, f, w) = pair(&a, &state);
     let enable = clock_gate(&d, &f)?;
     let on = active(&a, &mut d, &f, enable);
-    let mut model = recognize(&mut d, &on.next, on.bad, enable, &on.cons)?;
-    // Include the registered error flag that can persist through a stall.
-    let error = only(
-        d.support(f.bad)
-            .into_iter()
-            .filter(|&v| v < on.next.len() && on.next[v] == on.bad),
-    )?;
-    model.control.push(error);
-    let (root, size) = project(&mut d, &model, initial, &state, &f, &w, &stop)?;
+    let (root, size, kind) = if small {
+        let mut model = recognize(&mut d, &on.next, on.bad, enable, &on.cons)?;
+        // Include the registered error flag that can persist through a stall.
+        let error = only(
+            d.support(f.bad)
+                .into_iter()
+                .filter(|&v| v < on.next.len() && on.next[v] == on.bad),
+        )?;
+        model.control.push(error);
+        let (root, size) = project(&mut d, &model, initial, &state, &f, &w, &stop)?;
+        (root, size, "control states")
+    } else {
+        let (root, size) = sequence::prove(engine, &mut d, &on, &f, &w, enable, initial, &state)?;
+        (root, size, "projected clauses")
+    };
     let mut ts = ts.clone();
     let fixed = d.known(&state);
     let mut inv = d.and(root, fixed);
@@ -79,7 +90,7 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<(Transys, LitVvec, usi
     let pred = d.literal(&mut ts, inv)?;
     validate(&ts, &[LitVec::from(!phase), LitVec::from(!pred)], stop)?;
     let cube = LitVec::from_iter([phase, !pred]);
-    Some((ts, LitVvec::from_iter([cube]), size))
+    Some((ts, LitVvec::from_iter([cube]), size, kind))
 }
 
 // A gated clock typically drives the most successor multiplexers. Only

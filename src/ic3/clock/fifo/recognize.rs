@@ -13,7 +13,7 @@ impl Circuit {
             assign[v] = value(assign, a) & value(assign, b);
         }
     }
-    fn table(&self, out: Wire, x: &[usize]) -> Vec<bool> {
+    pub(super) fn table(&self, out: Wire, x: &[usize]) -> Vec<bool> {
         let nodes = self.cone([out]);
         let mut m = vec![0u64; self.gates.len()];
         let mut r = vec![];
@@ -35,7 +35,7 @@ fn array<const N: usize>(s: impl IntoIterator<Item = usize>) -> Option<[usize; N
 // Recognize a request AND a 4:1 multiplexer. The three real addresses
 // select valid latches, while the fourth uses an unconstrained input.
 // Resolve address bit significance from the pointer increment later.
-fn select(d: &Circuit, n: usize, bad: Wire) -> Option<([usize; 2], [usize; 3], usize)> {
+pub(super) fn select(d: &Circuit, n: usize, bad: Wire) -> Option<([usize; 2], [usize; 3], usize)> {
     let s = d.support(bad);
     if s.len() != 7 || s.iter().filter(|&&v| v <= n).count() != 5 {
         return None;
@@ -76,7 +76,12 @@ fn select(d: &Circuit, n: usize, bad: Wire) -> Option<([usize; 2], [usize; 3], u
     None
 }
 impl Circuit {
-    fn specialize(&mut self, roots: &[Wire], clear: &[usize], set: &[usize]) -> Vec<Wire> {
+    pub(super) fn specialize(
+        &mut self,
+        roots: &[Wire],
+        clear: &[usize],
+        set: &[usize],
+    ) -> Vec<Wire> {
         let mut m: Vec<_> = (0..self.gates.len()).map(Circuit::leaf).collect();
         for &v in clear {
             m[v] = 0
@@ -90,7 +95,7 @@ impl Circuit {
         }
         roots.iter().map(|&e| get(&m, e)).collect()
     }
-    fn first_bit(&mut self, next: &[Wire], ptr: &[usize; 2]) -> Option<usize> {
+    pub(super) fn first_bit(&mut self, next: &[Wire], ptr: &[usize; 2]) -> Option<usize> {
         let [a, b] = ptr.map(|j| next[j]);
         let v = self.specialize(&[a, b], ptr, &[]);
         match (v[0], v[1]) {
@@ -108,7 +113,19 @@ pub(super) fn recognize(
     cons: &[Wire],
 ) -> Option<Decoder> {
     let n = next.len() - 1;
-    let (mut wr, mut valid, request) = select(d, n, bad)?;
+    let (wr, valid, request) = select(d, n, bad)?;
+    decode(d, next, enable, cons, wr, valid, request)
+}
+pub(super) fn decode(
+    d: &mut Circuit,
+    next: &[Wire],
+    enable: Wire,
+    cons: &[Wire],
+    mut wr: [usize; 2],
+    mut valid: [usize; 3],
+    request: usize,
+) -> Option<Decoder> {
+    let n = next.len() - 1;
     let merged = |xs: &[usize]| d.distances(xs.iter().map(|&j| next[j]));
     let support = |xs: &[usize]| merged(xs).into_iter().map(|(v, _)| v).collect::<Set>();
     let request_count = only(
