@@ -348,6 +348,13 @@ impl IC3 {
         (self.cfg.inn && self.statistic.num_mic >= 512)
             || (matches!(self.retry, Some((_, super::Retry::InternalThenScorr)))
                 && ((self.statistic.num_mic >= 256 && self.level() >= 12)
+                    // If the prefix already took many generalizations,
+                    // switch at a fresh frame. Switching in the middle of
+                    // a burst can change which parent lemmas we prefer.
+                    || (self.ots.input.len() < 1024
+                        && self.level() >= 10
+                        && self.statistic.num_mic >= 512
+                        && self.statistic.num_down == self.down_at_extend)
                     || (self.ots.input.len() >= 1024
                         && self.statistic.num_mic >= 192
                         && self.level() >= 8)))
@@ -406,8 +413,18 @@ impl IC3 {
             inner.lift.keep_binary_order();
         }
         inner.set_ctrl(self.ctrl.clone());
-        if !matches!(inner.check()[0], McResult::UNSAT) {
-            return None;
+        match inner.check()[0] {
+            McResult::UNSAT => (),
+            McResult::SAT(_) => {
+                // The error may be in either half of the last pair.
+                // Return the first actual violation on the original system.
+                let trace = replay_pairs(ts, &fixed, &inner.cex())?;
+                let depth = trace.len() - 1;
+                self.simulated = Some(trace);
+                log::info!("IC3 replayed paired IC3 obligations at depth {depth}");
+                return Some(McResult::SAT(depth));
+            }
+            McResult::Unknown(_) => return None,
         }
         let mut cubes = inner.invariant();
         let extended = if internal {
@@ -441,6 +458,36 @@ impl IC3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paired_ic3_recovers_errors_in_either_half_of_a_later_pair() {
+        for depth in [2, 3] {
+            let mut ts = Transys::new();
+            let clock = ts.new_var();
+            ts.add_input(clock);
+            let data = ts.new_var();
+            ts.add_input(data);
+            let phase = ts.new_var();
+            ts.add_latch(phase, Some(Lit::FALSE), !phase.lit());
+            ts.constraint
+                .push(ts.rel.new_xnor(phase.lit(), clock.lit()));
+            let mut bit = data.lit();
+            for _ in 0..depth {
+                let v = ts.new_var();
+                ts.add_latch(v, Some(Lit::FALSE), bit);
+                bit = v.lit();
+            }
+            ts.bad
+                .push(ts.rel.new_and([bit, clock.lit().not_if(depth == 2)]));
+            let mut engine = IC3::new(IC3Config::default(), ts.clone(), VarSymbols::default());
+            engine.extend();
+            engine.clock_search = Schedule::BeforeBlocking;
+            assert_eq!(engine.try_clock(), Some(McResult::SAT(depth)));
+            let trace = engine.cex();
+            assert_eq!(trace.len(), depth + 1);
+            assert_eq!(trace.replay_complete(&ts, true), Some(0));
+        }
+    }
 
     #[test]
     fn replay_expands_fixed_and_free_inputs_and_checks_both_phases() {
