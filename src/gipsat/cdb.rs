@@ -371,7 +371,21 @@ impl DagCnfSolver {
             self.detach_clause(t);
         }
         if !self.value.v(self.constrain_act.lit()).is_none() {
-            self.trail.retain(|l| l.var() != self.constrain_act);
+            // A conflict under the activation assumption can leave its
+            // negation at the root. Keep the first unpropagated assignment
+            // aligned when removing that temporary unit.
+            // During initialization the placeholder is the constant,
+            // already valued but not yet present on the trail.
+            if let Some(index) = self
+                .trail
+                .iter()
+                .position(|l| l.var() == self.constrain_act)
+            {
+                self.trail.remove(index);
+                if index < self.propagated as usize {
+                    self.propagated -= 1;
+                }
+            }
             self.value.set_none(self.constrain_act);
         }
     }

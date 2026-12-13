@@ -273,7 +273,103 @@ impl DagCnfSolver {
 #[cfg(test)]
 mod tests {
     use crate::gipsat::DagCnfSolver;
-    use logicrs::{DagCnf, Lit, satif::Satif};
+    use logicrs::{DagCnf, Lit, LitVec, satif::Satif};
+
+    #[test]
+    fn temporary_conflict_does_not_skip_the_next_root_unit() {
+        let mut dc = DagCnf::default();
+        let [a, b] = std::array::from_fn(|_| dc.new_var().lit());
+        let mut s = DagCnfSolver::new(&dc);
+        s.add_clause(&[!a, b]);
+        // Arrange for the first query after the new unit to simplify
+        // permanent clauses. Dropping an unpropagated implication here
+        // used to make !b spuriously satisfiable in release builds.
+        for _ in 0..99 {
+            assert!(s.solve(&[a]));
+        }
+        assert!(!s.solve_with_constraint(&[], vec![LitVec::from(b), LitVec::from(!b)]));
+        s.add_clause(&[a]);
+        assert_eq!(s.assert_value(b), Some(true));
+        assert!(!s.solve(&[!b]));
+        assert!(s.solve(&[b]));
+    }
+
+    #[test]
+    fn removing_activation_preserves_pending_propagation() {
+        let mut dc = DagCnf::default();
+        let [a, b] = std::array::from_fn(|_| dc.new_var().lit());
+        for processed in [false, true] {
+            let mut s = DagCnfSolver::new(&dc);
+            s.add_clause(&[!a, b]);
+            s.assign(!s.constrain_act.lit(), super::CREF_NONE);
+            if processed {
+                assert_eq!(s.propagate(), super::CREF_NONE);
+            }
+            s.assign(a, super::CREF_NONE);
+            s.clean_temporary();
+            assert_eq!(s.propagate(), super::CREF_NONE);
+            assert_eq!(s.sat_value(b), Some(true));
+        }
+    }
+
+    #[test]
+    fn incremental_constraints_match_exhaustive_search_across_simplification() {
+        let mut dc = DagCnf::default();
+        let x: [Lit; 6] = std::array::from_fn(|_| dc.new_var().lit());
+        let mut seed = 17091021u32;
+        let mut pick = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            x[((seed >> 12) as usize) % x.len()].not_if(seed >> 31 != 0)
+        };
+        for trial in 0..48 {
+            let mut s = DagCnfSolver::new(&dc);
+            let mut permanent = Vec::new();
+            for i in 0..(trial % 13 + 1) {
+                let mut clause = vec![pick(), pick()];
+                if i % 2 == 0 {
+                    clause.push(pick());
+                }
+                s.add_clause(&clause);
+                permanent.push(clause);
+            }
+            for i in 0..140 {
+                if i % 37 == 31 || i == 100 {
+                    let clause = if i == 100 {
+                        vec![pick()]
+                    } else {
+                        vec![pick(), pick()]
+                    };
+                    s.add_clause(&clause);
+                    permanent.push(clause);
+                }
+                let mut temporary: Vec<LitVec> = (0..((i + trial) % 4))
+                    .map(|j| (0..1 + ((i + 2 * j) % 3)).map(|_| pick()).collect())
+                    .collect();
+                if i == 99 {
+                    temporary = vec![LitVec::from(x[0]), LitVec::from(!x[0])];
+                }
+                let assumptions: Vec<_> = (0..i % 3).map(|_| pick()).collect();
+                let sat = |assumptions: &[Lit]| {
+                    (0..64u32).any(|m| {
+                        let holds =
+                            |&l: &Lit| ((m >> (usize::from(l.var()) - 1)) & 1 == 1) == l.polarity();
+                        assumptions.iter().all(holds)
+                            && permanent.iter().all(|c| c.iter().any(holds))
+                            && temporary.iter().all(|c| c.iter().any(holds))
+                    })
+                };
+                let result = s.solve_with_constraint(&assumptions, temporary.clone());
+                assert_eq!(result, sat(&assumptions), "trial {trial}, round {i}");
+                if !result {
+                    let core: Vec<_> = assumptions
+                        .into_iter()
+                        .filter(|l| s.unsat_has(*l))
+                        .collect();
+                    assert!(!sat(&core), "trial {trial}, round {i}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn empty_assumptions_still_require_decisions() {
