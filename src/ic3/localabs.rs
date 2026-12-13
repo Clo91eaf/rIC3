@@ -20,7 +20,7 @@ const CONFLICT_BUDGET: i32 = 2_000;
 #[derive(Clone, Copy)]
 pub(super) enum ConeOrder {
     Backward,
-    Forward,
+    ForwardPolarized,
 }
 
 pub struct LocalAbs {
@@ -484,61 +484,98 @@ impl IC3 {
         let depth = unroll.num_unroll;
         solver.new_var_to(unroll.max_var);
         solver.add_clause(&[logicrs::Lit::TRUE]);
-        let mut needed = vec![ts.bad[0].var()];
-        let mut seen = vec![0; ts.rel.num_var()];
+        const NEGATIVE: u8 = 1;
+        const POSITIVE: u8 = 2;
+        const BOTH: u8 = NEGATIVE | POSITIVE;
+        let mut needed = vec![ts.bad[0]];
         let mut clause = Vec::new();
-        let mut load = |solver: &mut kissat::Kissat, v: Var, k| {
+        let mut load = |solver: &mut kissat::Kissat, v: Var, k, mask: u8| {
             for c in &ts.rel[v] {
+                // For a positive demand on v only implications from v
+                // to its definition are needed. Dual for negative demand.
+                // A shared gate demanded both ways keeps both directions.
+                if mask != BOTH && c.contains(&v.lit().not_if(mask == NEGATIVE)) {
+                    continue;
+                }
                 clause.clear();
                 clause.extend(c.iter().map(|&x| unroll.lit_next(x, k)));
                 solver.add_clause(&clause);
             }
         };
-        // In the forward order all constraints and the target are units
-        // before any gate definitions. Keep only gate IDs, not clauses.
-        let mut layers = match order {
-            ConeOrder::Backward => None,
-            ConeOrder::Forward => Some(vec![Vec::new(); depth + 1]),
-        };
+        // The forward trace search replays the input assignment on the
+        // original circuit. Store a two-bit polarity mask per gate and
+        // time step, then emit clauses in the same order as before.
+        let mut layers = Vec::new();
+        let mut seen = vec![0u8; ts.rel.num_var()];
         for k in (0..=depth).rev() {
             if stop() {
                 return None;
             }
             for l in ts.constraint() {
-                needed.push(l.var());
+                needed.push(l);
                 solver.add_clause(&[unroll.lit_next(l, k)]);
             }
             if k == depth {
                 solver.add_clause(&[unroll.lit_next(ts.bad[0], k)]);
             }
             let mut prev = vec![];
-            while let Some(v) = needed.pop() {
-                if std::mem::replace(&mut seen[usize::from(v)], k + 1) == k + 1 {
+            while let Some(lit) = needed.pop() {
+                let v = lit.var();
+                let mask = match order {
+                    ConeOrder::Backward => BOTH,
+                    ConeOrder::ForwardPolarized => {
+                        if lit.polarity() {
+                            POSITIVE
+                        } else {
+                            NEGATIVE
+                        }
+                    }
+                };
+                let used = &mut seen[usize::from(v)];
+                if *used & mask != 0 {
                     continue;
                 }
+                *used |= mask;
                 if let Some(n) = ts.next.get(&v) {
                     if k > 0 {
-                        prev.push(n.var());
+                        prev.push(n.not_if(!lit.polarity()));
                     }
                     continue;
                 }
-                needed.extend(ts.rel.dep(v));
-                if let Some(layers) = &mut layers {
-                    layers[k].push(v);
-                } else {
-                    load(solver, v, k);
+                match order {
+                    ConeOrder::Backward => {
+                        needed.extend(ts.rel.dep(v).iter().map(|d| d.lit()));
+                        load(solver, v, k, BOTH);
+                    }
+                    ConeOrder::ForwardPolarized => {
+                        // Propagate the signed demand through only the
+                        // clauses needed for this direction of the gate.
+                        for c in &ts.rel[v] {
+                            if !c.contains(&lit) {
+                                needed.extend(c.iter().copied().filter(|l| l.var() != v));
+                            }
+                        }
+                    }
                 }
+            }
+            if matches!(order, ConeOrder::ForwardPolarized) {
+                // Paired trace probes cap the product of depth and gate
+                // count. Dense masks also give us sorted gate IDs for free.
+                layers.push(seen);
+                seen = vec![0; ts.rel.num_var()];
+            } else {
+                seen.fill(0);
             }
             needed = prev;
         }
-        if let Some(layers) = layers {
-            for (k, mut layer) in layers.into_iter().enumerate() {
-                if stop() {
-                    return None;
-                }
-                layer.sort_unstable();
-                for v in layer {
-                    load(solver, v, k);
+        for (k, layer) in layers.into_iter().rev().enumerate() {
+            if stop() {
+                return None;
+            }
+            for (i, mask) in layer.into_iter().enumerate() {
+                let v = Var::new(i);
+                if mask != 0 && !ts.is_latch(v) {
+                    load(solver, v, k, mask);
                 }
             }
         }
@@ -689,11 +726,54 @@ fn forward_cone_loads_constraints_outside_the_target_frame() {
         }
         let mut u = TransysUnroll::new(&ts);
         u.unroll_to(2);
-        for order in [ConeOrder::Forward, ConeOrder::Backward] {
+        for order in [ConeOrder::ForwardPolarized, ConeOrder::Backward] {
             let mut solver = kissat::Kissat::new();
             ts.load_init(&mut solver);
             IC3::load_temporal_cone(&u, &mut solver, order, || false).unwrap();
             assert_eq!(solver.solve_bounded(100, || false), Some(!constrained));
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn polarized_cone_tracks_shared_gates_and_inverted_latch_edges() {
+    use logicrs::Lit;
+    for negated in [false, true] {
+        let mut ts = Transys::new();
+        let a = ts.new_var();
+        let b = ts.new_var();
+        let x = ts.new_var();
+        ts.add_input(a);
+        ts.add_input(b);
+        let gate = ts.rel.new_and([a.lit(), !b.lit()]);
+        ts.add_latch(x, Some(Lit::FALSE), !gate);
+        // A positive occurrence in the constraint and both polarities
+        // in the comparison. At time zero the latch edge inverts demand.
+        ts.constraint.push(ts.rel.new_or([gate, b.lit()]));
+        ts.bad.push(ts.rel.new_xnor(x.lit(), gate).not_if(negated));
+        let mut u = TransysUnroll::new(&ts);
+        u.unroll_to(1);
+        for assignment in 0usize..16 {
+            let mut solver = kissat::Kissat::new();
+            ts.load_init(&mut solver);
+            let bit = |n: usize| assignment & (1usize << n) != 0;
+            for k in 0..=1 {
+                for (index, input) in [a, b].into_iter().enumerate() {
+                    let value = bit(2 * k + index);
+                    solver.add_clause(&[u.lit_next(input.lit().not_if(!value), k)]);
+                }
+            }
+            IC3::load_temporal_cone(&u, &mut solver, ConeOrder::ForwardPolarized, || false)
+                .unwrap();
+            let g0 = bit(0) && !bit(1);
+            let g1 = bit(2) && !bit(3);
+            let expected = (g0 || bit(1)) && (g1 || bit(3)) && ((g0 != g1) ^ negated);
+            assert_eq!(
+                solver.solve_bounded(100, || false),
+                Some(expected),
+                "assignment={assignment} negated={negated}"
+            );
         }
     }
 }
