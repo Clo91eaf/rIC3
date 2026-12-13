@@ -108,6 +108,29 @@ fn paired(ts: &Transys, phase: Lit) -> Option<(Transys, VarLMap)> {
     Some((w, map))
 }
 
+// Specialize the inputs with both phases before relaxing the system.
+// A two-step constraint can pull a whole data bus into every lifted
+// predecessor, even for an unrelated control bit. When a minority of
+// second-step cones are large, keep just the small second-step cones.
+// They can still refer to both halves of the cycle. Both replay and
+// induction check the result against the original constraints.
+fn project_constraints(w: &mut Transys, per_step: usize) -> bool {
+    if per_step == 0 || w.constraint.len() != 2 * per_step {
+        return false;
+    }
+    let mut kept = LitVec::new();
+    for &c in &w.constraint[per_step..] {
+        if w.rel.fanins([c.var()].into_iter()).len() <= 64 {
+            kept.push(c);
+        }
+    }
+    if kept.len() == per_step || kept.len() * 2 <= per_step {
+        return false;
+    }
+    w.constraint = kept;
+    true
+}
+
 // Given two time steps per SAT frame, restore the original inputs with
 // their phase-specific constant values. An omitted latch or input is a
 // guess until the entire path has replayed on the original system.
@@ -439,12 +462,19 @@ impl IC3 {
     }
 
     pub(super) fn try_clock(&mut self) -> Option<McResult> {
-        if std::mem::take(&mut self.clock_search) == Schedule::Disabled || self.is_interrupted() {
+        if std::mem::take(&mut self.clock_search) == Schedule::Disabled {
+            return None;
+        }
+        self.check_clock(true)
+    }
+
+    fn check_clock(&mut self, allow_projection: bool) -> Option<McResult> {
+        if self.is_interrupted() {
             return None;
         }
         let ts = &self.ots;
         let phase = phase(ts)?;
-        let (w, fixed) = paired(ts, phase)?;
+        let (mut w, fixed) = paired(ts, phase)?;
         if self.cfg.adaptive
             && !self.cfg.inn
             && self.level() >= 8
@@ -466,6 +496,17 @@ impl IC3 {
         let internal = ts.input.len() >= 1024
             || (ts.latch.len() >= 65536 && ts.input.len() * 32 < ts.latch.len());
         let diversify = self.cfg.adaptive && !internal;
+        let projected = allow_projection
+            && !internal
+            && ts.input.len() * 32 >= ts.latch.len()
+            && project_constraints(&mut w, ts.constraint.len());
+        if projected {
+            log::info!(
+                "IC3 kept {} of {} clock constraints for paired search",
+                w.constraint.len(),
+                ts.constraint.len() * 2
+            );
+        }
         cfg.inn = internal;
         if internal {
             cfg.parent_lemma = self.internal_parent_bias();
@@ -488,7 +529,11 @@ impl IC3 {
                 inner.cfg.ctg_max = 2;
                 inner.cfg.ctg_limit = 2;
             } else {
-                inner.cfg.parent_lemma = self.paired_parent_bias();
+                // The projected predecessor may have lost many literals
+                // from the parent. Prefer retaining the shared ones if
+                // deletion was already successful on the original frames.
+                inner.cfg.parent_lemma = self.paired_parent_bias()
+                    || (projected && self.statistic.mic_drop.rate().is_some_and(|r| r >= 0.25));
             }
             inner.inf_solver.dcs.keep_binary_order = true;
             inner.lift.keep_binary_order();
@@ -499,7 +544,16 @@ impl IC3 {
             McResult::SAT(_) => {
                 // The error may be in either half of the last pair.
                 // Return the first actual violation on the original system.
-                let trace = replay_pairs(ts, &fixed, &inner.cex())?;
+                let Some(trace) = replay_pairs(ts, &fixed, &inner.cex()) else {
+                    if !projected {
+                        return None;
+                    }
+                    // A relaxed path may violate a dropped constraint.
+                    // Retry once with both phases under the same deadline.
+                    drop(inner);
+                    log::info!("IC3 restoring both phases of the clock constraints");
+                    return self.check_clock(false);
+                };
                 let depth = trace.len() - 1;
                 self.simulated = Some(trace);
                 log::info!("IC3 replayed paired IC3 obligations at depth {depth}");
@@ -604,6 +658,58 @@ mod tests {
         assert!(replay_pairs(&ts, &VarLMap::new(), &trace).is_none());
         assert!(paired_trace(&ts, &w, &fixed, 1, || true).is_none());
         assert!(paired_trace(&ts, &w, &fixed, 1, || false).is_some());
+    }
+
+    #[test]
+    fn projected_error_must_still_satisfy_the_original_bus_constraint() {
+        let mut ts = Transys::new();
+        let clock = ts.new_var();
+        ts.add_input(clock);
+        let toggle = ts.new_var();
+        ts.add_latch(toggle, Some(Lit::FALSE), !toggle.lit());
+        let mut bus = LitVec::new();
+        for _ in 0..64 {
+            let v = ts.new_var();
+            ts.add_input(v);
+            bus.push(v.lit());
+        }
+        let full = ts.rel.new_and(bus.iter().copied());
+        ts.constraint
+            .push(ts.rel.new_xnor(toggle.lit(), clock.lit()));
+        ts.constraint.push(ts.rel.new_or([bus[0], bus[1]]));
+        ts.constraint.push(!full);
+        ts.bad.push(full);
+        let (mut w, fixed) = paired(&ts, phase(&ts).unwrap()).unwrap();
+        let original = w.constraint.clone();
+        assert!(project_constraints(&mut w, 3));
+        assert_eq!(&w.constraint[..], &original[3..5]);
+        let mut s = CaDiCaL::new();
+        w.load_init(&mut s);
+        w.load_trans(&mut s, true);
+        assert!(s.solve(&[w.bad[0]]));
+        let mut trace = crate::BlCex::new();
+        trace.state.push(LitVec::new());
+        trace.input.push(bus);
+        assert!(replay_pairs(&ts, &fixed, &trace).is_none());
+        let mut engine = IC3::new(IC3Config::default(), ts.clone(), VarSymbols::default());
+        engine.extend();
+        engine.clock_search = Schedule::BeforeBlocking;
+        assert_eq!(engine.try_clock(), Some(McResult::UNSAT));
+        ts.constraint.pop();
+        assert!(replay_pairs(&ts, &fixed, &trace).is_some());
+    }
+
+    #[test]
+    fn uniform_or_mostly_wide_constraints_keep_both_phases() {
+        let mut w = Transys::new();
+        let inputs: Vec<_> = (0..64).map(|_| w.new_var().lit()).collect();
+        let wide = w.rel.new_and(inputs.iter().copied());
+        for pair in [[inputs[0], inputs[1]], [wide, inputs[1]], [wide, wide]] {
+            let original = LitVec::from([inputs[2], inputs[3], pair[0], pair[1]]);
+            w.constraint = original.clone();
+            assert!(!project_constraints(&mut w, 2));
+            assert_eq!(w.constraint, original);
+        }
     }
 
     #[test]
