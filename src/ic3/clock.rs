@@ -11,6 +11,7 @@ use cadical::CaDiCaL;
 use logicrs::{Lit, LitVec, LitVvec, Var, VarLMap, VarSymbols, VarVMap, satif::Satif};
 
 mod fifo;
+mod symbolic;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(super) enum Schedule {

@@ -701,7 +701,7 @@ impl Engine for IC3 {
             }
         }
         self.extend();
-        if self.queue_proof() {
+        if self.queue_proof() || self.constant_clock_proof() {
             return self.finish_with_result(McResult::UNSAT);
         }
         if self.clock_search == clock::Schedule::BeforeBlocking

@@ -13,17 +13,6 @@ impl Circuit {
             assign[v] = value(assign, a) & value(assign, b);
         }
     }
-    pub(super) fn cone(&self, roots: impl IntoIterator<Item = Wire>) -> Vec<usize> {
-        let mut mark = vec![false; self.gates.len()];
-        let mut stack: Vec<_> = roots.into_iter().map(index).collect();
-        while let Some(v) = stack.pop() {
-            if v > self.leaves && !mark[v] {
-                mark[v] = true;
-                stack.extend(self.gates[v].map(index));
-            }
-        }
-        (self.leaves + 1..mark.len()).filter(|&v| mark[v]).collect()
-    }
     fn table(&self, out: Wire, x: &[usize]) -> Vec<bool> {
         let nodes = self.cone([out]);
         let mut m = vec![0u64; self.gates.len()];

@@ -7,11 +7,10 @@
 //! All pattern matches, reset values and the projected fixed point are
 //! conjectures. Only the two-step check on the original system can prove
 //! the property. No input restrictions from the projection are exported.
-use super::{IC3, Schedule, phase, validate};
-use crate::transys::{Transys, TransysIf};
+use super::{IC3, Schedule, phase, symbolic::*, validate};
+use crate::transys::Transys;
 use aig::Aig;
 use logicrs::{Lit, LitVec, LitVvec, Var, satif::Satif};
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 mod recognize;
 use recognize::recognize;
@@ -48,7 +47,7 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<(Transys, LitVvec, usi
     let initial = stages.last()?;
     // Screen the two phases with three-valued simulation before tracking
     // correlations between unknown signals through structural hashing.
-    let quick = steady(&a, initial.clone(), true, &stop)?;
+    let quick = steady(&a, initial.clone(), Tracking::Ternary, &stop)?;
     let (mut d, f, _) = pair(&a, &quick);
     let enable = clock_gate(&d, &f)?;
     let coarse = active(&a, &mut d, &f, enable);
@@ -56,7 +55,7 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<(Transys, LitVvec, usi
         return None;
     }
     drop(d);
-    let state = steady(&a, initial.clone(), false, &stop)?;
+    let state = steady(&a, initial.clone(), Tracking::Symbolic, &stop)?;
     let (mut d, f, w) = pair(&a, &state);
     let enable = clock_gate(&d, &f)?;
     let on = active(&a, &mut d, &f, enable);
@@ -81,13 +80,6 @@ fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<(Transys, LitVvec, usi
     validate(&ts, &[LitVec::from(!phase), LitVec::from(!pred)], stop)?;
     let cube = LitVec::from_iter([phase, !pred]);
     Some((ts, LitVvec::from_iter([cube]), size))
-}
-
-fn pair(a: &Aig, state: &[Wire]) -> (Circuit, Step, Step) {
-    let mut d = Circuit::new(a.latchs.len() + 2 * a.inputs.len());
-    let f = advance(a, &mut d, state, 0);
-    let w = advance(a, &mut d, &f.next, 1);
-    (d, f, w)
 }
 
 // A gated clock typically drives the most successor multiplexers. Only
@@ -115,201 +107,6 @@ fn active(a: &Aig, d: &mut Circuit, f: &Step, enable: Wire) -> Step {
         }
     }
     advance(a, d, &first, 1)
-}
-type Wire = u32;
-fn index(l: Wire) -> usize {
-    (l / 2) as usize
-}
-fn get(m: &[Wire], l: Wire) -> Wire {
-    m[index(l)] ^ (l & 1)
-}
-fn edge(l: Lit) -> Wire {
-    *l.var() * 2 + u32::from(!l.polarity())
-}
-fn lit(l: Wire) -> Lit {
-    if l <= 1 {
-        return Lit::constant(l == 1);
-    }
-    Var::new(index(l)).lit().not_if(l & 1 == 1)
-}
-#[derive(Default)]
-struct Circuit {
-    coarse: bool,
-    gates: Vec<[Wire; 2]>,
-    unique: HashMap<[Wire; 2], Wire>,
-    leaves: usize,
-}
-impl Circuit {
-    fn and(&mut self, mut a: Wire, mut b: Wire) -> Wire {
-        if self.coarse && a > 1 && b > 1 {
-            return Wire::MAX;
-        }
-        loop {
-            if a < b {
-                std::mem::swap(&mut a, &mut b)
-            }
-            if b == 0 || a == b ^ 1 {
-                return 0;
-            }
-            if a == b || b == 1 {
-                return a;
-            }
-            if index(a) > self.leaves {
-                let [x, y] = self.gates[index(a)];
-                if a & 1 == 0 {
-                    if x == b || y == b {
-                        return a;
-                    }
-                    if x == b ^ 1 || y == b ^ 1 {
-                        return 0;
-                    }
-                } else if x == b ^ 1 || y == b ^ 1 {
-                    return b;
-                } else if x == b {
-                    a = y ^ 1;
-                    continue;
-                } else if y == b {
-                    a = x ^ 1;
-                    continue;
-                }
-            }
-            break;
-        }
-        *self.unique.entry([a, b]).or_insert_with(|| {
-            self.gates.push([a, b]);
-            2 * (self.gates.len() as u32 - 1)
-        })
-    }
-}
-type Set = BTreeSet<usize>;
-impl Circuit {
-    fn new(leaves: usize) -> Self {
-        Self {
-            leaves,
-            gates: vec![[0, 0]; leaves + 1],
-            ..Default::default()
-        }
-    }
-    fn distances(&self, roots: impl IntoIterator<Item = Wire>) -> Vec<(usize, usize)> {
-        let mut q = roots
-            .into_iter()
-            .map(|x| (index(x), 0))
-            .collect::<VecDeque<_>>();
-        let mut out = vec![];
-        let mut seen = HashSet::new();
-        while let Some((v, dep)) = q.pop_front() {
-            if v == 0 || !seen.insert(v) {
-                continue;
-            }
-            if v <= self.leaves {
-                out.push((v, dep));
-                continue;
-            }
-            for x in self.gates[v] {
-                q.push_back((index(x), dep + 1))
-            }
-        }
-        out
-    }
-    fn support(&self, x: Wire) -> Set {
-        self.distances([x]).iter().map(|p| p.0).collect()
-    }
-    fn leaf(v: usize) -> Wire {
-        v as Wire * 2
-    }
-}
-struct Step {
-    next: Vec<Wire>,
-    bad: Wire,
-    cons: Vec<Wire>,
-}
-// Propagate inputs fixed by the current constraints before simplifying fanout.
-fn advance(a: &Aig, d: &mut Circuit, state: &[Wire], t: usize) -> Step {
-    let n = a.latchs.len();
-    let i = a.inputs.len();
-    let mut m = vec![0; a.num_nodes() as usize];
-    let start = n + t * i;
-    for (j, &v) in a.inputs.iter().enumerate() {
-        m[*v as usize] = Circuit::leaf(start + j + 1);
-    }
-    for (r, &v) in a.latchs.iter().zip(state.iter().skip(1)) {
-        m[*r.input as usize] = v;
-    }
-
-    for _ in 0..8 {
-        for j in i + n + 1..m.len() {
-            let g = a.nodes[j as u32];
-            m[j] = d.and(get(&m, edge(g.fanin0)), get(&m, edge(g.fanin1)));
-        }
-        let mut change = false;
-        for &c in &a.constraints {
-            let r = get(&m, edge(c));
-            if start < index(r) && index(r) <= start + i && m[index(r) - start] > 1 {
-                m[index(r) - start] = 1 ^ (r & 1);
-                change = true;
-            }
-        }
-        if !change {
-            break;
-        }
-    }
-    let mut next = vec![0];
-    for r in &a.latchs {
-        let x = get(&m, edge(r.next));
-        next.push(x);
-    }
-    Step {
-        next,
-        bad: get(&m, edge(a.bads[0])),
-        cons: a.constraints.iter().map(|&x| get(&m, edge(x))).collect(),
-    }
-}
-// Keep constants and forget all other relations between ticks.
-fn constants(s: &[Wire]) -> Vec<Wire> {
-    s.iter()
-        .enumerate()
-        .map(|(j, &x)| if x <= 1 { x } else { Circuit::leaf(j) })
-        .collect()
-}
-fn prefix(a: &Aig, depth: usize) -> Vec<Vec<Wire>> {
-    let mut d = Circuit::new(a.latchs.len() + depth * a.inputs.len());
-    let mut state = vec![0];
-    for (j, r) in a.latchs.iter().enumerate() {
-        state.push(r.init.map(edge).unwrap_or(Circuit::leaf(j + 1)));
-    }
-    let mut out = vec![constants(&state)];
-    for t in 0..depth {
-        state = advance(a, &mut d, &state, t).next;
-        out.push(constants(&state));
-    }
-    out
-}
-fn steady(
-    a: &Aig,
-    mut state: Vec<Wire>,
-    coarse: bool,
-    stop: &impl Fn() -> bool,
-) -> Option<Vec<Wire>> {
-    for _ in 0..96 {
-        if stop() {
-            return None;
-        }
-        let mut d = Circuit::new(a.latchs.len() + 2 * a.inputs.len());
-        d.coarse = coarse;
-        let f = advance(a, &mut d, &state, 0);
-        let w = advance(a, &mut d, &f.next, 1);
-        let mut changed = false;
-        for (j, (x, &y)) in state.iter_mut().zip(&w.next).enumerate() {
-            if *x <= 1 && *x != y {
-                *x = Circuit::leaf(j);
-                changed = true;
-            }
-        }
-        if !changed {
-            return Some(state);
-        }
-    }
-    None
 }
 fn only<T>(mut a: impl Iterator<Item = T>) -> Option<T> {
     let v = a.next()?;
@@ -393,9 +190,6 @@ impl Decoder {
     }
 }
 impl Circuit {
-    fn or(&mut self, a: Wire, b: Wire) -> Wire {
-        self.and(a ^ 1, b ^ 1) ^ 1
-    }
     fn solver(&self, roots: impl IntoIterator<Item = Wire>) -> cadical::CaDiCaL {
         let mut s = cadical::CaDiCaL::new();
         s.new_var_to(Var::new(self.gates.len()));
@@ -433,27 +227,6 @@ impl Circuit {
         let left = self.and(Self::leaf(x[j]) ^ 1, u);
         let right = self.and(Self::leaf(x[j]), v);
         self.or(left, right)
-    }
-    fn known(&mut self, row: &[Wire]) -> Wire {
-        // Reset can assign thousands of latches. Keep certificate depth
-        // logarithmic even when all latches start at known values.
-        let mut level = row
-            .iter()
-            .enumerate()
-            .skip(1)
-            .filter_map(|(j, &v)| (v < 2).then_some(Self::leaf(j) ^ (v ^ 1)))
-            .collect::<Vec<_>>();
-        while level.len() > 1 {
-            let n = level.len();
-            for i in 0..n / 2 {
-                level[i] = self.and(level[2 * i], level[2 * i + 1]);
-            }
-            if n % 2 != 0 {
-                level[n / 2] = level[n - 1];
-            }
-            level.truncate(n.div_ceil(2));
-        }
-        level.first().copied().unwrap_or(1)
     }
 }
 // Each round selects only newly reached control states. All other
@@ -545,23 +318,6 @@ fn project(
     }
     None
 }
-impl Circuit {
-    fn literal(&self, ts: &mut Transys, root: Wire) -> Option<Lit> {
-        let mut m = vec![None; self.gates.len()];
-        m[0] = Some(Lit::FALSE);
-        for (j, v) in ts.latch().enumerate() {
-            m[j + 1] = Some(v.lit());
-        }
-        let lookup = |m: &[Option<Lit>], x: Wire| m[index(x)].map(|e| e.not_if(x & 1 == 1));
-        for j in self.cone([root]) {
-            let [a, b] = self.gates[j];
-            let (x, y) = (lookup(&m, a)?, lookup(&m, b)?);
-            m[j] = Some(ts.rel.new_and([x, y]));
-        }
-        lookup(&m, root)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
