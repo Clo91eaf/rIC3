@@ -1,0 +1,13 @@
+model,cpu,trial,variant,result,seconds,cpu_s,num_mic,num_down,num_solve
+2025/sosylab/safety-func/product-lines/minepump_spec1_product28.cil.aig,29,0,base,UNSAT,0.14488085301127285,0.13919399999999998,0,0,0
+2025/sosylab/safety-func/product-lines/minepump_spec1_product28.cil.aig,29,0,new,UNSAT,0.14507806790061295,0.140206,0,0,0
+2025/sosylab/safety-func/product-lines/minepump_spec1_product28.cil.aig,29,1,new,UNSAT,0.13973228097893298,0.134934,0,0,0
+2025/sosylab/safety-func/product-lines/minepump_spec1_product28.cil.aig,29,1,base,UNSAT,0.14419701299630105,0.13974300000000006,0,0,0
+2025/sosylab/safety-func/product-lines/minepump_spec1_product28.cil.aig,29,2,base,UNSAT,0.1557617780053988,0.1510419999999999,0,0,0
+2025/sosylab/safety-func/product-lines/minepump_spec1_product28.cil.aig,29,2,new,UNSAT,0.14655421394854784,0.14202499999999996,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,31,0,new,UNSAT,28.92968506203033,28.582871,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,31,0,base,UNSAT,20.814422287978232,20.138916999999996,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,31,1,base,UNSAT,23.636732371989638,22.95736200000001,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,31,1,new,UNSAT,22.598166248993948,22.084272,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,31,2,new,UNSAT,25.481980728916824,25.139322000000007,0,0,0
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,31,2,base,UNSAT,24.53515113994945,23.919614999999993,0,0,0

@@ -117,6 +117,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [d4cf728](results/all-d4cf728-60.csv) | 165 | 313 | 148 | 0 | 17 | 11122.00 | 2477.64 | 4.49× |
 | [e11c703](results/all-e11c703-60.csv) | 164 | 314 | 150 | 0 | 16 | 11132.37 | 2367.69 | 4.70× |
 | [f0c35b0](results/all-f0c35b0-60.csv) | 167 | 314 | 147 | 0 | 16 | 11053.48 | 2345.72 | 4.71× |
+| [a58ba1d](results/all-a58ba1d-60.csv) | 162 | 308 | 146 | 0 | 22 | 11473.00 | 3054.63 | 3.76× |
 
 ## Changes after the initial comparison
 
@@ -3055,3 +3056,33 @@ on cv32e40x-p131 and p530 shrank to 1.19 and 0.54 s by wall medians.
 Both produced unchanged certificates. Of 14 first-run slowdowns against
 036f363, [seven](results/recheck-all-f0c35b0-60.csv) persisted by
 median for a combined 0.033 s increase.
+
+### Sharing successor exclusions across word regions (a58ba1d)
+
+The [330 paired runs](results/all-a58ba1d-60.csv) took 11,473.00 s on
+036f363 and 3,054.63 s on a58ba1d, a 3.76× speedup. The initial 126
+cases gave 14.94×, the remaining 204 gave 3.55×, and 85 of 106 hard
+cases finished at 2.64× for that group. All [308 timed answers](results/certificates-a58ba1d.csv)
+passed verification. Of 307 common solves with f0c35b0, only the two
+[word-region proofs](results/words-recheck-a58ba1d-60.csv) changed.
+The separate verification run covered 315 cases including the seven
+losses. All 162 baseline solves were retained. Of 16 first-run slowdowns
+against 036f363, [six](results/recheck-all-a58ba1d-60.csv) remained by
+median with a combined increase of 0.044 s.
+
+Compared with f0c35b0 the baseline itself took 419.52 s longer.
+[Three paired repeats of the seven losses](results/history-recheck-a58ba1d-60.csv)
+gave three timeouts per version. Medians rose by 8.05, 7.29 and 14.32 s
+on cv32e40x-p131, p530 and p743. [Five concurrent pairs](results/words-repeat-a58ba1d-60.csv)
+with debug logging and fixed CPU affinity completed all three rounds.
+The differences between wall medians shrank to +0.12, −0.12 and +1.28 s.
+The mem_slave median rose from 23.64 to 25.48 s under the first load,
+then fell from 11.30 to 10.46 s at lower concurrency. The one recovered
+case xepic_a17-p0 [timed out in both versions](results/xepic-recheck-a58ba1d-60.csv)
+on all three initial repeats. Neither outcome was stable.
+
+For [22 other slowdowns of at least 10 s](results/slow-recheck-a58ba1d-60.csv),
+16 remained slower by medians and 13 by median paired difference.
+Only one was slower in every pair. The [24 comparisons with 6804646](results/peak-recheck-a58ba1d-60.csv)
+gave 11, eight and one respectively. [Nine Sokoban cases](results/bridge-recheck-a58ba1d-60.csv)
+had four higher wall medians. Repeats do not replace the original timings.

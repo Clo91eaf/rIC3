@@ -1,0 +1,7 @@
+model,cpu,trial,variant,result,seconds,cpu_s,num_mic,num_down,num_solve
+2024/hkust/x-epic/xepic_a17-p0.aig,37,0,base,TIMEOUT,60,59.176339,-1,-1,-1
+2024/hkust/x-epic/xepic_a17-p0.aig,37,0,new,TIMEOUT,60,58.80192199999999,-1,-1,-1
+2024/hkust/x-epic/xepic_a17-p0.aig,37,1,new,TIMEOUT,60,58.95038600000002,-1,-1,-1
+2024/hkust/x-epic/xepic_a17-p0.aig,37,1,base,TIMEOUT,60,59.03340299999999,-1,-1,-1
+2024/hkust/x-epic/xepic_a17-p0.aig,37,2,base,TIMEOUT,60,59.204166999999956,-1,-1,-1
+2024/hkust/x-epic/xepic_a17-p0.aig,37,2,new,TIMEOUT,60,59.27214100000003,-1,-1,-1
