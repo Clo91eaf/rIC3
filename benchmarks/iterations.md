@@ -2751,3 +2751,12 @@ Five higher medians totaled 35.68 s of excess. [Seven checks against
 one old timeout on Problem05_label49+token_ring.06. [Nine Sokoban
 checks](results/bridge-recheck-7d1d1b2-60.csv) had no losses. Repeats
 ran during other work and do not replace the paired full run.
+
+[Four further alternating pairs on fixed cores](results/isolated-recheck-7d1d1b2-60.csv)
+covered the five persistent increases and example_95, with two models
+at a time. All 48 runs finished. Wall medians changed from 9.24 to 8.37 s
+on Problem15_label35, where the outer projection changed. The three
+Problem14 models follow the existing loop search and all found a trace
+at depth 18. Medians rose from 6.82 to 6.98 s on label18, 6.90 to 7.52 s
+on label52 and 6.96 to 7.01 s on label53. On mem_slave_tlm the median
+went from 10.34 to 10.28 s and on example_95 from 11.96 to 12.28 s.

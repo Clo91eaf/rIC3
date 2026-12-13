@@ -529,3 +529,5 @@ D = 4(A + r) + (v - 1)² - (u - 1)²
 相比 35b5f29，多解三题。xepic_a17-p0、Problem17_label44 和 p151 分别用时 44.61、59.65 和 58.82 秒。它们合计节省 16.92 秒，但共同解出的 309 题多用 159.65 秒，总耗时增加 142.73 秒。[四组固定核心交替复测](results/clock-recheck-7d1d1b2-60.csv)中，Problem17_label44 仍超时一次。相对原基线 036f363，[15 题首次较慢](results/recheck-all-7d1d1b2-60.csv)，其中 6 题三轮复测的中位数仍较慢，增量合计 0.036 秒。
 
 [相对上一版耗时增加至少 10 秒的 8 题](results/slow-recheck-7d1d1b2-60.csv)各复测三轮，5 题中位数仍较慢。与更早的 6804646 [另做三轮复测](results/peak-recheck-7d1d1b2-60.csv)时，Problem05_label49+token_ring.06 从超时一次变成超时两次。上述复测不替换正式计时。
+
+[固定核心再测四轮](results/isolated-recheck-7d1d1b2-60.csv)覆盖上述 5 题和 example_95，每次并发两题，两版共 48 次均完成。使用新变量消去的 Problem15_label35 中位数从 9.24 秒降到 8.37 秒。三道 Problem14 都在增量 SAT 搜索中找到 18 步反例，未进入本轮修改过的两拍证明或反向搜索。label18、label52、label53 的中位数分别增加 0.16、0.62 和 0.05 秒。mem_slave_tlm 从 10.34 秒降到 10.28 秒，example_95 从 11.96 秒升至 12.28 秒。
