@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,base,,UNSAT,31.58663475594949
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,new,,UNSAT,32.48178776993882
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,new,,UNSAT,33.54755170003045
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,base,,UNSAT,37.89301889901981
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,base,,UNSAT,31.002809828030877
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,new,,UNSAT,27.1410052588908
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,0,base,,UNSAT,15.540683683007956
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,0,new,,UNSAT,17.464817178901285
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,1,new,,UNSAT,17.278247420908883
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,1,base,,UNSAT,16.513645635917783
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,2,base,,UNSAT,19.560077955015004
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,2,new,,UNSAT,14.045935984002426

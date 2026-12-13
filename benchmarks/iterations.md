@@ -2178,3 +2178,31 @@ nine remained slower by median with a total increase of 0.043 seconds.
 The largest increase among the [seven transfer cases](results/bridge-recheck-dbaacf9-60.csv)
 was 0.25 seconds on level_10 relative to 617e35c. The heap change did
 not produce a clear improvement in overall runtime.
+
+### Guarded arithmetic in c5ede1d
+
+The [330 paired trials](results/all-c5ede1d-60.csv) retained all 167
+baseline solves and added 138. The candidate spent 139.71 seconds on
+the common cases, 1161.30 on gains and 1500 on 25 timeouts. Total time
+fell from 11047.70 to 2801.01 seconds (3.94×). Speedups were 18.34×
+on the original sample, 3.75× on the other 204 models and 2.70× on the
+106 hard cases (81 solved). The 10× budget was 1104.77 seconds.
+[108 counterexamples and 197 proofs](results/certificates-c5ede1d.csv)
+passed validation, as did one additional proof. All 300 certificate
+hashes from dbaacf9 were preserved.
+
+fermat1-ll completed in 2.43 seconds. The [stored witness and controls](witnesses/README.md#guarded-word-equalities)
+cover the original, three equivalent reorderings and three corrupted
+updates. The four other gains over dbaacf9 were recoveries of earlier
+solves. Seven of [13 slower cases](results/recheck-all-c5ede1d-60.csv)
+remained slower by median, with increases totaling 0.044 seconds.
+
+Two models took at least ten seconds longer than in dbaacf9. In
+[three additional pairs](results/slow-recheck-c5ede1d-60.csv), p144
+went from 25.83 to 26.40 seconds and veer_axi p73 from 33.27 to 30.08.
+Relative to 63725ca, [another two such cases](results/peak-recheck-c5ede1d-60.csv)
+went from 31.59 to 32.48 seconds on Problem17_label44 and from 16.51 to
+17.28 seconds on miter 95. These repeats pinned each pair to a CPU and
+overlapped other diagnostics. The largest median increase across the
+[seven transfer cases](results/bridge-recheck-c5ede1d-60.csv) was 0.08
+seconds on level_27. Original full-run timings remain unchanged.

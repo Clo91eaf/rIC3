@@ -269,7 +269,29 @@ CHECK_GUARDED=1 TRANSITION_CHECK="$PWD/target/release/examples/check_transition"
     python3 -B benchmarks/check_split.py "$model" "$tmp/fermat1-ll.proof"
 ```
 
-The ABC transition check alone exceeded a 300-second diagnostic limit
-for the complete validation process. The structural transition checker
+With ABC the 300-second limit for the complete check expired during
+transition verification. The structural transition checker
 above proved the transition miter identically zero. All nine obligations
 were checked.
+
+[guarded_variants.py](../guarded_variants.py) reproduces six diagnostic
+circuits outside the timed suite. It swaps the two input words, exchanges
+the first two 64-bit register banks, or rotates the ten control registers
+by five places. In each case c5ede1d returned UNSAT and the proof passed
+the nine checks above. Three other cases invert one next-state bit in
+the residual, the second odd word or the 32-bit parameter. Each returned
+SAT at depth two, and Certifaiger replayed all three counterexamples.
+These transformations test sensitivity to layout and behavior within
+one family. They supply no evidence about unrelated arithmetic problems.
+
+```sh
+"$CERTIFAIGER_BIN/aigtoaig" "$model" "$tmp/fermat.aag"
+python3 -B benchmarks/guarded_variants.py "$tmp/fermat.aag" "$tmp/variants"
+for aag in "$tmp"/variants/*.aag; do
+    aig="${aag%.aag}.aig"
+    "$CERTIFAIGER_BIN/aigtoaig" "$aag" "$aig"
+    target/release/ric3 check "$aig" --ui false --cert "$aig.wit" ic3
+    CHECK_GUARDED=1 TRANSITION_CHECK="$PWD/target/release/examples/check_transition" \
+        python3 -B benchmarks/check_split.py "$aig" "$aig.wit"
+done
+```
