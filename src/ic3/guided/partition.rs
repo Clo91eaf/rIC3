@@ -528,11 +528,12 @@ fn enumerate(
             outer.push(clause.clone());
         }
     }
-    let split: Vec<_> = guards.iter().map(|&l| remap(l, &mut solver)).collect();
+    let mut split: Vec<_> = guards.iter().map(|&l| remap(l, &mut solver)).collect();
     drop(map);
     let mut units = (!outer.is_empty()).then(|| units::Units::new(&outer, original));
+    let original_split = split.clone();
     if !outer.is_empty() {
-        projection::load(outer, &split, &mut solver);
+        projection::load(outer, &mut split, &mut solver);
     }
     // Satisfied clauses were removed, so pass known guard values explicitly.
     for (&g, &a) in guards.iter().zip(&split) {
@@ -543,6 +544,7 @@ fn enumerate(
     }
 
     let mut vals = fixed.clone();
+    let mut choices = Vec::with_capacity(guards.len());
     let limit = match query {
         Query::TwoSteps => 128,
         Query::Predecessors { .. } => 256,
@@ -556,16 +558,20 @@ fn enumerate(
         }
         vals.copy_from_slice(&fixed);
         let mut block = vec![];
-        for (&g, &a) in guards.iter().zip(&split) {
+        choices.clear();
+        for ((&g, &a), &original) in guards.iter().zip(&split).zip(&original_split) {
             let b = solver.sat_value(a)?;
             if value(&fixed, g.not_if(!b)) < 0 {
                 return None;
             }
             block.push(a.not_if(b));
+            // The unit propagator uses the same choices on the
+            // unprojected clauses, with their original numbering.
+            choices.push(original.not_if(b));
             set(&mut vals, g.not_if(!b));
         }
         if let Some(u) = &mut units {
-            u.apply(&block, &mut vals)?;
+            u.apply(&choices, &mut vals)?;
         } else {
             propagate(&cnf, &mut vals)?;
         }

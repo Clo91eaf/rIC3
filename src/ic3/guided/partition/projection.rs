@@ -1,6 +1,7 @@
 //! Preserve exactly the possible guard valuations in the outer query.
-//! Resolve away other variables only when the number of clauses cannot
-//! increase. The original CNF is kept for propagation inside each case.
+//! Allow limited clause growth to remove more variables, then compact
+//! the surviving variables. Unit propagation inside a case still uses
+//! the original CNF and its original numbering.
 use super::{CaDiCaL, Lit, Satif, Var, idx};
 
 fn normalize(c: &mut Vec<Lit>) -> bool {
@@ -9,11 +10,11 @@ fn normalize(c: &mut Vec<Lit>) -> bool {
     !c.windows(2).any(|a| a[0] == !a[1])
 }
 
-pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &[Lit], solver: &mut CaDiCaL) {
+pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &mut [Lit], solver: &mut CaDiCaL) {
     let count = solver.num_var();
     let mut occ = vec![vec![]; count * 2];
     let mut frozen = vec![false; count];
-    for &l in pinned {
+    for &l in pinned.iter() {
         frozen[idx(l)] = true;
     }
     let pos = |l: Lit| 2 * idx(l) + l.polarity() as usize;
@@ -32,7 +33,10 @@ pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &[Lit], solver: &mut CaDiCaL)
             occ[pos(l)].push(j);
         }
     }
-    for i in (1..count).rev().chain(1..count) {
+    // Adjacent gates can become cheap to eliminate after other
+    // definitions disappear. Revisit both directions a bounded number
+    // of times. Each eliminated variable creates at most two extra clauses.
+    for i in (0..4).flat_map(|_| (1..count).rev().chain(1..count)) {
         if frozen[i] {
             continue;
         }
@@ -42,7 +46,7 @@ pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &[Lit], solver: &mut CaDiCaL)
         occ[k + 1].retain(|&x| !cnf[x].is_empty());
         let (p, n) = (occ[k].len(), occ[k + 1].len());
         let pairs = p.saturating_mul(n);
-        if p + n == 0 || pairs > (p + n).min(16) {
+        if p + n == 0 || pairs > (p + n + 2).min(16) {
             continue;
         }
         if pairs > 0 && occ[k].iter().chain(&occ[k + 1]).any(|&x| cnf[x].len() > 12) {
@@ -80,8 +84,26 @@ pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &[Lit], solver: &mut CaDiCaL)
         }
         frozen[i] = true;
     }
-    for c in &cnf {
+    // Keep guard variables even when all their clauses disappeared.
+    // Make no changes to the signs or relative order of the remaining
+    // variables. Zero stays reserved for the constant.
+    let mut live = vec![false; count];
+    for &l in pinned.iter().chain(cnf.iter().flatten()) {
+        live[idx(l)] = true;
+    }
+    let mut dense = vec![Var::CONST; count];
+    let mut next = 1;
+    for i in 1..count {
+        if live[i] {
+            dense[i] = Var::new(next);
+            next += 1;
+        }
+    }
+    let rename = |l: &mut Lit| *l = dense[idx(*l)].lit().not_if(!l.polarity());
+    pinned.iter_mut().for_each(rename);
+    for c in &mut cnf {
         if !c.is_empty() {
+            c.iter_mut().for_each(rename);
             solver.add_clause(c);
         }
     }
@@ -121,16 +143,21 @@ mod tests {
             }
             let mut solver = CaDiCaL::new();
             solver.new_var_to(Var::new(6));
-            load(cnf.clone(), &guards, &mut solver);
+            let mut mapped = guards;
+            load(cnf.clone(), &mut mapped, &mut solver);
             for code in 0..8 {
-                let query: Vec<_> = guards
+                let query: Vec<_> = mapped
                     .iter()
                     .enumerate()
                     .map(|(i, &l)| l.not_if(code & (1 << i) == 0))
                     .collect();
                 let possible = (0..64).any(|bits| {
                     let holds = |&l: &Lit| (bits & (1 << (idx(l) - 1)) != 0) == l.polarity();
-                    query.iter().all(holds) && cnf.iter().all(|c| c.iter().any(holds))
+                    guards
+                        .iter()
+                        .enumerate()
+                        .all(|(i, l)| holds(l) == (code & (1 << i) != 0))
+                        && cnf.iter().all(|c| c.iter().any(holds))
                 });
                 assert_eq!(solver.solve(&query), possible, "trial {trial}, code {code}");
             }
