@@ -238,6 +238,11 @@ fn explore(ts: &Transys, valid: Lit, interrupted: impl Fn() -> bool) -> Option<B
 // Test both choices, then look for a different word which determines
 // all register drivers on the first loop iteration.
 fn dispatch(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<BlCex> {
+    let (start, offset) = loop_word(ts, valid, &stop)?;
+    explore_word(ts, valid, start, offset, None, stop)
+}
+
+fn loop_word(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<(u32, usize)> {
     if ts.input.len() < 64 || stop() {
         return None;
     }
@@ -286,7 +291,7 @@ fn dispatch(ts: &Transys, valid: Lit, stop: impl Fn() -> bool) -> Option<BlCex> 
                 && step(&state, offset, 2).is_some_and(|(_, unknown)| unknown == 0)
             {
                 log::debug!("IC3 selected loop input word {}", offset / 32);
-                return explore_word(ts, valid, start, offset, None, stop);
+                return Some((start, offset));
             }
         }
     }
@@ -695,10 +700,26 @@ impl Engine for Deferred {
                     return self.finish_trace(trace);
                 }
                 dispatched = true;
-                if let Some(trace) = dispatch(&ts, valid, interrupted) {
-                    let depth = trace.len() - 1;
-                    log::info!("IC3 replayed a concrete branch at depth {depth}");
-                    return self.finish_trace(trace);
+                if let Some((start, offset)) = loop_word(&ts, valid, interrupted) {
+                    if let Some(trace) = explore_word(&ts, valid, start, offset, None, interrupted)
+                    {
+                        let depth = trace.len() - 1;
+                        log::info!("IC3 replayed a concrete branch at depth {depth}");
+                        return self.finish_trace(trace);
+                    }
+                    if let Some(proof) =
+                        slice::composition::prove(&ts, valid, &header, offset, || {
+                            interrupted() || now.elapsed().as_secs() >= 52
+                        })
+                    {
+                        log::info!("IC3 proved a composite invariant over program locations");
+                        self.set_result(0, McResult::UNSAT);
+                        if self.tracer.need_cert() {
+                            self.tracer
+                                .trace_cert(&McCertificate::Bl(McBlCertificate::UNSAT(proof)));
+                        }
+                        return self.finish_checking();
+                    }
                 }
             }
 

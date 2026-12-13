@@ -28,7 +28,10 @@ impl Samples {
     }
 
     pub(in crate::ic3::guided) fn new(ts: &Transys) -> Option<Self> {
-        let prefix = ts.latch.len() % 32;
+        Self::with_prefix(ts, ts.latch.len() % 32)
+    }
+
+    fn with_prefix(ts: &Transys, prefix: usize) -> Option<Self> {
         if ts.bad.len() != 1
             || (!Self::functional(ts) && (ts.init.len() != 2 || !ts.constraint.is_empty()))
             || !(3..=8).contains(&prefix)
@@ -43,7 +46,7 @@ impl Samples {
         let mut group = vec![0usize; ts.rel.num_var()];
         let mut size = vec![0usize; group.len()];
         let mut refs = vec![0usize; group.len()];
-        for (j, &v) in super::word_latches(ts).iter().enumerate() {
+        for (j, &v) in super::word_latches(ts, prefix).iter().enumerate() {
             group[usize::from(v)] = 1 + j / 32;
         }
         for (v, _) in ts.rel.iter().skip(1) {
@@ -119,8 +122,29 @@ impl Samples {
         if stop() {
             return None;
         }
-        let mut proof = ts.clone();
-        let mut queue = VecDeque::from([ts.bad[0]]);
+        self.expand(ts.clone(), &[], 0, stop).map(BlProof::new)
+    }
+
+    // Only the given region has been checked for inductiveness. Return
+    // a candidate circuit, never a proof, until the complement is covered.
+    pub(in crate::ic3::guided) fn conditional(
+        ts: Transys,
+        region: &[Lit],
+        input: usize,
+        stop: impl Fn() -> bool,
+    ) -> Option<Transys> {
+        let rows = Self::with_prefix(&ts, region.len())?;
+        rows.expand(ts, region, input, stop)
+    }
+
+    fn expand(
+        &self,
+        mut proof: Transys,
+        region: &[Lit],
+        input: usize,
+        stop: impl Fn() -> bool,
+    ) -> Option<Transys> {
+        let mut queue = VecDeque::from([proof.bad[0]]);
         let guards = &self.predicates;
         let mut cache = Refutations::default();
         for step in 0..32 {
@@ -129,12 +153,14 @@ impl Samples {
             }
             let Some(target) = queue.pop_front() else {
                 Window::new(&proof).base(1, &stop)?;
-                return Some(BlProof::new(proof));
+                return Some(proof);
             };
             let window = Window::new(&proof);
             let query = Query::Predecessors {
                 target,
                 predicates: guards,
+                region,
+                input,
             };
             let mut found = BTreeSet::new();
             let cases = enumerate(&window, query, &stop, &mut cache, |vals, groups, cache| {
@@ -185,6 +211,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn conditional_closure_checks_exits_and_unrestricted_initial_states() {
+        let mut ts = Transys::new();
+        let input = ts.new_var();
+        ts.add_input(input);
+        let control = ts.new_var();
+        let err = ts.new_var();
+        ts.add_latch(control, Some(Lit::TRUE), Lit::FALSE);
+        let leave = ts.rel.new_and([control.lit(), input.lit()]);
+        ts.add_latch(err, Some(Lit::FALSE), leave);
+        ts.bad.push(err.lit());
+        let rows = Samples {
+            predicates: vec![control.lit()],
+            prefix: 1,
+            rows: BTreeMap::new(),
+        };
+        // The only violating transition leaves the selected region.
+        assert!(
+            rows.expand(ts.clone(), &[control.lit()], 0, || false)
+                .is_none()
+        );
+        assert!(
+            rows.expand(ts.clone(), &[!control.lit()], 0, || false)
+                .is_some()
+        );
+        ts.init.insert(err, Lit::TRUE);
+        assert!(rows.expand(ts, &[!control.lit()], 0, || false).is_none());
+    }
+
+    #[test]
     fn control_suffix_does_not_assume_environment_constraints() {
         let mut ts = Transys::new();
         let input = ts.new_var();
@@ -197,7 +252,7 @@ mod tests {
         ts.add_latch(control, Some(Lit::FALSE), input.lit());
         ts.bad.push(control.lit());
         ts.constraint.push(!input.lit());
-        assert_eq!(super::super::word_latches(&ts), &ts.latch[..32]);
+        assert_eq!(super::super::word_latches(&ts, 1), &ts.latch[..32]);
         let rows = Samples {
             predicates: vec![control.lit()],
             prefix: 0,

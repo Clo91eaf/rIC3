@@ -13,20 +13,24 @@ use logicrs::{Lit, Var, satif::Satif};
 // Relational encodings put their control bits first. In a functional
 // encoding the data words may precede the control bits instead. Either
 // grouping is sound: it affects only where the abstraction is cut.
-fn word_latches(ts: &Transys) -> &[Var] {
+fn word_latches(ts: &Transys, prefix: usize) -> &[Var] {
     let n = ts.latch.len();
-    let extra = n % 32;
     if ts.constraint.is_empty() {
-        &ts.latch[extra..]
+        &ts.latch[prefix..]
     } else {
-        &ts.latch[..n - extra]
+        &ts.latch[..n - prefix]
     }
 }
 
 #[derive(Clone, Copy)]
 enum Query<'a> {
     TwoSteps,
-    Predecessors { target: Lit, predicates: &'a [Lit] },
+    Predecessors {
+        target: Lit,
+        predicates: &'a [Lit],
+        region: &'a [Lit],
+        input: usize,
+    },
 }
 
 impl Query<'_> {
@@ -137,7 +141,13 @@ impl<'a> Window<'a> {
         let mut group = vec![0; n];
         let mut size = vec![0usize; n];
         let mut refs = vec![0usize; n];
-        for (j, &v) in word_latches(ts).iter().enumerate() {
+        let (prefix, offset) = match query {
+            Query::Predecessors { region, input, .. } if !region.is_empty() => {
+                (region.len(), input)
+            }
+            _ => (ts.latch.len() % 32, 0),
+        };
+        for (j, &v) in word_latches(ts, prefix).iter().enumerate() {
             group[usize::from(v)] = 1 + j / 32;
         }
         for (v, _) in ts.rel.iter().skip(1) {
@@ -157,7 +167,13 @@ impl<'a> Window<'a> {
         let mut cnf = vec![vec![Lit::TRUE]];
         let target = match query {
             Query::TwoSteps => ts.bad[0],
-            Query::Predecessors { target, predicates } => {
+            Query::Predecessors {
+                target,
+                predicates,
+                region,
+                ..
+            } => {
+                cnf.extend(region.iter().map(|&l| vec![l]));
                 // Current states already in the backward set need no expansion.
                 cnf.push(vec![!ts.bad[0]]);
                 needed[idx(ts.bad[0])] = true;
@@ -204,7 +220,7 @@ impl<'a> Window<'a> {
                 .map(|v| v.lit())
                 .collect(),
         };
-        guards.extend(ts.input().take(32).map(|v| v.lit()));
+        guards.extend(ts.input().skip(offset).take(32).map(|v| v.lit()));
         if matches!(query, Query::TwoSteps) {
             group.clear();
         } else {
@@ -252,7 +268,7 @@ impl<'a> Window<'a> {
         let n = if groups.is_empty() {
             1
         } else {
-            1 + self.ts.latch.len() / 32
+            1 + self.ts.latch.len().div_ceil(32)
         };
         let mut queues = vec![Vec::new(); n];
         let mut open = vec![false; n];

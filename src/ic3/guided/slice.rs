@@ -3,6 +3,7 @@
 //! Only allocate variables for residual clauses, data crossing a frame
 //! boundary, and the property. Guesses may prune legal executions, so a
 //! failed query carries no information back to IC3.
+pub(super) mod composition;
 use super::{Prop, idx};
 use crate::{
     BlCex,
@@ -17,6 +18,13 @@ struct Frame {
 }
 
 impl Frame {
+    fn new(ts: &Transys) -> Self {
+        Self {
+            mapping: vec![None; ts.rel.num_var()],
+            visited: vec![false; ts.rel.num_var()],
+        }
+    }
+
     fn map(&mut self, solver: &mut CaDiCaL, l: Lit) -> Lit {
         self.mapping[idx(l)]
             .get_or_insert_with(|| solver.new_var().lit())
@@ -181,10 +189,7 @@ fn unroll(
                 .then_some(!v.lit())
         })
         .collect::<Vec<_>>();
-    let mut frame = Frame {
-        mapping: vec![None; ts.rel.num_var()],
-        visited: vec![false; ts.rel.num_var()],
-    };
+    let mut frame = Frame::new(ts);
     let mut steps = vec![];
     for k in 0..=depth {
         if stop() {
