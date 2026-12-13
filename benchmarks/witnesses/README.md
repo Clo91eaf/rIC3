@@ -379,3 +379,28 @@ model="$data/bitlevel/safety/2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_1
 gzip -dc benchmarks/witnesses/cv32e40x-p567.cex.gz > "$tmp/cv32e40x-p567.cex"
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/cv32e40x-p567.cex"
 ```
+
+## cv32e40x-p524
+
+This [state predicate](cv32e40x-p524.aag.gz) was derived in a separate
+experiment with manually identified control signals. The solver never
+reads it. The recorded 60 s runs retain the timeout. This is a two-step
+induction argument for the original property. The 6,573 predicate inputs
+are the original latches in file order. The predicate has 1,372 AND gates,
+one output and no assumptions. It restricts the states in one clock phase.
+
+The checker conjoins the predicate with safety. It searches for a first
+violation at depth zero or one from the original initial states, then
+for a violation after two safe steps starting from any state. Each
+query uses only the original constraints up to its final step. All
+three queries must be UNSAT. Use the AIGER utility `aigtoaig` and a
+DIMACS solver such as Kissat.
+
+```sh
+model="$data/bitlevel/safety/2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p524.aig"
+tmp=$(mktemp -d)
+aigtoaig "$model" "$tmp/model.aag"
+gzip -dc benchmarks/witnesses/cv32e40x-p524.aag.gz > "$tmp/invariant.aag"
+python3 -B benchmarks/check_induction.py "$tmp/model.aag" "$checker/bin/kissat" 2 \
+    --predicate "$tmp/invariant.aag"
+```

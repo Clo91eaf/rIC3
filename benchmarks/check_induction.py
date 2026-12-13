@@ -6,7 +6,42 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-def check(aag, solver, k):
+def strengthen(predicate, latches, gates, m, bad):
+    """Append a state predicate. Its inputs are the model latches in file order."""
+    with predicate.open() as src:
+        fmt, *nums = src.readline().split()
+        if fmt != "aag" or not 5 <= len(nums) <= 9:
+            raise ValueError("expected an ASCII AIGER state predicate")
+        size, n, regs, outputs, count, *extra = map(int, nums)
+        if (n != len(latches) or regs or outputs != 1 or count < 0
+                or size != n + count or any(extra)):
+            raise ValueError("expected a combinational predicate with one output")
+        mapping = [0]
+        for j, (cur, *_) in enumerate(latches, 1):
+            if int(next(src)) != 2 * j:
+                raise ValueError("predicate inputs must be in canonical order")
+            mapping.append(cur)
+        root = int(next(src))
+
+        def translate(x):
+            if not 0 <= x < 2 * len(mapping):
+                raise ValueError("undefined predicate literal")
+            return mapping[x // 2] ^ (x & 1)
+
+        for j in range(count):
+            z, a, b = map(int, next(src).split())
+            if z != 2 * len(mapping):
+                raise ValueError("predicate gates must be in canonical order")
+            m += 1
+            gates.append((2 * m, translate(a), translate(b)))
+            mapping.append(2 * m)
+        # The strengthened safety condition must still imply the original one.
+        m += 1
+        gates.append((2 * m, bad ^ 1, translate(root)))
+        return m, 2 * m + 1
+
+
+def check(aag, solver, k, predicate=None):
     """Emit independent SAT queries for the first violation and the induction step."""
     if k <= 0:
         raise ValueError("k must be positive")
@@ -31,6 +66,8 @@ def check(aag, solver, k):
         raise ValueError("invalid AND gate")
     if any(x < 0 or x > 2 * m + 1 for x in [bad, *constraints, *(row[1] for row in latches)]):
         raise ValueError("undefined literal")
+    if predicate is not None:
+        m, bad = strengthen(predicate, latches, gates, m, bad)
 
     # Index zero is reserved in DIMACS. Use one dedicated false variable.
     zero = m * (k + 1) + 1
@@ -85,5 +122,6 @@ if __name__ == "__main__":
     cli.add_argument("aag", type=Path)
     cli.add_argument("solver", help="path to a DIMACS SAT solver such as Kissat")
     cli.add_argument("k", type=int)
+    cli.add_argument("--predicate", type=Path, help="strengthen safety with a latch-only AAG")
     args = cli.parse_args()
-    check(args.aag, args.solver, args.k)
+    check(args.aag, args.solver, args.k, args.predicate)
