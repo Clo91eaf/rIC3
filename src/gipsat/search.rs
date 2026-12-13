@@ -13,6 +13,8 @@ impl DagCnfSolver {
 
     #[inline]
     pub fn assign(&mut self, lit: Lit, reason: CRef) {
+        #[cfg(target_arch = "x86_64")]
+        self.watchers.prefetch(lit);
         self.trail.push(lit);
         self.value.set(lit);
         self.reason[lit] = reason;

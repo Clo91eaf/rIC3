@@ -36,6 +36,20 @@ pub struct Watchers {
 }
 
 impl Watchers {
+    // Propagation consumes the trail in insertion order. Hint the first
+    // cache line when scheduling a literal, before processing earlier
+    // implications. No pointer is retained if the pool moves.
+    #[cfg(target_arch = "x86_64")]
+    #[inline]
+    pub(super) fn prefetch(&self, key: Lit) {
+        use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
+
+        if let Some(first) = self.pool.get(self.lists[key].start as usize) {
+            // SAFETY: x86-64 supports SSE and first is a live pool entry.
+            unsafe { _mm_prefetch(std::ptr::from_ref(first).cast(), _MM_HINT_T0) }
+        }
+    }
+
     #[inline]
     pub fn extend_to(&mut self, var: Var) {
         self.lists.extend_to(var)
