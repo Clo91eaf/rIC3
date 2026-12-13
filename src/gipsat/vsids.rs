@@ -25,7 +25,7 @@ impl BinaryHeap {
     }
 
     #[inline]
-    fn up(&mut self, v: Var, activity: &Activity) {
+    fn up(&mut self, v: Var, activity: &VarMap<f64>) {
         let mut idx = match self.pos[v] {
             OptionU32::NONE => return,
             idx => *idx,
@@ -44,7 +44,7 @@ impl BinaryHeap {
     }
 
     #[inline]
-    fn down(&mut self, mut idx: u32, activity: &Activity) {
+    fn down(&mut self, mut idx: u32, activity: &VarMap<f64>) {
         let v = self.heap[idx];
         loop {
             let left = (idx << 1) + 1;
@@ -71,7 +71,7 @@ impl BinaryHeap {
     }
 
     #[inline]
-    pub fn push(&mut self, var: Var, activity: &Activity) {
+    pub fn push(&mut self, var: Var, activity: &VarMap<f64>) {
         if self.pos[var].is_some() {
             return;
         }
@@ -82,7 +82,7 @@ impl BinaryHeap {
     }
 
     #[inline]
-    pub fn pop(&mut self, activity: &Activity) -> Option<Var> {
+    pub fn pop(&mut self, activity: &VarMap<f64>) -> Option<Var> {
         if self.heap.is_empty() {
             return None;
         }
@@ -100,7 +100,7 @@ impl BinaryHeap {
 
 #[derive(Clone)]
 pub struct Activity {
-    activity: VarMap<f64>,
+    scores: VarMap<f64>,
     act_inc: f64,
     bucket_heap: BinaryHeap,
     bucket_table: Gvec<u32>,
@@ -111,28 +111,15 @@ impl Index<Var> for Activity {
 
     #[inline]
     fn index(&self, index: Var) -> &Self::Output {
-        &self.activity[index]
+        &self.scores[index]
     }
 }
 
 impl Activity {
     #[inline]
     pub fn extend_to(&mut self, var: Var) {
-        self.activity.extend_to(var);
+        self.scores.extend_to(var);
         self.bucket_heap.extend_to(var);
-    }
-
-    #[inline]
-    fn check(&mut self, var: Var) {
-        let act = unsafe { &mut *(self as *mut Activity) };
-        if self.bucket_heap.pos[var].is_none() {
-            self.bucket_heap.push(var, act);
-            let last = self.bucket_table.len() - 1;
-            let b = usize::BITS - last.leading_zeros();
-            *self.bucket_table.last_mut().unwrap() = b;
-            self.bucket_table.push(b + 1);
-        }
-        assert!(self.bucket_heap.pos[var].is_some())
     }
 
     #[inline]
@@ -145,12 +132,19 @@ impl Activity {
 
     #[inline]
     pub fn bump(&mut self, var: Var) {
-        self.activity[var] += self.act_inc;
-        self.check(var);
-        let act = unsafe { &mut *(self as *mut Activity) };
-        self.bucket_heap.up(var, act);
-        if self.activity[var] > 1e100 {
-            self.activity.iter_mut().for_each(|a| a.mul_assign(1e-100));
+        self.scores[var] += self.act_inc;
+        if self.bucket_heap.pos[var].is_none() {
+            // Insertion already sifts the new variable up to its final rank.
+            self.bucket_heap.push(var, &self.scores);
+            let last = self.bucket_table.len() - 1;
+            let b = usize::BITS - last.leading_zeros();
+            *self.bucket_table.last_mut().unwrap() = b;
+            self.bucket_table.push(b + 1);
+        } else {
+            self.bucket_heap.up(var, &self.scores);
+        }
+        if self.scores[var] > 1e100 {
+            self.scores.iter_mut().for_each(|a| a.mul_assign(1e-100));
             self.act_inc *= 1e-100;
         }
     }
@@ -165,9 +159,9 @@ impl Activity {
     #[allow(unused)]
     pub fn sort_by_activity(&self, cube: &mut LitVec, ascending: bool) {
         if ascending {
-            cube.sort_by(|a, b| self.activity[*a].partial_cmp(&self.activity[*b]).unwrap());
+            cube.sort_by(|a, b| self.scores[*a].partial_cmp(&self.scores[*b]).unwrap());
         } else {
-            cube.sort_by(|a, b| self.activity[*b].partial_cmp(&self.activity[*a]).unwrap());
+            cube.sort_by(|a, b| self.scores[*b].partial_cmp(&self.scores[*a]).unwrap());
         }
     }
 }
@@ -178,7 +172,7 @@ impl Default for Activity {
         bucket_table.push(0);
         Self {
             act_inc: 1.0,
-            activity: Default::default(),
+            scores: Default::default(),
             bucket_heap: Default::default(),
             bucket_table,
         }
@@ -206,7 +200,7 @@ impl Vsids {
         if self.enable_bucket {
             return self.bucket.push(var, &self.activity);
         }
-        self.heap.push(var, &self.activity)
+        self.heap.push(var, &self.activity.scores)
     }
 
     #[inline]
@@ -214,14 +208,14 @@ impl Vsids {
         if self.enable_bucket {
             return self.bucket.pop();
         }
-        self.heap.pop(&self.activity)
+        self.heap.pop(&self.activity.scores)
     }
 
     #[inline]
     pub fn bump(&mut self, var: Var) {
         self.activity.bump(var);
         if !self.enable_bucket {
-            self.heap.up(var, &self.activity);
+            self.heap.up(var, &self.activity.scores);
         }
         self.bucket.buckets.extend_to(
             self.activity.bucket_table[self.activity.bucket_table.len() - 1] as usize + 1,
@@ -326,5 +320,62 @@ impl DagCnfSolver {
             }
         }
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bump_preserves_heap_and_bucket_ranks() {
+        let mut vsids = Vsids::default();
+        let vars = (1..=32).map(Var::new).collect::<Vec<_>>();
+        vsids.extend_to(vars[31]);
+        let mut seen = [false; 32];
+        for round in 0..256 {
+            let i = (round * 13 + round / 9) % vars.len();
+            vsids.bump(vars[i]);
+            vsids.decay();
+            seen[i] = true;
+            let activity = &vsids.activity;
+            let heap = &activity.bucket_heap;
+            let count = seen.iter().filter(|&&v| v).count();
+            assert_eq!(heap.heap.len(), count);
+            for (j, &v) in heap.heap.iter().enumerate() {
+                assert_eq!(*heap.pos[v], j as u32);
+                assert_eq!(activity.bucket(v), usize::BITS - j.leading_zeros());
+                if j > 0 {
+                    assert!(activity[heap.heap[(j - 1) / 2]] >= activity[v]);
+                }
+            }
+            for (j, &v) in vars.iter().enumerate() {
+                if !seen[j] {
+                    assert_eq!(
+                        activity.bucket(v),
+                        usize::BITS - (count - 1).leading_zeros() + 1
+                    );
+                }
+            }
+        }
+        for use_buckets in [true, false] {
+            vsids.enable_bucket = use_buckets;
+            for &v in &vars {
+                vsids.push(v);
+            }
+            let mut last = None;
+            for _ in &vars {
+                let v = vsids.pop().unwrap();
+                if let Some(prev) = last {
+                    if use_buckets {
+                        assert!(vsids.activity.bucket(prev) <= vsids.activity.bucket(v));
+                    } else {
+                        assert!(vsids.activity[prev] >= vsids.activity[v]);
+                    }
+                }
+                last = Some(v);
+            }
+            assert!(vsids.pop().is_none());
+        }
     }
 }
