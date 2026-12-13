@@ -276,6 +276,28 @@ mod tests {
     use logicrs::{DagCnf, Lit, satif::Satif};
 
     #[test]
+    fn empty_assumptions_still_require_decisions() {
+        let mut dc = DagCnf::default();
+        let [a, b] = std::array::from_fn(|_| dc.new_var().lit());
+        let mut s = DagCnfSolver::new(&dc);
+        for c in [[a, b], [!a, b], [a, !b]] {
+            s.add_clause(&c);
+        }
+        assert!(s.solve(&[]));
+        assert_eq!(s.sat_value(a), Some(true));
+        assert_eq!(s.sat_value(b), Some(true));
+        s.add_clause(&[!a, !b]);
+        assert!(!s.solve(&[]));
+
+        // No units or previous learned clauses to expose the conflict.
+        let mut fresh = DagCnfSolver::new(&dc);
+        for c in [[a, b], [!a, b], [a, !b], [!a, !b]] {
+            fresh.add_clause(&c);
+        }
+        assert!(!fresh.solve(&[]));
+    }
+
+    #[test]
     fn binary_implications_in_both_directions_after_relocation() {
         let mut dc = DagCnf::default();
         let [a, b, c, d, e] = std::array::from_fn(|_| dc.new_var().lit());
@@ -327,6 +349,7 @@ mod tests {
                     assumptions.iter().all(holds) && clauses.iter().all(|c| c.iter().any(holds))
                 })
             };
+            assert_eq!(s.solve(&[]), sat(&[]));
             for a in x.into_iter().flat_map(|l| [l, !l]) {
                 for b in x.into_iter().flat_map(|l| [l, !l]) {
                     let expected = sat(&[a, b]);
@@ -337,6 +360,7 @@ mod tests {
                     }
                 }
             }
+            assert_eq!(s.solve(&[]), sat(&[]));
         }
     }
 }

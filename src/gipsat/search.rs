@@ -79,6 +79,12 @@ impl DagCnfSolver {
     }
 
     pub fn search(&mut self, assumption: &[Lit], noc: Option<f64>) -> Option<bool> {
+        // Normally the last assumption populates the decision queue.
+        // A round without assumptions can still have permanent clauses
+        // that require decisions even after root propagation succeeds.
+        if assumption.is_empty() {
+            self.prepare_vsids();
+        }
         let mut num_conflict = 0.0_f64;
         'ml: loop {
             let conflict = self.propagate();
