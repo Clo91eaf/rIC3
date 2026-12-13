@@ -136,6 +136,12 @@ impl IC3 {
                     debug_assert!(!self.solvers[0].solve(lemma));
                 } else {
                     self.add_obligation(po.clone());
+                    if self.tracer.need_cert() {
+                        info!(
+                            "IC3 reached the initial frame through obligations at depth {}",
+                            po.depth
+                        );
+                    }
                     return BlockResult::Failure(po.depth);
                 }
             }
@@ -190,6 +196,12 @@ impl IC3 {
                     MicType::from_config(&self.cfg)
                 };
                 if self.generalize(po, mic_type) {
+                    if self.tracer.need_cert() {
+                        info!(
+                            "IC3 closed frames during blocking at level {}",
+                            self.level()
+                        );
+                    }
                     return BlockResult::Proved;
                 }
                 debug!("{}", self.frame.statistic(false));

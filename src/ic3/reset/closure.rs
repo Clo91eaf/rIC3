@@ -63,13 +63,13 @@ impl Reset {
         if start.solve_limited(&[!self.guard, !self.ready, ts.bad[0]], 2000)? {
             return None;
         }
-        let mut entry = Phase::new(ts, self, false);
+        let mut entry = Phase::new(ts, self, false, CaDiCaL::new());
         entry.sweep(ts, None, &stop)?;
         if entry.sat.solve_limited(&[entry.map(ts.bad[0])], 12000)? {
             return None;
         }
         self.refine(ts, &mut entry, &stop)?;
-        let mut active = Phase::new(ts, self, true);
+        let mut active = Phase::new(ts, self, true, CaDiCaL::new());
         active.sweep(ts, None, &stop)?;
         if active.sat.solve_limited(&[active.map(ts.bad[0])], 12000)? {
             return None;

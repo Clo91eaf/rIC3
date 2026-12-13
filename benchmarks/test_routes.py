@@ -20,6 +20,19 @@ class RouteTest(unittest.TestCase):
                "[12:27:01 INFO] IC3 proved a strengthened invariant\n")
         self.assertEqual(classify(log), ("control states", message))
 
+    def test_certificate_producer_takes_priority_over_nested_search(self):
+        for route, message in [
+                ("frame propagation", "closed frames by propagation at level 12"),
+                ("frame blocking", "closed frames during blocking at level 9"),
+                ("obligation trace", "reached the initial frame through obligations at depth 7"),
+                ("reset projection", "proved reset projection with 48 exceptions"),
+                ("reset closure", "proved reset closure with 0 exceptions")]:
+            with self.subTest(route=route):
+                log = ("[09:02:32 INFO] IC3 search found a concrete trace at depth 12\n"
+                       f"[09:02:33 INFO] IC3 {message}\n"
+                       "[09:02:34 INFO] IC3 proved a strengthened invariant\n")
+                self.assertEqual(classify(log), (route, message))
+
     def test_replay_must_match_verdict_and_certificate(self):
         rows = [{"model": "a.aig", "new": "SAT"}, {"model": "b.aig", "new": "TIMEOUT"}]
         digest = hashlib.sha256(b"trace").hexdigest()

@@ -10,6 +10,7 @@
 //! Failure of any subgoal is inconclusive.
 
 mod closure;
+mod window;
 use super::{
     IC3, IC3Config,
     sim::{Simulation, evaluate, read},
@@ -120,7 +121,7 @@ impl Reset {
         let simulation = Simulation::new(ts);
         let mut cubes = vec![];
         for active in [true, false] {
-            let mut phase = Phase::new(ts, self, active);
+            let mut phase = Phase::new(ts, self, active, CaDiCaL::without_inprocessing());
             phase.sweep(ts, Some(&needed), &stop)?;
             let bad = phase.map(ts.bad[0]);
             if phase.sat.solve_limited(&[bad], 12000) != Some(false) {
@@ -192,6 +193,7 @@ impl IC3 {
         } else {
             reset.project(ts, || self.is_interrupted())?
         };
+        let exceptions = cubes.len();
         let mut proof = ts.clone();
         let original = ts.bad[0];
         if !cubes.is_empty() {
@@ -222,6 +224,10 @@ impl IC3 {
         let violation = proof.rel.new_or(violations);
         let mismatch = proof.rel.new_and([reset.guard, violation]);
         proof.bad[0] = proof.rel.new_or([original, proof.bad[0], mismatch]);
+        if self.tracer.need_cert() {
+            let method = if direct { "closure" } else { "projection" };
+            log::info!("IC3 proved reset {method} with {exceptions} exceptions");
+        }
         Some(BlProof::new(proof))
     }
 }
@@ -232,8 +238,7 @@ struct Phase {
 }
 
 impl Phase {
-    fn new(ts: &Transys, reset: &Reset, active: bool) -> Self {
-        let mut sat = CaDiCaL::new();
+    fn new(ts: &Transys, reset: &Reset, active: bool, mut sat: CaDiCaL) -> Self {
         sat.new_var_to(ts.max_var());
         sat.add_clause(&[Lit::TRUE]);
         let mut repr: Vec<_> = ts.rel.var_iter().map(|v| v.lit()).collect();
@@ -396,7 +401,7 @@ impl Phase {
         let mut values = vec![[0u64; 16]; ts.rel.num_var()];
         let mut signatures = HashMap::new();
         let mut functions = HashMap::new();
-        signatures.insert([0; 16], Lit::FALSE);
+        let mut window = needed.map(|_| window::Window::new());
         for (v, cs) in ts.rel.iter().skip(1) {
             let idx = usize::from(v);
             if needed.is_some_and(|mask| !mask[idx]) {
@@ -463,12 +468,12 @@ impl Phase {
             }
             // Full closure needs every next-state cone. Avoid thousands
             // of speculative SAT calls over gates unrelated to the proof.
-            if needed.is_none() {
+            let Some(window) = &mut window else {
                 if functional {
                     functions.insert(positive, l);
                 }
                 continue;
-            }
+            };
             let mut sig = [0u64; 16];
             for row in &positive {
                 let mut mask = [u64::MAX; 16];
@@ -482,12 +487,15 @@ impl Phase {
                 }
             }
             values[idx] = sig;
-            if let Some(a) = signatures
-                .get(&sig)
-                .copied()
-                .or_else(|| signatures.get(&sig.map(|x| !x)).map(|&x| !x))
-                && self.sat.solve_limited(&[a, !l], 10) == Some(false)
-                && self.sat.solve_limited(&[!a, l], 10) == Some(false)
+            // Rare events can give many independent gates the same
+            // constant signature. Keep their exact definitions instead.
+            if sig != [0; 16]
+                && sig != [u64::MAX; 16]
+                && let Some(a) = signatures
+                    .get(&sig)
+                    .copied()
+                    .or_else(|| signatures.get(&sig.map(|x| !x)).map(|&x| !x))
+                && window.equivalent(self, ts, a, l)
             {
                 self.repr[idx] = a;
             } else {
@@ -543,7 +551,7 @@ mod tests {
             .rel
             .new_and([input.lit(), guard.lit(), !alias.lit(), cube[0]]);
         ts.bad.push(query);
-        let phase = Phase::new(&ts, &reset, true);
+        let phase = Phase::new(&ts, &reset, true, CaDiCaL::new());
         let simulation = Simulation::new(&ts);
         let flipped = |n, blocked: &[Vec<Lit>]| {
             phase.sensitive(

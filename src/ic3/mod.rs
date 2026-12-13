@@ -892,6 +892,9 @@ impl Engine for IC3 {
             let propagate = self.propagate(None);
             self.statistic.propagate.overall_time += start.elapsed();
             if propagate {
+                if self.tracer.need_cert() {
+                    info!("IC3 closed frames by propagation at level {}", self.level());
+                }
                 return self.finish_with_result(McResult::UNSAT);
             }
             self.propagate_to_inf();

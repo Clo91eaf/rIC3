@@ -13,6 +13,13 @@ from full_audit import audit, read_rows, totals
 # Only match completion messages. Several search paths share a message.
 # In particular finding register correspondences is a preprocessing step.
 MARKERS = (
+    # These completion messages are emitted by the certificate producer.
+    # A nested search without a certificate tracer cannot claim its result.
+    ("frame propagation", r"closed frames by propagation at level \d+"),
+    ("frame blocking", r"closed frames during blocking at level \d+"),
+    ("obligation trace", r"reached the initial frame through obligations at depth \d+"),
+    ("reset projection", r"proved reset projection with \d+ exceptions"),
+    ("reset closure", r"proved reset closure with \d+ exceptions"),
     ("paired proof", r"verified \d+ clauses across a two-step clock cycle"),
     ("paired path", r"replayed (paired IC3 obligations|a paired clock path)"),
     ("clock constants", r"proved safety using constants preserved"),
