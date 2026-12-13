@@ -95,6 +95,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [a592099](results/all-a592099-60.csv) | 166 | 304 | 138 | 0 | 26 | 11045.40 | 2872.99 | 3.84× |
 | [63725ca](results/all-63725ca-60.csv) | 168 | 304 | 136 | 0 | 26 | 11005.56 | 2812.40 | 3.91× |
 | [9d66d5b](results/all-9d66d5b-60.csv) | 164 | 300 | 136 | 0 | 30 | 11182.28 | 3223.13 | 3.47× |
+| [617e35c](results/all-617e35c-60.csv) | 162 | 300 | 138 | 0 | 30 | 11320.65 | 3223.99 | 3.51× |
 
 ## Changes after the initial comparison
 
@@ -2120,3 +2121,26 @@ medians changed from 24.51 to 28.63 s on Problem05_label49+token_ring.06,
 20.35 to 20.34 s on p743. Disabling adaptive search in 9d66d5b timed out
 on all twelve repeats. These measurements ran alongside builds and other
 diagnostics. They do not replace the four timeouts.
+
+### Contiguous watch storage in 617e35c
+
+The full run retained all 162 baseline solves. It took 3223.99 s overall,
+including 1800 s for 30 timeouts. The gain was 16.90× on the original
+sample, 3.32× outside it and 2.43× on the difficult group (76/106).
+The 9d66d5b candidate took 3223.13 s in its run. The small change in
+the baseline-relative ratio reflects a slower baseline in this run.
+An earlier six-model developer comparison suggested a 7% speedup, which
+the full comparison did not reproduce.
+
+[All 108 SAT and 192 UNSAT certificates](results/certificates-617e35c.csv)
+passed validation. The hashes matched for all 299 models solved in common
+with 9d66d5b. Five additional proofs also passed. xepic_a17-p0 finished
+in 42.88 s, while cv32e40x p144 rose from 51.64 s to a timeout. On
+[three further trials](results/history-recheck-617e35c-60.csv) both
+default binaries solved p144 every time, with medians of 24.15 and
+23.23 s. The adaptive-off configuration timed out each time.
+
+Of [14 cases slower than 036f363](results/recheck-all-617e35c-60.csv)
+five retained a higher median, with increases totaling 0.030 s. The
+largest median increase on the [seven transfer cases](results/bridge-recheck-617e35c-60.csv)
+was 0.16 s on level_10 relative to 9d66d5b.
