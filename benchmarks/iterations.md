@@ -110,6 +110,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [35b5f29](results/all-35b5f29-60.csv) | 163 | 309 | 146 | 0 | 21 | 11136.06 | 2641.47 | 4.22× |
 | [7d1d1b2](results/all-7d1d1b2-60.csv) | 163 | 312 | 149 | 0 | 18 | 11203.88 | 2784.20 | 4.02× |
 | [e70d5a0](results/all-e70d5a0-60.csv) | 163 | 311 | 148 | 0 | 19 | 11274.56 | 2738.53 | 4.12× |
+| [b6da0c7](results/all-b6da0c7-60.csv) | 162 | 311 | 149 | 0 | 19 | 11253.78 | 2715.29 | 4.14× |
 
 ## Changes after the initial comparison
 
@@ -2803,3 +2804,34 @@ with two concurrent models still showed p743 increasing from 26.69 to
 30.07 s. On xepic_a17-p0 the median fell from 51.31 to 41.92 s, with one
 new timeout. Repeats ran alongside other work. They do not replace any
 full-run timeouts.
+
+## Earlier clock pairing on wide inputs (b6da0c7)
+
+The [paired run](results/all-b6da0c7-60.csv) retained all 162 baseline
+solves and finished the same 311 models as e70d5a0. All 110 traces and
+201 proofs [passed verification](results/certificates-b6da0c7.csv), with
+matching certificate hashes reused. xepic_a17-p0 passed separately after
+the deadline and is charged 60 s. The 19 timeouts alone exceed the
+1,125.38 s target. Solved models still cost 1,575.29 s. The original 126,
+remaining 204 and official 106 hard models sped up by 17.09×, 3.93× and
+2.84× respectively. The [load samples](results/load-b6da0c7-60.csv)
+include up to two compiler processes. The 23.23 s aggregate improvement
+over e70d5a0 is small relative to timing variability.
+
+The [replay messages](results/routes-b6da0c7.csv) associate the certificate
+hashes with the successful search where identifiable. Run
+`python3 -B benchmarks/routes.py benchmarks/results/{all-b6da0c7-60,certificates-b6da0c7,routes-b6da0c7}.csv`
+in Bash to reproduce whole-run costs grouped by that evidence. The 15 paired
+proofs cost 349.28 s. The 81 traces sharing a generic message cost 171.44 s.
+A single run may try several algorithms sequentially.
+No attribution is possible for 96 solves.
+
+[Three repeat pairs](results/recheck-all-b6da0c7-60.csv) retained six
+of 14 first-pass slowdowns against 036f363, totaling 0.039 s in median
+increases. The [only increase of at least 10 s](results/slow-recheck-b6da0c7-60.csv)
+against e70d5a0 reversed on repeat. [Five of six against 6804646](results/peak-recheck-b6da0c7-60.csv)
+persisted, totaling 3.90 s. [Nine Sokoban models](results/bridge-recheck-b6da0c7-60.csv)
+had no lost solves. In [four alternating pairs on fixed cores](results/clock-recheck-b6da0c7-60.csv),
+veer_axi-p71 switched after 256 generalizations instead of 1,281 and the
+wall median fell from 25.48 to 22.27 s despite a first-pass rise from
+28.48 to 36.21 s. Both builds timed out four times each on veer-p7.

@@ -1,0 +1,7 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,base,,UNSAT,33.001719663036056
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,new,,UNSAT,28.320903889951296
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,new,,UNSAT,28.27607097500004
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,base,,UNSAT,32.861998124048114
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,base,,UNSAT,30.50248256395571
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,new,,UNSAT,24.18206426105462
