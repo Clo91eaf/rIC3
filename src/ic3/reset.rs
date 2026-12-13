@@ -12,7 +12,7 @@
 mod closure;
 use super::{
     IC3, IC3Config,
-    sim::{evaluate, read},
+    sim::{Simulation, evaluate, read},
 };
 use crate::{
     BlProof, Engine, McResult,
@@ -117,6 +117,7 @@ impl Reset {
                 }
             }
         }
+        let simulation = Simulation::new(ts);
         let mut cubes = vec![];
         for active in [true, false] {
             let mut phase = Phase::new(ts, self, active);
@@ -143,7 +144,7 @@ impl Reset {
                         if !active || cubes.len() >= 256 {
                             return None;
                         }
-                        let cube = phase.lift(ts, &mismatch, true)?;
+                        let cube = phase.lift(ts, &mismatch, Some((&simulation, &cubes)))?;
                         if cube.is_empty() || cube.len() > 64 {
                             return None;
                         }
@@ -249,10 +250,56 @@ impl Phase {
         self.repr[usize::from(x.var())].not_if(!x.polarity())
     }
 
+    // Each lane flips one candidate register in the original model.
+    // If the mismatch disappears, keep that literal without a SAT call.
+    // A flip inside a previously blocked cube is not a useful witness.
+    // This is only a hint to skip deletions, never a reason to accept one.
+    fn sensitive(
+        &self,
+        ts: &Transys,
+        simulation: &Simulation<'_>,
+        blocked: &[Vec<Lit>],
+        model: impl Iterator<Item = Lit>,
+        cube: &[Lit],
+        query: &[Lit],
+    ) -> Vec<Lit> {
+        if cube.is_empty() || cube.len() > u64::BITS as usize {
+            return Vec::new();
+        }
+        let mut values = vec![0; ts.rel.num_var()];
+        for l in model {
+            if l.polarity() {
+                values[usize::from(l.var())] = u64::MAX;
+            }
+        }
+        for (i, l) in cube.iter().enumerate() {
+            values[usize::from(l.var())] ^= 1 << i;
+        }
+        // A flip changes the entire class, including reset aliases.
+        for v in ts.latch().chain(ts.input()) {
+            values[usize::from(v)] = read(&values, self.map(v.lit()));
+        }
+        simulation.evaluate_all(&mut values);
+        let matches = |c: &[Lit]| c.iter().fold(!0u64, |m, &l| m & read(&values, l));
+        let mut keep = !matches(query);
+        for c in blocked {
+            keep &= !matches(c);
+        }
+        cube.iter()
+            .enumerate()
+            .filter_map(|(i, &l)| (keep & (1 << i) != 0).then_some(l))
+            .collect()
+    }
+
     // Cover a mismatch by an input-fixed sufficient cube. Even a weak
     // generalization is safe since all cubes must subsequently be excluded
     // from reachable states by IC3.
-    fn lift(&mut self, ts: &Transys, query: &[Lit], minimize: bool) -> Option<Vec<Lit>> {
+    fn lift(
+        &mut self,
+        ts: &Transys,
+        query: &[Lit],
+        minimize: Option<(&Simulation<'_>, &[Vec<Lit>])>,
+    ) -> Option<Vec<Lit>> {
         let model = |v: logicrs::Var| {
             let l = v.lit();
             (self.map(l) == l)
@@ -272,8 +319,20 @@ impl Phase {
             return None;
         }
         cube.retain(|&l| self.sat.unsat_has(l));
+        let Some((simulation, blocked)) = minimize else {
+            self.sat.add_clause(&[!en]);
+            return Some(cube);
+        };
+        // The assumptions contain the full model, including registers
+        // omitted from the core. Skip the temporary activation literal.
+        let model = ass[..fixed - 1].iter().chain(&ass[fixed..]).copied();
+        let keep = self.sensitive(ts, simulation, blocked, model, &cube, query);
         let mut k = 0;
-        while minimize && k < cube.len() {
+        while k < cube.len() {
+            if keep.contains(&cube[k]) {
+                k += 1;
+                continue;
+            }
             let a = cube.swap_remove(k);
             ass.truncate(fixed);
             ass.extend_from_slice(&cube);
@@ -455,6 +514,51 @@ mod tests {
         assert!(forced(&xor, &mut vec![], &mut 64));
         assert!(!forced(&xor[..3], &mut vec![], &mut 64));
         assert!(!forced(&xor, &mut vec![], &mut 0));
+    }
+
+    #[test]
+    fn flips_propagate_through_aliases_and_respect_earlier_blocks() {
+        let mut ts = Transys::new();
+        let ready = ts.new_var();
+        let guard = ts.new_var();
+        let alias = ts.new_var();
+        let input = ts.new_var();
+        ts.add_input(input);
+        ts.add_latch(ready, Some(Lit::FALSE), Lit::TRUE);
+        ts.add_latch(guard, Some(Lit::FALSE), ready.lit());
+        ts.add_latch(alias, Some(Lit::FALSE), input.lit());
+        let cube: Vec<_> = (0..65)
+            .map(|_| {
+                let v = ts.new_var();
+                ts.add_latch(v, Some(Lit::FALSE), input.lit());
+                !v.lit()
+            })
+            .collect();
+        let reset = Reset {
+            ready: ready.lit(),
+            guard: guard.lit(),
+            pairs: vec![(alias.lit(), !cube[63])],
+        };
+        let query = ts
+            .rel
+            .new_and([input.lit(), guard.lit(), !alias.lit(), cube[0]]);
+        ts.bad.push(query);
+        let phase = Phase::new(&ts, &reset, true);
+        let simulation = Simulation::new(&ts);
+        let flipped = |n, blocked: &[Vec<Lit>]| {
+            phase.sensitive(
+                &ts,
+                &simulation,
+                blocked,
+                std::iter::once(input.lit()).chain(cube.iter().copied()),
+                &cube[..n],
+                &[query],
+            )
+        };
+        assert_eq!(flipped(64, &[]), [cube[0], cube[63]]);
+        assert_eq!(flipped(64, &[vec![!cube[0]]]), [cube[63]]);
+        assert!(flipped(65, &[]).is_empty());
+        assert!(flipped(0, &[]).is_empty());
     }
 
     #[test]

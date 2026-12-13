@@ -225,6 +225,11 @@ impl<'a> Simulation<'a> {
             .fold(!0, |mask, c| mask & read(values, c))
     }
 
+    pub(super) fn evaluate_all(&self, values: &mut [u64]) {
+        evaluate(&self.control, values);
+        evaluate(&self.rest, values);
+    }
+
     pub(super) fn replay(&self, initial: &[u64], history: &[Vec<u64>], lane: u64) -> Option<BlCex> {
         let mut trace = BlCex::new();
         let mut values = vec![0; self.ts.rel.num_var()];
@@ -239,8 +244,7 @@ impl<'a> Simulation<'a> {
             {
                 values[usize::from(v)] = word;
             }
-            evaluate(&self.control, &mut values);
-            evaluate(&self.rest, &mut values);
+            self.evaluate_all(&mut values);
             let bit = |l| read(&values, l) & lane != 0;
             let assignment = |v: Var| v.lit().not_if(!bit(v.lit()));
             trace.state.push(self.ts.latch().map(assignment).collect());

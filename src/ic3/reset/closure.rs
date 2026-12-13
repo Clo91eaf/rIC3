@@ -89,7 +89,7 @@ impl Reset {
                 if cubes.len() >= 512 {
                     return None;
                 }
-                let mut cube = active.lift(ts, &query, false)?;
+                let mut cube = active.lift(ts, &query, None)?;
                 if !exclude_entry(ts, &mut start, &mut cube) || cube.is_empty() {
                     return None;
                 }
