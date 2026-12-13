@@ -30,6 +30,8 @@ def audit(results, certificates):
         raise ValueError("expected exactly the 330 bit-level safety models")
     solved = set()
     for name, row in rows.items():
+        if row.get("base_flags"):
+            raise ValueError("diagnostic comparisons cannot be used as baseline runs")
         expected = manifest[name]["expected"]
         if row["trial"] != "0" or row["expected"] != expected:
             raise ValueError(f"unexpected trial or competition result for {name}")

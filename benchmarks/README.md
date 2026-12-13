@@ -211,6 +211,18 @@ selection and the optional probes. It retains the SAT allocation changes
 and AIGER witness fixes. Use the separate `036f363` binary for baseline
 measurements.
 
+To measure these strategies together, run the same executable twice.
+The first column of results uses `--adaptive false`. The second uses
+the default settings. The order alternates across models and trials.
+The CSV records the diagnostic flags in `base_flags`. The full audit
+rejects these rows for comparisons against `036f363`.
+
+```sh
+python3 benchmarks/hwmcc25.py run "$data" "$new" "$new" --compare-adaptive \
+  --suite all --timeout 60 --repeat 1 --jobs 32 --output adaptive.csv
+python3 benchmarks/hwmcc25.py report adaptive.csv --data "$data"
+```
+
 ## Certificate validation
 
 Generate a certificate outside the timed runs and check it against the

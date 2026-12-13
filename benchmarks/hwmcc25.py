@@ -132,6 +132,11 @@ def report(path, data=None, previous=None):
             models[row["model"]].append(row)
     if not models:
         raise ValueError("no results")
+    flags = {row.get("base_flags", "") for rows in models.values() for row in rows}
+    if len(flags) != 1:
+        raise ValueError("mixed baseline configurations")
+    if flags != {""}:
+        print(f"Diagnostic comparison within one binary, baseline options {flags.pop()}")
     totals = []
     solved = [0, 0]
     common = []
@@ -174,6 +179,8 @@ def main():
     parser.add_argument("data", type=Path)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--compare-adaptive", action="store_true",
+                        help="use the same binary twice, disabling adaptive search on the baseline side")
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--suite", choices=["sample", "remaining", "all", "60-120"], default="sample")
     scope.add_argument("--lost-from", type=Path, help="retry baseline-only solves from a saved comparison")
@@ -196,6 +203,9 @@ def main():
     else:
         selected = cases(args.data, args.suite)
     binaries = [args.baseline.resolve(), args.candidate.resolve()]
+    if args.compare_adaptive and binaries[0] != binaries[1]:
+        parser.error("--compare-adaptive requires two paths to the same binary")
+    options = [("--adaptive", "false") if args.compare_adaptive else (), ()]
 
     def compare(item):
         index, (name, expected) = item
@@ -206,13 +216,15 @@ def main():
             samples = [None, None]
             first = (trial + index) % 2
             for i in (first, 1 - first):
-                samples[i] = measure(binaries[i], model, args.timeout)
+                samples[i] = measure(binaries[i], model, args.timeout, options[i])
                 result, _ = samples[i]
                 if result != "TIMEOUT":
                     if verdict and verdict != result:
                         raise RuntimeError(f"{binaries[i]} {name}: expected {verdict}, got {result}")
                     verdict = result
             rows.append([name, expected, trial, *samples[0], *samples[1]])
+            if args.compare_adaptive:
+                rows[-1].append(" ".join(options[0]))
         return rows
 
     with (
@@ -221,7 +233,10 @@ def main():
         ThreadPoolExecutor(args.jobs) as pool,
     ):
         writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(["model", "expected", "trial", "base", "base_s", "new", "new_s"])
+        fields = ["model", "expected", "trial", "base", "base_s", "new", "new_s"]
+        if args.compare_adaptive:
+            fields.append("base_flags")
+        writer.writerow(fields)
         for rows in pool.map(compare, enumerate(selected)):
             writer.writerows(rows)
             file.flush()
