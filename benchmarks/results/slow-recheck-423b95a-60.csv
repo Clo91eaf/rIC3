@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,base,,SAT,45.182018367922865
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,new,,SAT,41.90315894805826
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,new,,SAT,38.54429718805477
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,base,,SAT,42.987032148987055
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,base,,SAT,40.65126474702265
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,new,,SAT,30.60317226801999
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label52.aig,0,base,,SAT,14.29399557004217
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label52.aig,0,new,,SAT,15.072309675975703
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label52.aig,1,new,,SAT,13.017461149953306
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label52.aig,1,base,,SAT,10.885069295065477
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label52.aig,2,base,,SAT,13.164275257033296
+2025/sosylab/liveness-l2s-rel/eca-rers2012/Problem14_label52.aig,2,new,,SAT,13.901664835051633

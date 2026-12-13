@@ -100,6 +100,12 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [c5ede1d](results/all-c5ede1d-60.csv) | 167 | 305 | 138 | 0 | 25 | 11047.70 | 2801.01 | 3.94× |
 | [3b60a77](results/all-3b60a77-60.csv) | 163 | 303 | 140 | 0 | 27 | 11158.65 | 3030.08 | 3.68× |
 | [68585e1](results/all-68585e1-60.csv) | 165 | 306 | 141 | 0 | 24 | 11034.35 | 2777.58 | 3.97× |
+| [467af30](results/all-467af30-60.csv) | 164 | 306 | 142 | 0 | 24 | 11071.94 | 2705.15 | 4.09× |
+| [45f75bd](results/all-45f75bd-60.csv) | 168 | 307 | 139 | 0 | 23 | 11004.01 | 2692.29 | 4.09× |
+| [3e53910](results/all-3e53910-60.csv) | 156 | 300 | 144 | 0 | 30 | 11708.65 | 3555.16 | 3.29× |
+| [3e53910-repeat](results/all-3e53910-repeat-60.csv) | 166 | 308 | 142 | 0 | 22 | 11160.47 | 2839.01 | 3.93× |
+| [fd44e2e](results/all-fd44e2e-60.csv) | 162 | 305 | 143 | 0 | 25 | 11222.14 | 3073.74 | 3.65× |
+| [423b95a](results/all-423b95a-60.csv) | 163 | 308 | 145 | 0 | 22 | 11140.26 | 2735.17 | 4.07× |
 
 ## Changes after the initial comparison
 
@@ -2549,3 +2555,49 @@ paired medians. The [17 against 45f75bd](results/peak-recheck-fd44e2e-60.csv)
 saved 0.04 s. The [nine bridge models](results/bridge-recheck-fd44e2e-60.csv)
 saved 0.68 s. None of these samples establishes a full-suite speedup
 over the preceding engine.
+
+### Circular queue induction in 423b95a
+
+[330 pairs](results/all-423b95a-60.csv) against 036f363 gave 11,140.260 s
+and 2,735.171 s (4.0730×). All 163 baseline solves were retained. The
+[308 audited results](results/certificates-423b95a.csv) include 109 SAT
+and 199 UNSAT. All 304 shared solutions have identical certificate
+hashes to fd44e2e. The 126 initial models gained 16.63×, the 204 others
+3.87× and the hardest 106 gained 2.83× with 84 solved. The 22 timeouts
+cost 1,320 s. The remaining trials alone cost 1,415.17 s against a total
+budget of 1,114.03 s. The workspace suite passed 314 tests with 4 ignored.
+
+The solver proved cv32e40x-p524 in 29.51 s using the automatic queue
+invariant. The previous three losses, fastfir_second-p10, p45 and
+Piccolo_LUI_sanity, returned in 40.87, 31.76 and 22.31 s. They do not
+use this invariant. The sole loss against fd44e2e was veer_axi-p73,
+previously solved in 39.49 s. Its 91,244 variables after preprocessing
+exceed the queue detector's 80,000 limit. The loss remains in the totals.
+
+* [Unpinned retries](results/history-recheck-423b95a-60.csv) gave median
+  wall times of 27.48 s for fd44e2e and 40.34 s for 423b95a on p73.
+  All three attempts with adaptive search disabled timed out.
+* [Three pairs on one logical CPU](results/clock-recheck-423b95a-60.csv)
+  gave median CPU times of 36.31 and 32.56 s. All six traces reached
+  the error in 31 steps with identical IC3 counts. The separate
+  [recheck of increases over 10 s](results/slow-recheck-423b95a-60.csv)
+  gave median wall times of 42.99 and 38.54 s for p73 and 13.16 and
+  13.90 s for Problem14_label52. The p73 slowdown depends on the trial.
+* Rechecking the [two large increases over the 3e53910 repeat](results/peak-recheck-423b95a-60.csv)
+  gave slightly lower medians on both. The [nine bridge models](results/bridge-recheck-423b95a-60.csv)
+  took 1.37 s longer on summed medians than fd44e2e.
+* [All 13 increases over 036f363](results/recheck-all-423b95a-60.csv)
+  were on the initial sample. Six persisted on medians, totalling
+  0.042 s of increases. [None crossed both thresholds](results/recheck-423b95a-60.csv).
+  [Host samples](results/load-423b95a-60.csv) cover the timed run.
+
+The [queue variants](queue_variants.py) use the original AAG converted
+with aigtoaig. Run `python3 benchmarks/queue_variants.py p524.aag variants`
+and convert the generated AAGs to binary before running IC3 with
+`--cert`. For both input and register permutations and invert-hold,
+the solver constructed the 744-state invariant. Three other changes
+(inverted-input, reversed-guard and invert-valid) yielded ordinary IC3
+proofs. Reversed-error violated safety initially. Reset-release made
+the property false on step 3 even though the added condition vanishes
+after reset. Certifaiger validated all six proofs and both traces.
+The variants are outside the timed suite.

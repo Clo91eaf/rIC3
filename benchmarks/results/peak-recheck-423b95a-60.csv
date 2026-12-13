@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,base,,UNSAT,30.906344634946436
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,new,,UNSAT,23.920274472911842
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,new,,UNSAT,27.904038280947134
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,base,,UNSAT,28.41763641394209
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,base,,UNSAT,34.01071124698501
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,2,new,,UNSAT,31.024585518985987
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,0,base,,UNSAT,33.398029851028696
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,0,new,,UNSAT,29.74612303392496
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,1,new,,UNSAT,31.556774701923132
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,1,base,,UNSAT,28.056503632920794
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,2,base,,UNSAT,29.828878818894736
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,2,new,,UNSAT,27.125284907990135
