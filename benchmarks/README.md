@@ -357,3 +357,25 @@ The last column recomputes the overall ratio excluding that source.
 This measures dependence on the mix of circuits in the suite. The same
 circuits informed development, so it cannot estimate performance on
 unseen benchmarks.
+
+## Comparing results by search path
+
+`check_results.py` retains the solver's informational messages during
+certificate generation. The timed run uses its own logging settings.
+To extract a table from a directory of certificate replays and print
+the corresponding wall times, run
+
+```sh
+python3 -B benchmarks/routes.py "$paired_csv" "$certificate_manifest" \
+  "$routes_csv" --logs "$certificate_directory"
+```
+
+Omit `--logs` to read an existing table. Extraction checks the replay's
+verdict and the digest of its proof or counterexample against the audited
+result. A timeout in the timed run still costs 60 s even when the replay
+solves it. The report uses the diagnostic message from the replay and
+the entire process time from the paired run. It cannot show how long an
+individual algorithm took or whether the faster run used the same path.
+Several searches share one completion message. For instance, trace search
+includes explicit exploration, cycle search and simulation. A run without
+a recognized completion message is unclassified.

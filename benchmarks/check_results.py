@@ -22,9 +22,11 @@ def check(model, expected, args):
     cert.unlink(missing_ok=True)
     with log.with_suffix(".log").open("w") as out:
         try:
+            # Preserve search diagnostics for the untimed certificate run.
+            # The verdict still comes exclusively from the result line.
             result = subprocess.run(command, timeout=args.solve_timeout, text=True,
                                     stdout=subprocess.PIPE, stderr=out,
-                                    env=dict(os.environ, RUST_LOG="error"))
+                                    env=dict(os.environ, RUST_LOG="info"))
         except subprocess.TimeoutExpired:
             return "solver_timeout"
         out.write(result.stdout)
