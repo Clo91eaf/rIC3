@@ -108,6 +108,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [423b95a](results/all-423b95a-60.csv) | 163 | 308 | 145 | 0 | 22 | 11140.26 | 2735.17 | 4.07× |
 | [6804646](results/all-6804646-60.csv) | 164 | 310 | 146 | 0 | 20 | 11083.46 | 2566.75 | 4.32× |
 | [35b5f29](results/all-35b5f29-60.csv) | 163 | 309 | 146 | 0 | 21 | 11136.06 | 2641.47 | 4.22× |
+| [7d1d1b2](results/all-7d1d1b2-60.csv) | 163 | 312 | 149 | 0 | 18 | 11203.88 | 2784.20 | 4.02× |
 
 ## Changes after the initial comparison
 
@@ -2708,3 +2709,45 @@ reduced the p10 difference to 11.00 → 11.35 s of CPU time. Each run
 reported 113 generalizations and 228 outer SAT queries. All timings
 include the full process. Additional certificate generation and checking
 were done after the 330-model timed run.
+
+### Projecting guards and scheduling paired IC3 in 7d1d1b2
+
+The new projection does four forward and reverse passes of bounded
+variable elimination and compacts variable indices. On two models, the
+[prototype trials](results/projection-trials-31cdbb1.csv) compare one pass
+without growth (0), four rounds with at most two extra clauses (6), and
+compaction after four rounds (7). In the clock search a fresh frame can
+now trigger an earlier switch. The number of lemmas at the frontier
+relative to the mean over previous noninitial frames influences whether
+to prefer retaining literals from parent lemmas.
+
+The full run solved 312 models, with 16.71× on the initial 126 and
+3.82× on the other 204. Of the 106 hard models, 88 finished for 2.80×.
+The 18 timeouts cost 1,080 s and the 312 finishes took 1,704.20 s.
+Either a change to solved cases alone or a change to timeouts alone would
+leave very little or no time for the other group within 1,120.39 s.
+The [110 traces and 202 proofs](results/certificates-7d1d1b2.csv) all
+passed. Of 309 retained results, 306 have the same SHA-256 as 35b5f29.
+The p179 proof passed direct checking. The p585 and p608 proofs matched
+previously checked certificates byte for byte.
+
+Against 036f363 no solve was lost. The [15 slower results](results/recheck-all-7d1d1b2-60.csv)
+were all in the initial sample. Six still had slower medians, with
+0.036 s total excess. Against 35b5f29 we recovered xepic_a17-p0 in
+44.61 s, Problem17_label44 in 59.65 s and p151 in 58.82 s. These saved
+16.92 s, while the 309 common finishes took 159.65 s more. Overall cost
+rose by 142.73 s. The [four fixed-core pairs](results/clock-recheck-7d1d1b2-60.csv)
+still include one new timeout on Problem17_label44, down from two.
+On p151 the old build timed out once and the new build finished all four.
+Wall medians including timeouts changed from 56.38 to 55.90 s on
+Problem17_label44, 43.20 to 41.05 s on p151, 38.36 to 33.51 s on p131
+and 34.86 to 27.42 s on Problem15_label46.
+
+[Three alternating pairs](results/slow-recheck-7d1d1b2-60.csv) on each of
+eight increases of at least 10 s against 35b5f29 reversed the direction
+on p193, p530 and example_95. Both versions timed out once on example_95.
+Five higher medians totaled 35.68 s of excess. [Seven checks against
+6804646](results/peak-recheck-7d1d1b2-60.csv) include two new timeouts and
+one old timeout on Problem05_label49+token_ring.06. [Nine Sokoban
+checks](results/bridge-recheck-7d1d1b2-60.csv) had no losses. Repeats
+ran during other work and do not replace the paired full run.
