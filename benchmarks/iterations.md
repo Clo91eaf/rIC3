@@ -109,6 +109,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [6804646](results/all-6804646-60.csv) | 164 | 310 | 146 | 0 | 20 | 11083.46 | 2566.75 | 4.32× |
 | [35b5f29](results/all-35b5f29-60.csv) | 163 | 309 | 146 | 0 | 21 | 11136.06 | 2641.47 | 4.22× |
 | [7d1d1b2](results/all-7d1d1b2-60.csv) | 163 | 312 | 149 | 0 | 18 | 11203.88 | 2784.20 | 4.02× |
+| [e70d5a0](results/all-e70d5a0-60.csv) | 163 | 311 | 148 | 0 | 19 | 11274.56 | 2738.53 | 4.12× |
 
 ## Changes after the initial comparison
 
@@ -2760,3 +2761,45 @@ Problem14 models follow the existing loop search and all found a trace
 at depth 18. Medians rose from 6.82 to 6.98 s on label18, 6.90 to 7.52 s
 on label52 and 6.96 to 7.01 s on label53. On mem_slave_tlm the median
 went from 10.34 to 10.28 s and on example_95 from 11.96 to 12.28 s.
+
+### Propagating loop proposals and checking closure in groups in e70d5a0
+
+The [330 pairs against 036f363](results/all-e70d5a0-60.csv) ran with
+32 workers and a 60 s wall limit per process. All 163 baseline solves
+were retained. The candidate solved 311, including 110 SAT and 201 UNSAT.
+Total time fell from 11,274.56 to 2,738.53 s (4.12×). The 19 timeouts
+alone cost 1,140 s against the 1,127.46 s target. The original 126
+models sped up 15.57×, the other 204 sped up 3.91×, and the 106 on
+which the official rIC3 took over 60 s or failed sped up 2.83×.
+The latter group accounted for 2,239.36 s. These models were used
+in tuning. The [load log](results/load-e70d5a0-60.csv) includes two
+samples with C++ compilation during the run.
+
+[All 311 certificates](results/certificates-e70d5a0.csv) passed.
+305 had identical hashes to 7d1d1b2. An extra proof of xepic_a17-p0
+passed outside the timed run. Of the [15 increases against the baseline](results/recheck-all-e70d5a0-60.csv),
+seven still had higher wall medians after three alternating repetitions,
+totaling 0.043 s of excess. The [flagged case](results/recheck-e70d5a0-60.csv)
+qspiflash_dualflexpress_divfive-p133 improved from 2.76 to 2.65 s on repeat.
+
+Compared with 7d1d1b2, the four Problem14 loop searches fell from
+104.31 to 14.50 s combined. Across all 330 models the reduction was
+45.67 s. xepic_a17-p0 timed out after taking 44.61 s previously.
+[Three repeats including the adaptive switch](results/history-recheck-e70d5a0-60.csv)
+had two timeouts on each build and three with the switch off.
+[Three fixed-core pairs](results/slow-recheck-e70d5a0-60.csv) on each
+of the six increases of at least 10 s had one timeout per build on
+xepic_a17-p0. Four increases persisted, totaling 22.22 s. These include
+12.47 s on p743 and 7.27 s on veer_axi-p73. The [six checks against
+6804646](results/peak-recheck-e70d5a0-60.csv) had one new timeout on
+veer_axi-p73. The [nine Sokoban pairs of builds](results/bridge-recheck-e70d5a0-60.csv)
+had no losses.
+
+[Four alternating pairs on fixed cores](results/clock-recheck-e70d5a0-60.csv)
+showed Problem14 wall medians falling from 9.59–17.19 to 3.13–3.69 s.
+p144 fell from 36.48 to 31.46 s. p743 rose from 31.20 to 38.95 s despite
+unchanged outer IC3 counters. [Four more pairs](results/isolated-recheck-e70d5a0-60.csv)
+with two concurrent models still showed p743 increasing from 26.69 to
+30.07 s. On xepic_a17-p0 the median fell from 51.31 to 41.92 s, with one
+new timeout. Repeats ran alongside other work. They do not replace any
+full-run timeouts.

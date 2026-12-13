@@ -1,0 +1,10 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/x-epic/xepic_a17-p0.aig,0,base,,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,0,new,,UNSAT,55.92336425802205
+2024/hkust/x-epic/xepic_a17-p0.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,new,,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,base,,UNSAT,39.81567439599894
+2024/hkust/x-epic/xepic_a17-p0.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,2,base,,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,2,new,,TIMEOUT,60
