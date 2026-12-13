@@ -255,7 +255,10 @@ impl<'a> Window<'a> {
         let mut solver = CaDiCaL::new();
         solver.new_var_to(Var::CONST);
         solver.add_clause(&[Lit::TRUE]);
-        let mut map = vec![None; vals.len()];
+        // SAT variable zero is already reserved for the constant. Every
+        // circuit variable gets a fresh positive index, so zero can mark
+        // unseen entries in this per-case table.
+        let mut map = vec![Var::CONST; vals.len()];
         let mut stack: Vec<_> = vals
             .iter()
             .enumerate()
@@ -298,8 +301,9 @@ impl<'a> Window<'a> {
                     }
                     for l in &mut clause {
                         let j = idx(*l);
-                        let x = map[j].get_or_insert_with(|| {
-                            let x = solver.new_var().lit();
+                        if map[j].is_constant() {
+                            let v = solver.new_var();
+                            map[j] = v;
                             if vals[j] == 0 {
                                 stack.push(j);
                             } else {
@@ -308,11 +312,10 @@ impl<'a> Window<'a> {
                                 // every permanent clause is an original gate
                                 // clause, independent of this case.
                                 indices.push(j);
-                                boundary.push(x.not_if(vals[j] < 0));
+                                boundary.push(v.lit().not_if(vals[j] < 0));
                             }
-                            x
-                        });
-                        *l = x.not_if(!l.polarity());
+                        }
+                        *l = map[j].lit().not_if(!l.polarity());
                     }
                     solver.add_clause(&clause);
                 }
@@ -357,8 +360,9 @@ impl<'a> Window<'a> {
             match value(vals, l) {
                 -1 => return Some(Case::Possible(vec![l])),
                 0 => {
-                    if let Some(x) = map[idx(l)] {
-                        assumptions.push(x.not_if(!l.polarity()));
+                    let x = map[idx(l)];
+                    if !x.is_constant() {
+                        assumptions.push(x.lit().not_if(!l.polarity()));
                         original.push(l);
                     }
                 }
