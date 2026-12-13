@@ -16,6 +16,7 @@ use std::collections::{BTreeSet, BinaryHeap, hash_map::Entry};
 
 mod closure;
 mod matching;
+mod projection;
 mod regions;
 pub(super) mod words;
 use matching::Costs;

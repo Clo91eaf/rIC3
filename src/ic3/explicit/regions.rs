@@ -157,24 +157,45 @@ pub(super) fn search(
     interrupted: impl Fn() -> bool,
 ) -> Option<Vec<State>> {
     let dist = distances(enc);
+    let path = explore(enc, start, goals, &dist, &[], &interrupted);
+    // Pay for projected distances only if both cheap searches failed.
+    if path.is_some() || interrupted() || enc.data.len() < 17 {
+        return path;
+    }
+    let tables = super::projection::tables(enc, start, &interrupted)?;
+    explore(enc, start, goals, &dist, &tables, &interrupted)
+}
+
+fn explore(
+    enc: &Encoding,
+    start: State,
+    goals: &[State],
+    dist: &[Vec<i32>],
+    tables: &[super::projection::Projection],
+    interrupted: &impl Fn() -> bool,
+) -> Option<Vec<State>> {
     let target = goals.first()?.1;
     let mut front = Side::default();
-    let forward_cost = Costs::new(&dist, target, false);
-    let backward_cost = Costs::new(&dist, start.1, true);
+    let forward_cost = Costs::new(dist, target, false);
+    let backward_cost = Costs::new(dist, start.1, true);
     front.seed(start, &forward_cost);
     let mut rear = Side::default();
     for &g in goals {
         rear.seed(g, &backward_cost);
     }
-    let mut random = 194u64;
+    let (steps, perimeter, mut random) = if tables.is_empty() {
+        (150_000, 1_000, 194u64)
+    } else {
+        (450_000, 20_000, 21u64)
+    };
     let mut next = Vec::with_capacity(128);
     let mut moves = Vec::with_capacity(64);
-    for step in 0..150000 {
+    for step in 0..steps {
         if interrupted() || front.nodes.len() + rear.nodes.len() > 800000 {
             return None;
         }
         // Build a small forward perimeter, then search back from the goals.
-        let reverse = step >= 1000 || front.open.is_empty();
+        let reverse = step >= perimeter || front.open.is_empty();
         let (s, other, act, goal, costs) = if reverse {
             (&mut rear, &front, &enc.backward, start.1, &backward_cost)
         } else {
@@ -184,7 +205,7 @@ pub(super) fn search(
         next.clear();
         let state = s.nodes[id].0;
         flood(state, act, &mut next);
-        for &(j, x) in &next {
+        'candidate: for &(j, x) in &next {
             if s.seen.get(&x).is_some_and(|r| r.has(j)) {
                 continue;
             }
@@ -223,7 +244,19 @@ pub(super) fn search(
             random ^= random << 13;
             random ^= random >> 7;
             random ^= random << 17;
-            let key = -10 * cost - 8 * diff + moves.len() as i32 + (random % 32) as i32;
+            // Overlapping projections may count the same move. Use their
+            // maximum to supplement the independent matching estimate.
+            let mut projected = 0;
+            if reverse {
+                for table in tables {
+                    let Some(distance) = table.cost((j, x)) else {
+                        continue 'candidate;
+                    };
+                    projected = projected.max(distance);
+                }
+            }
+            let key =
+                -10 * cost - 8 * (diff + projected) + moves.len() as i32 + (random % 32) as i32;
             s.open.push((key, neg - 1, s.nodes.len()));
             s.nodes.push(((j, x), id));
             s.matching.push(matching);
