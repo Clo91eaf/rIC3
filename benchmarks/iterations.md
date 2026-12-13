@@ -89,6 +89,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [385d7ca](results/all-385d7ca-60.csv) | 164 | 294 | 130 | 0 | 36 | 11082.01 | 3370.12 | 3.29× |
 | [be8d97c](results/all-be8d97c-60.csv) | 165 | 300 | 135 | 0 | 30 | 11113.93 | 3331.52 | 3.34× |
 | [f6c1a4d](results/all-f6c1a4d-60.csv) | 165 | 300 | 135 | 0 | 30 | 11062.32 | 3110.24 | 3.56× |
+| [25ee8fd](results/all-25ee8fd-60.csv) | 164 | 302 | 138 | 0 | 28 | 11039.97 | 3070.33 | 3.60× |
 
 ## Changes after the initial comparison
 
@@ -1914,3 +1915,34 @@ Five of [21 cases slower than 036f363](results/recheck-all-f6c1a4d-60.csv)
 retained a higher median. Positive differences totalled 0.040 s. In [separate
 repeats](results/recheck-f6c1a4d-60.csv), cal86 went from 4.16 to 3.85 s and
 qspiflash_dualflexpress_divfive-p133 went from 2.52 to 2.35 s.
+
+### Two sets of projected distances in 25ee8fd
+
+For larger populations, estimate costs from the goal during a short forward
+search. Pick a visited state with many available moves, build a new set of
+distance tables from that state and search backwards. The final path may
+meet any compatible state in the forward search.
+
+The [full run](results/all-25ee8fd-60.csv) retained all 164 baseline solves
+and all 300 solves from f6c1a4d. It achieved 18.18× on the development set,
+3.41× outside it, and 2.44× on the 106 hard models with 78 solved. All
+[105 counterexamples and 197 proofs](results/certificates-25ee8fd.csv)
+passed validation. Every certificate shared with f6c1a4d had the same hash.
+The 28 timeouts cost 1680 s and the 302 solves cost 1390.33 s. Each part
+exceeds the 1104.00 s budget.
+
+The new counterexample on level_10 took 11.89 s. In [alternating runs](results/projection-recheck-25ee8fd-60.csv)
+it went from three timeouts to a median of 10.11 s. The medians for levels
+16, 5 and 73 moved from 3.177 to 3.273 s, 0.510 to 0.509 s and 3.266 to
+3.273 s respectively. The other gain, xepic_a17-p0, took 46.21 s and
+uses a different proof method. Both revisions solved it on all three
+[repeats](results/slow-recheck-25ee8fd-60.csv) in 36.27 and 36.54 s
+respectively by median. The same file covers all four cases at least 10 s
+slower than f6c1a4d. The median changes were 20.96 to 20.97 s for p131,
+24.40 to 24.75 s for p144, 27.20 to 26.92 s for Problem17_label44 and
+14.52 to 14.60 s for example_95.
+
+Of [18 cases slower than 036f363](results/recheck-all-25ee8fd-60.csv),
+eight retained a higher median, with positive differences totalling 0.045 s.
+In [separate repeats](results/recheck-25ee8fd-60.csv), cal86 improved
+from 4.155 to 3.753 s and p133 from 2.502 to 2.323 s.
