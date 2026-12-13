@@ -32,15 +32,21 @@ def subsets(names, data, by_source=False):
     yield "all", names
     yield "sample", sample
     yield "outside sample", names - sample
+    hard = (RESULTS / "hard-models.txt").read_text().splitlines()
+    if len(hard) != 106 or len(set(hard)) != 106 or not set(hard) <= names:
+        raise ValueError("hard group does not match full suite")
     if data:
         with (data / "hwmcc25-bitlevel-safety.csv").open() as file:
             rows = [r for r in csv.DictReader(file) if r["config"] == "ric3"]
         if len(rows) != len(names) or {r["benchmark"] for r in rows} != names:
             raise ValueError("competition index does not match full suite")
-        yield "over 60s or unsolved", {
+        official = {
             r["benchmark"] for r in rows
             if r["result"].upper() not in {"SAT", "UNSAT"} or float(r["time_real"]) > 60
         }
+        if set(hard) != official:
+            raise ValueError("hard group disagrees with competition index")
+    yield "over 60s or unsolved", set(hard)
     if by_source:
         yield from sources(names)
 
@@ -110,7 +116,7 @@ def report(revisions, data=None, by_source=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("revisions", nargs="+")
-    parser.add_argument("--data", type=Path, help="include group based on official ric3 times")
+    parser.add_argument("--data", type=Path, help="verify hard group against official ric3 times")
     parser.add_argument("--by-source", action="store_true",
                         help="group all years by the source directory in the HWMCC manifest")
     args = parser.parse_args()

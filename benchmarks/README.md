@@ -50,7 +50,7 @@ python3 benchmarks/hwmcc25.py report benchmarks/results/all.csv
 The following command audits each run against the same manifest and its
 certificate table. It prints speedups against each run's paired baseline
 in revision order, with separate rows for the original 126 models and
-the remaining 204.
+the remaining 204 and the 106 hard models.
 
 ```sh
 python3 benchmarks/history.py 6fb0d71 3874d11 2bd6b4b 9c4ad72 df30dc6
@@ -61,9 +61,10 @@ Use `--by-source` to compare the eight source directories across years.
 Each model contributes once to its source, including all timeouts.
 Models in the same directory may share circuits or properties.
 
-Add `--data "$data"` after downloading the competition CSV below to also
-see the 106 models that official rIC3 took over 60 seconds to solve or
-left unresolved. This group overlaps the 204 models outside the sample.
+The [106 hard models](results/hard-models.txt) took official rIC3 over
+60 seconds to solve or remained unresolved. This group is a subset of
+the 204 models outside the sample. Add `--data "$data"` after downloading
+the competition CSV below to verify the list against that file.
 The columns count distinct models solved in all, some or none of the runs.
 Any loss means a paired baseline answered within the deadline and that
 candidate timed out. Always slower counts every positive time difference
