@@ -114,6 +114,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [1b60714](results/all-1b60714-60.csv) | 165 | 313 | 148 | 0 | 17 | 11083.53 | 2446.05 | 4.53× |
 | [ce6f697](results/all-ce6f697-60.csv) | 166 | 314 | 148 | 0 | 16 | 11083.18 | 2402.39 | 4.61× |
 | [3f8dbca](results/all-3f8dbca-60.csv) | 167 | 314 | 147 | 0 | 16 | 11045.77 | 2252.85 | 4.90× |
+| [d4cf728](results/all-d4cf728-60.csv) | 165 | 313 | 148 | 0 | 17 | 11122.00 | 2477.64 | 4.49× |
 
 ## Changes after the initial comparison
 
@@ -2975,3 +2976,27 @@ The new p667 proof passed an independent check. The [replay logs](results/routes
 show 296 clauses in its paired invariant, down from 577. Both versions
 produced the same 31-step p73 witness. A further proof for xepic_a17-p0
 passed outside the timed run and its 60 s charge remains unchanged.
+
+## d4cf728 limits clock path clauses by polarity
+
+This [full run](results/all-d4cf728-60.csv) took 224.79 s longer than
+3f8dbca. It kept all 165 baseline solves. Of the [13 first-pass
+slowdowns](results/recheck-all-d4cf728-60.csv) against 036f363, five
+persisted on wall medians, costing 0.052 s in total. The only solve lost
+against 3f8dbca was cv32e40x-p151. It falls below the input threshold
+for polarity trimming. Its wall medians rose from 28.46 to 29.55 s on
+[paired repeats](results/slow-recheck-d4cf728-60.csv) and from 24.48
+to 29.78 s on [three-way repeats](results/history-recheck-d4cf728-60.csv).
+Disabling adaptation timed out on all three trials. Both versions
+produced the same 889-clause proof outside the timed run. The timeout
+still costs 60 s.
+
+[Three alternating pairs on fixed CPUs](results/polarity-recheck-d4cf728-60.csv)
+with debug logging put veer_axi-p73 at 31.38 and 27.04 s, a smaller gain
+than 52.27 to 17.19 s in the full runs. The first-pass increase for p71
+from 28.46 to 42.08 s did not recur in this group (27.18 to 25.68 s).
+Both binaries timed out each time on veer-p7. The [audit](results/certificates-d4cf728.csv)
+covers 203 proofs and 110 counterexamples. The only changed certificate
+among the 313 common solves was p73. Its new 31-step trace passed
+simulation. Both p151 and xepic_a17-p0 passed additional proof checks
+outside the deadline.
