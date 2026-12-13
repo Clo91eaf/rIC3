@@ -27,6 +27,7 @@ MARKERS = (
     ("case split", r"ruled out all two-step predecessors"),
     ("word bounds", r"proved a bounded difference invariant"),
     ("product", r"proved a modular product invariant"),
+    ("stage history", r"proved a pipeline comparison with stage history"),
     ("guarded comparison", r"proved a guarded comparison"),
     ("induction", r"excluded all \d+-step paths"),
     ("sampling", r"excluded errors with \d+ sampled transitions"),

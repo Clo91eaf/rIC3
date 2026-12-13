@@ -6,6 +6,7 @@ pub mod lift;
 mod live;
 pub mod nodep;
 mod others;
+pub(crate) mod pipeline;
 pub(crate) mod product;
 mod refactor;
 pub mod scorr;

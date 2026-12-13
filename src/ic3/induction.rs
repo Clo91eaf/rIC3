@@ -1,4 +1,5 @@
 mod guarded;
+mod pipeline;
 
 use super::IC3;
 use crate::{
@@ -11,6 +12,11 @@ impl IC3 {
     pub(super) fn guarded_induction(&mut self) -> Option<McResult> {
         if !self.cfg.adaptive || self.is_interrupted() {
             return None;
+        }
+        if let Some(proof) = pipeline::prove(&self.ots, || self.is_interrupted()) {
+            log::info!("IC3 proved a pipeline comparison with stage history");
+            self.strengthened = Some(proof);
+            return Some(McResult::UNSAT);
         }
         let k = guarded::prove(&self.ots, || self.is_interrupted())?;
         log::info!("IC3 proved a guarded comparison by {k}-step induction");

@@ -143,6 +143,20 @@ impl Transys {
                 return (raw, aig.nodes_range_with_false().map(Var).collect());
             }
         }
+        // Keep shared selectors and word boundaries visible when a single
+        // retirement event guards a comparison across a long pipeline.
+        if crate::transys::pipeline::candidate(
+            n,
+            aig.inputs.len(),
+            aig.num_nodes() as usize,
+            aig.constraints.len(),
+            aig.bads.len(),
+        ) {
+            let raw = Self::from_aig(aig, false);
+            if crate::transys::pipeline::Pipeline::read(&raw).is_some() {
+                return (raw, aig.nodes_range_with_false().map(Var).collect());
+            }
+        }
         let (rel, map) = aig.cnf_compact();
         let map_var = |v: Var| {
             let mapped = map[*v];

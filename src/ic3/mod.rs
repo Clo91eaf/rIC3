@@ -265,7 +265,8 @@ impl IC3Config {
             self.ctg = false;
             self.preproc.scorr = false;
             self.preproc.frts = false;
-            self.adaptive = false;
+            // Retain the stage-history induction probe for pipelines.
+            self.adaptive = crate::transys::pipeline::Pipeline::read(ts).is_some();
             return clock::Schedule::Disabled;
         }
         // When a narrow property expands to most registers in one step,

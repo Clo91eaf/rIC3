@@ -14,12 +14,12 @@ fn ordered(a: Lit, b: Lit) -> And {
     (a.max(b), a.min(b))
 }
 
-struct Circuit {
-    gates: Vec<Option<And>>,
+pub(crate) struct Circuit {
+    pub(crate) gates: Vec<Option<And>>,
 }
 
 impl Circuit {
-    fn read(ts: &Transys) -> Option<Self> {
+    pub(crate) fn read(ts: &Transys) -> Option<Self> {
         let mut gates = vec![None; ts.rel.num_var()];
         for (v, clauses) in ts.rel.iter().skip(1) {
             if clauses.is_empty() {
@@ -51,7 +51,7 @@ impl Circuit {
         }
         Some(Self { gates })
     }
-    fn gate(&self, l: Lit) -> Option<And> {
+    pub(crate) fn gate(&self, l: Lit) -> Option<And> {
         if !l.polarity() {
             return None;
         }
