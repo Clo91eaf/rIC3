@@ -96,6 +96,10 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [63725ca](results/all-63725ca-60.csv) | 168 | 304 | 136 | 0 | 26 | 11005.56 | 2812.40 | 3.91× |
 | [9d66d5b](results/all-9d66d5b-60.csv) | 164 | 300 | 136 | 0 | 30 | 11182.28 | 3223.13 | 3.47× |
 | [617e35c](results/all-617e35c-60.csv) | 162 | 300 | 138 | 0 | 30 | 11320.65 | 3223.99 | 3.51× |
+| [dbaacf9](results/all-dbaacf9-60.csv) | 159 | 300 | 141 | 0 | 30 | 11365.25 | 3225.83 | 3.52× |
+| [c5ede1d](results/all-c5ede1d-60.csv) | 167 | 305 | 138 | 0 | 25 | 11047.70 | 2801.01 | 3.94× |
+| [3b60a77](results/all-3b60a77-60.csv) | 163 | 303 | 140 | 0 | 27 | 11158.65 | 3030.08 | 3.68× |
+| [68585e1](results/all-68585e1-60.csv) | 165 | 306 | 141 | 0 | 24 | 11034.35 | 2777.58 | 3.97× |
 
 ## Changes after the initial comparison
 
@@ -2238,3 +2242,32 @@ Both releases performed 1154 generalizations and verified 413 lemmas
 on each run. [Repeats against dbaacf9](results/peak-recheck-3b60a77-60.csv)
 still show an increase on p73 from 26.11 to 34.07 seconds. Repeat
 trials are diagnostic only.
+
+### Specializing the induction query in 68585e1
+
+The [full comparison](results/all-68585e1-60.csv) kept all 165 baseline
+solves and added 141. Aggregate time fell from 11034.35 to 2777.58 seconds
+(3.97×). The original sample improved 18.03×, the 204 other cases 3.77×,
+and the 106 hard cases 2.74× (82 solved). Solved cases took 1337.58
+seconds and 24 timeouts added 1440 seconds. Each exceeds the 1103.44
+second total budget for 10×. The [108 counterexamples and 198 proofs](results/certificates-68585e1.csv)
+passed validation, as did a separate xepic_a17-p0 proof after the
+deadline. All 303 timed certificates shared with 3b60a77 had the same
+hashes. The only change among 305 shared with c5ede1d was Problem05.
+
+Three models that timed out in 3b60a77 finished here. Only Problem05
+used the new query. Its [three paired repeats](results/offset-recheck-68585e1-60.csv)
+pinned to one CPU improved from 24.20 to 23.00 seconds by median.
+The new proof added six unused gates for auxiliary queries. It passed
+both the standard checker and all nine obligations with the structural
+transition checker. The two recoveries on p151 and veer_axi p73 did
+not use this optimization.
+
+Five of [14 slower cases](results/recheck-all-68585e1-60.csv) remained
+slower than 036f363 by median with increases totaling 0.022 seconds.
+No case took ten seconds more than in 3b60a77. Two did relative to
+c5ede1d. In [pinned repeats](results/peak-recheck-68585e1-60.csv),
+cv32e40x p18 went from 14.21 to 14.70 seconds, veer_axi p71 from
+23.64 to 24.78. The largest median increase among the [seven transfer
+cases](results/bridge-recheck-68585e1-60.csv) was 0.29 seconds on level_16
+relative to 3b60a77.
