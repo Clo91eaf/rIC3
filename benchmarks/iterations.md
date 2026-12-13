@@ -85,6 +85,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [eb74706](results/all-eb74706-60.csv) | 165 | 295 | 130 | 0 | 35 | 11067.12 | 3340.62 | 3.31× |
 | [9ff1cb2](results/all-9ff1cb2-60.csv) | 162 | 297 | 135 | 0 | 33 | 11130.21 | 3347.51 | 3.32× |
 | [86c0edb](results/all-86c0edb-60.csv) | 163 | 297 | 134 | 0 | 33 | 11111.36 | 3452.20 | 3.22× |
+| [8fe568a](results/all-8fe568a-60.csv) | 164 | 299 | 135 | 0 | 31 | 11089.42 | 3300.86 | 3.36× |
 
 ## Changes after the initial comparison
 
@@ -1788,3 +1789,19 @@ Of [20 cases slower than 036f363](results/recheck-all-86c0edb-60.csv),
 seven retained higher medians. The positive differences summed to 0.044 s.
 The largest full-run baseline regression, p567, went from 11.92 versus
 13.81 s to 10.94 versus 7.06 s in repeats.
+
+### 8fe568a
+
+Guarded induction solved xepic_a17-p0 in 53.17 s. The control cone
+excludes all error positions except step 19 from reset. Incremental SAT
+checks of the 32 output differences help discharge that step. The
+[paired repeats](results/guarded-recheck-8fe568a-60.csv) against 86c0edb
+gave a median of 47.63 s after three timeouts on the previous version.
+On a16-p75 the median rose from 14.15 to 14.46 s. Problem17_label44
+returned in 48.26 s via the existing control search.
+
+All 164 baseline solves and all 297 previous solves were retained.
+All [299 certificates](results/certificates-8fe568a.csv) passed checks.
+Eight of the [14 slower baseline cases](results/recheck-all-8fe568a-60.csv)
+remained slower at the median. Their positive differences summed to
+0.055 s and the largest was 0.020 s. All were in the original sample.

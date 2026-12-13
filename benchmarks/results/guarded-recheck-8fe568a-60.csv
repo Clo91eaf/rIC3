@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/x-epic/a16-p75.aig,0,base,,UNSAT,14.867043026024476
+2024/hkust/x-epic/a16-p75.aig,0,new,,UNSAT,14.338940680027008
+2024/hkust/x-epic/a16-p75.aig,1,new,,UNSAT,14.665018444997258
+2024/hkust/x-epic/a16-p75.aig,1,base,,UNSAT,14.15428541507572
+2024/hkust/x-epic/a16-p75.aig,2,base,,UNSAT,13.976223855977878
+2024/hkust/x-epic/a16-p75.aig,2,new,,UNSAT,14.456424479954876
+2024/hkust/x-epic/xepic_a17-p0.aig,0,new,,UNSAT,47.62710316898301
+2024/hkust/x-epic/xepic_a17-p0.aig,0,base,,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,base,,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,new,,UNSAT,47.925343003938906
+2024/hkust/x-epic/xepic_a17-p0.aig,2,new,,UNSAT,34.87743259500712
+2024/hkust/x-epic/xepic_a17-p0.aig,2,base,,TIMEOUT,60
