@@ -325,6 +325,14 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
 }
 
 impl IC3 {
+    // If the first search exhausted its generalization budget, diversify
+    // the deletion order as well as the transition relation. Keep the
+    // parent bias on early clock attempts and internal signal searches.
+    pub(super) fn paired_parent_bias(&self) -> bool {
+        !matches!(self.retry, Some((budget, super::Retry::InternalThenScorr))
+            if self.statistic.num_mic >= budget)
+    }
+
     pub(super) fn clock_due(&self) -> bool {
         if self.clock_search != Schedule::AtStall || self.wide_probe.is_some() {
             return false;
@@ -385,6 +393,8 @@ impl IC3 {
                 inner.cfg.mab = false;
                 inner.cfg.ctg_max = 2;
                 inner.cfg.ctg_limit = 2;
+            } else {
+                inner.cfg.parent_lemma = self.paired_parent_bias();
             }
             inner.inf_solver.dcs.keep_binary_order = true;
             inner.lift.keep_binary_order();

@@ -249,6 +249,20 @@ fn interrupted_induction_is_not_a_proof() {
 }
 
 #[test]
+fn paired_search_changes_deletion_order_only_after_the_first_budget() {
+    let mut engine = ic3(usize::MAX, false, counter(3));
+    engine.retry = Some((1280, Retry::InternalThenScorr));
+    engine.statistic.num_mic = 1279;
+    assert!(engine.paired_parent_bias());
+    engine.statistic.num_mic += 1;
+    assert!(!engine.paired_parent_bias());
+    engine.retry = Some((256, Retry::BasicThenScorr));
+    assert!(engine.paired_parent_bias());
+    engine.retry = None;
+    assert!(engine.paired_parent_bias());
+}
+
+#[test]
 fn early_clock_attempt_waits_for_depth_and_pending_lookahead() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     engine.clock_search = clock::Schedule::AtStall;
