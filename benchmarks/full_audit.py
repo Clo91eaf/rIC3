@@ -61,6 +61,16 @@ def totals(rows):
     return tuple(math.fsum(float(r[k]) for r in rows) for k in ("base_s", "new_s"))
 
 
+def paired_costs(rows):
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["base"] != "TIMEOUT", row["new"] != "TIMEOUT"].append(row)
+    for key, label in [((True, True), "both solved"), ((False, True), "candidate only"),
+                       ((True, False), "baseline only"), ((False, False), "both timeout")]:
+        subset = groups[key]
+        yield label, len(subset), *totals(subset)
+
+
 def summarize(rows):
     groups = defaultdict(list)
     for row in rows:
@@ -71,6 +81,9 @@ def summarize(rows):
     print(f"{base:.3f} / {new:.3f} s = {base/new:.4f}x")
     print(f"10x budget {budget:.3f} s, candidate timeouts {timeouts} x 60 = {timeouts*60} s")
     print(f"At most {math.ceil(budget/60)-1} timeouts even with negligible solve times")
+    print("paired outcome  count    base(s)     new(s)   saved(s)")
+    for label, count, b, n in paired_costs(rows):
+        print(f"{label:15} {count:5} {b:10.2f} {n:10.2f} {b-n:10.2f}")
     print("source      count  base   new  gain  loss  slower  flagged  ratio  excluding")
     for source, subset in sorted(groups.items()):
         b, n = totals(subset)

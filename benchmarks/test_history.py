@@ -1,5 +1,6 @@
 import unittest
 
+from full_audit import paired_costs
 from history import report, sources, summary
 
 
@@ -13,6 +14,16 @@ def pair(base, new):
 
 
 class HistoryTest(unittest.TestCase):
+    def test_paired_costs_include_losses_and_all_timeouts(self):
+        rows = [pair(None, 2), pair(4, None), pair(None, None), pair(1, 2), pair(8, 3)]
+        self.assertEqual(list(paired_costs(rows)), [
+            ("both solved", 2, 9, 5),
+            ("candidate only", 1, 60, 2),
+            ("baseline only", 1, 4, 60),
+            ("both timeout", 1, 60, 60),
+        ])
+        self.assertEqual(list(paired_costs(rows[:1]))[2], ("baseline only", 0, 0, 0))
+
     def test_source_groups_retain_distinct_years_and_nested_paths(self):
         cases = ["2025/b/c.aig", "2024/a/p/c.aig", "2025/a/p/c.aig"]
         self.assertEqual(list(sources(cases)), [("a", set(cases[1:])), ("b", {cases[0]})])
