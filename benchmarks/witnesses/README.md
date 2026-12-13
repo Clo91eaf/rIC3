@@ -234,3 +234,42 @@ gzip -dc benchmarks/witnesses/mul1.proof.gz > "$tmp/mul1.proof"
 CERTIFAIGER_BIN="$checker/bin" YOSYS_ABC="$(command -v yosys-abc)" \
     SPLIT_CONTROLS=2,4,134 python3 -B benchmarks/check_split.py "$model" "$tmp/mul1.proof"
 ```
+
+## Guarded word equalities
+
+The [fermat1-ll proof](fermat1-ll.proof.gz) strengthens three control
+locations with oddness and an equality of two 62-bit words. All eight
+entries in the original competition manifest report none or unknown.
+The stored proof comes from c5ede1d. Generation and validation are
+separate processes.
+
+[check_guarded.py](../check_guarded.py) reads the single-output induction
+obligation. It leaves the two current comparisons and one successor
+comparison unconstrained in SAT. Any model of the original obligation
+would still satisfy this relaxation. The checker recovers substitutions
+only from bit equalities required by the top-level conjunction. It
+applies them to a fresh copy of the successor logic, keeping references
+to the original circuit on the right-hand side.
+
+For each guard, the checker computes both sides of the word comparison
+as a weighted difference modulo 2^64, with two zero low columns. Thus
+a zero residue is equivalent to equality of the two 62-bit words. A
+successor difference of zero proves the guarded comparison. A matching
+or negated difference proves it under the additional premise that the
+current comparison holds. The checker adds these implications until
+Kissat proves UNSAT. This uses an independent Python polynomial
+implementation and the transition checker in the trusted checking path.
+
+```sh
+nix develop --command cargo build --locked --release --example check_transition
+export CERTIFAIGER_BIN="$checker/bin"
+model="$data/bitlevel/safety/2025/sosylab/safety-func/nla-digbench/fermat1-ll.aig"
+gzip -dc benchmarks/witnesses/fermat1-ll.proof.gz > "$tmp/fermat1-ll.proof"
+CHECK_GUARDED=1 TRANSITION_CHECK="$PWD/target/release/examples/check_transition" \
+    python3 -B benchmarks/check_split.py "$model" "$tmp/fermat1-ll.proof"
+```
+
+The ABC transition check alone exceeded a 300-second diagnostic limit
+for the complete validation process. The structural transition checker
+above proved the transition miter identically zero. All nine obligations
+were checked.

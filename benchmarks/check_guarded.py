@@ -222,4 +222,3 @@ def check(tools, path):
             clause.append(-(total // 2))
         lemmas.append(clause)
     raise ValueError('guard budget exhausted')
-
