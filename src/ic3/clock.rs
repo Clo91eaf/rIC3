@@ -325,12 +325,18 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
 }
 
 impl IC3 {
-    // If the first search exhausted its generalization budget, diversify
-    // the deletion order as well as the transition relation. Keep the
-    // parent bias on early clock attempts and internal signal searches.
+    // Abandon the parent preference only when most of the finite
+    // lemmas are stuck at the frontier at the end of the first budget.
+    // With progress spread over earlier frames, keep their guidance.
     pub(super) fn paired_parent_bias(&self) -> bool {
-        !matches!(self.retry, Some((budget, super::Retry::InternalThenScorr))
+        if !matches!(self.retry, Some((budget, super::Retry::InternalThenScorr))
             if self.statistic.num_mic >= budget)
+            || self.frame.len() < 3
+        {
+            return true;
+        }
+        let earlier: usize = (1..self.frame.len() - 1).map(|i| self.frame[i].len()).sum();
+        self.frame.last().len() <= earlier
     }
 
     pub(super) fn clock_due(&self) -> bool {

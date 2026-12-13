@@ -249,12 +249,22 @@ fn interrupted_induction_is_not_a_proof() {
 }
 
 #[test]
-fn paired_search_changes_deletion_order_only_after_the_first_budget() {
+fn paired_search_diversifies_only_after_a_concentrated_stall() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     engine.retry = Some((1280, Retry::InternalThenScorr));
+    for _ in 0..3 {
+        engine.extend();
+    }
+    let lo = engine.tsctx.latch[0].lit();
+    let hi = engine.tsctx.latch[1].lit();
+    engine.add_lemma(2, LitVec::from([lo, hi].as_slice()), false, None);
     engine.statistic.num_mic = 1279;
     assert!(engine.paired_parent_bias());
     engine.statistic.num_mic += 1;
+    assert!(!engine.paired_parent_bias());
+    engine.add_lemma(1, LitVec::from(hi), false, None);
+    assert!(engine.paired_parent_bias());
+    engine.add_lemma(2, LitVec::from(hi), false, None);
     assert!(!engine.paired_parent_bias());
     engine.retry = Some((256, Retry::BasicThenScorr));
     assert!(engine.paired_parent_bias());
