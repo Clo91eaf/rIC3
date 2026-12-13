@@ -797,6 +797,7 @@ impl Engine for IC3 {
             return self.finish_with_result(McResult::UNSAT);
         }
         self.render_progress();
+        let mut sampling = None;
         let mut occupancy_pending = self.cfg.adaptive && !self.ots.constraint.is_empty();
         'frames: loop {
             let depth = self.level() + usize::from(self.predprop.is_some());
@@ -875,7 +876,10 @@ impl Engine for IC3 {
                 self.strengthened = Some(proof);
                 return self.finish_with_result(McResult::UNSAT);
             }
-            if self.sampled_induction(depth).is_some() {
+            if depth == 1 {
+                sampling = self.sample_schedule();
+            }
+            if self.sampled_induction(depth, &mut sampling).is_some() {
                 return self.finish_with_result(McResult::UNSAT);
             }
             if let Some(result) = self.try_induction(depth) {

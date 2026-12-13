@@ -145,10 +145,10 @@ impl Window {
         Some(stages)
     }
 
-    fn excludes_bad(&self, stop: &impl Fn() -> bool) -> Option<bool> {
-        if let Some(stages) = self.stages(stop) {
+    fn check_history(&self, stages: Option<&[Vec<Lit>]>, stop: &impl Fn() -> bool) -> Option<bool> {
+        if let Some(stages) = stages {
             let mut solver = cadical::CaDiCaL::new();
-            self.encode(&mut solver, &stages, stop)?;
+            self.encode(&mut solver, stages, stop)?;
             for stage in stages.iter().rev() {
                 if stop() {
                     return None;
@@ -298,15 +298,29 @@ impl Window {
     }
 }
 
+// A verified counter gives the SAT solver a separate query for each
+// verified counter value. Try that split before expensive
+// refinement. Leave unsplit histories on the original stall schedule.
+pub(super) struct Schedule {
+    window: Window,
+    stages: Option<Vec<Vec<Lit>>>,
+}
+
+impl Schedule {
+    fn due(&self, depth: usize, generalizations: usize) -> bool {
+        let split = self
+            .stages
+            .as_ref()
+            .is_some_and(|s| s.len() == self.window.depth);
+        split || depth >= if generalizations >= 1024 { 7 } else { 9 }
+    }
+}
+
 impl IC3 {
-    pub(super) fn sampled_induction(&mut self, depth: usize) -> Option<()> {
+    pub(super) fn sample_schedule(&self) -> Option<Schedule> {
         let ts = &self.ots;
         let n = ts.latch.len();
-        // At a high generalization cost try the history earlier.
-        // The count is monotone, so these two triggers cannot both fire.
-        let trigger = if self.statistic.num_mic >= 1024 { 7 } else { 9 };
-        if depth != trigger
-            || !self.cfg.adaptive
+        if !self.cfg.adaptive
             || !(512..=4096).contains(&n)
             || ts.constraint.len() * 4 < n
             || ts.constraint.len() > n
@@ -319,7 +333,20 @@ impl IC3 {
         }
         let stop = || self.is_interrupted();
         let w = Window::discover(ts.clone(), 18, &stop)?;
-        if !w.excludes_bad(&stop)? {
+        let stages = w.stages(&stop);
+        Some(Schedule { window: w, stages })
+    }
+
+    pub(super) fn sampled_induction(
+        &mut self,
+        depth: usize,
+        pending: &mut Option<Schedule>,
+    ) -> Option<()> {
+        if !pending.as_ref()?.due(depth, self.statistic.num_mic) {
+            return None;
+        }
+        let Schedule { window: w, stages } = pending.take()?;
+        if !w.check_history(stages.as_deref(), &|| self.is_interrupted())? {
             return None;
         }
         log::info!(
@@ -336,6 +363,12 @@ impl IC3 {
 mod tests {
     use super::*;
     use crate::transys::unroll::TransysUnroll;
+
+    impl Window {
+        fn excludes_bad(&self, stop: &impl Fn() -> bool) -> Option<bool> {
+            self.check_history(self.stages(stop).as_deref(), stop)
+        }
+    }
 
     fn pipeline(pulse: bool) -> Transys {
         let mut ts = Transys::new();
@@ -369,7 +402,7 @@ mod tests {
         ts.add_latch(hi, Some(Lit::FALSE), next_hi);
         ts.add_latch(lo, Some(Lit::FALSE), next_lo);
         ts.bad.push(ts.rel.new_and([hi.lit(), lo.lit()]));
-        let mut w = Window {
+        let w = Window {
             ts,
             keep: vec![hi, lo],
             phase: vec![hi.lit(), lo.lit()],
@@ -379,6 +412,19 @@ mod tests {
         };
         let stages = w.stages(&|| false).unwrap();
         assert_eq!(stages.len(), 3);
+        let mut schedule = Schedule {
+            window: w,
+            stages: Some(stages.clone()),
+        };
+        assert!(schedule.due(1, 0));
+        schedule.stages.as_mut().unwrap().pop();
+        assert!(!schedule.due(1, 0));
+        schedule.stages = None;
+        assert!(!schedule.due(6, 1024));
+        assert!(schedule.due(7, 1024));
+        assert!(!schedule.due(8, 1023));
+        assert!(schedule.due(9, 1023));
+        let mut w = schedule.window;
         assert_eq!(stages[0], vec![!hi.lit(), !lo.lit(), input.lit()]);
         // All three enumerated phases are safe. Phase 3 is omitted from
         // that split but must be caught by the final unrestricted query.
