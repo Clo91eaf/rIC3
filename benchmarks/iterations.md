@@ -113,6 +113,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [b6da0c7](results/all-b6da0c7-60.csv) | 162 | 311 | 149 | 0 | 19 | 11253.78 | 2715.29 | 4.14× |
 | [1b60714](results/all-1b60714-60.csv) | 165 | 313 | 148 | 0 | 17 | 11083.53 | 2446.05 | 4.53× |
 | [ce6f697](results/all-ce6f697-60.csv) | 166 | 314 | 148 | 0 | 16 | 11083.18 | 2402.39 | 4.61× |
+| [3f8dbca](results/all-3f8dbca-60.csv) | 167 | 314 | 147 | 0 | 16 | 11045.77 | 2252.85 | 4.90× |
 
 ## Changes after the initial comparison
 
@@ -2916,3 +2917,61 @@ The reference in this file is 1b60714. The wall medians in seconds were
 The three large increases did not recur at their original magnitude.
 The smaller increases remain in the data. Repeats do not replace any
 of the 330 primary observations.
+
+### Choosing a paired search from literal deletion feedback in 3f8dbca
+
+The first search can now switch to a clock pair after 128
+generalizations at level eight or deeper when learning over internal
+signals on a bus narrower than 1,024 bits. This applies only to a
+scheduled retry without an outstanding wide probe. When both searches
+use internal signals, the second skips the parent preference if the
+first attempted at least 128 generalizations and succeeded in fewer
+than a quarter of all literal deletion attempts.
+
+Two exploratory comparisons used development builds, three alternating
+trials per model on a fixed CPU and a 90 s external deadline.
+[Earlier switching alone](results/clock-handoff-3f8dbca-90.csv)
+reduced the median CPU time for cv32e40x-p667 from 13.33 to 11.96 s.
+[Always dropping the parent preference in the internal retry](results/clock-order-3f8dbca-90.csv)
+improved p667 from 11.88 to 4.07 s but increased p144 from 21.49 to
+28.18 s. Both variants timed out three times each on veer-p7.
+The observed deletion rates on p667 and p144 informed the cutoff.
+These models were used for tuning.
+
+The [full run](results/all-3f8dbca-60.csv) solved the same 314 models
+as ce6f697 and all 167 solved by 036f363. It took 2,252.85 s overall.
+It achieved 16.95× on the original sample, 4.69× on its complement and
+3.42× on the difficult set with 90 of 106 solved. Even excluding the
+960 s charged for timeouts leaves 1,292.85 s against a total target of
+1,104.58 s. [Host load samples](results/load-3f8dbca-60.csv) include
+unrelated C++ compilation in ten samples. Changes in full-run time
+include variation on models unaffected by this patch.
+
+Of the 17 first-run increases against 036f363, 16 were in the original
+sample. In [three repeats per model](results/recheck-all-3f8dbca-60.csv),
+11 median increases remained, totaling 0.155 s. The other initial
+increase, cal86, changed from 4.48 vs 5.73 s to 4.37 vs 3.97 s.
+The only increase exceeding 10 s against ce6f697 was veer_axi-p73,
+up from 25.14 to 52.27 s. Its [three repeat medians](results/slow-recheck-3f8dbca-60.csv)
+were 35.41 and 32.67 s. Both binaries solved all
+[nine Sokoban models](results/bridge-recheck-3f8dbca-60.csv) on each repeat.
+
+[Four alternating pairs on fixed CPUs](results/clock-recheck-3f8dbca-60.csv)
+compared the release binaries with 60 s deadlines and debug logging.
+The following times are wall medians. Counts refer to the first IC3
+search only.
+
+| cv32e40x model | Generalizations | ce6f697 (s) | 3f8dbca (s) |
+| --- | ---: | ---: | ---: |
+| p144 | 512 → 136 | 25.34 | 23.34 |
+| p664 | 255 → 255 | 1.35 | 1.91 |
+| p667 | 512 → 128 | 15.22 | 4.90 |
+| p743 | 512 → 128 | 23.78 | 24.18 |
+| p767 | 405 → 405 | 11.10 | 10.96 |
+
+The [certificate audit](results/certificates-3f8dbca.csv) covers all
+204 proofs and 110 traces. Of the 314 hashes, 313 matched ce6f697.
+The new p667 proof passed an independent check. The [replay logs](results/routes-3f8dbca.csv)
+show 296 clauses in its paired invariant, down from 577. Both versions
+produced the same 31-step p73 witness. A further proof for xepic_a17-p0
+passed outside the timed run and its 60 s charge remains unchanged.
