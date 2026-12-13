@@ -1,0 +1,37 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,base,,UNSAT,24.061719435965642
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,new,,UNSAT,28.630309944041073
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,new,,UNSAT,42.25522564398125
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,base,,UNSAT,36.76646311802324
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,base,,UNSAT,24.510569563950412
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,new,,UNSAT,26.018451023031957
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,new,,UNSAT,27.702022434095852
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,base,,UNSAT,59.0263193330029
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,base,,UNSAT,42.001509659108706
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,new,,UNSAT,35.909698443021625
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,base,,UNSAT,29.291593502042815
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,new,,UNSAT,27.18101066595409
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,base,,UNSAT,27.658920167014003
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,new,,UNSAT,26.049539231928065
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,base,,UNSAT,26.91791625204496
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,new,,UNSAT,27.254281251924112
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,new,,UNSAT,26.449200707953423
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,base,,UNSAT,27.924941890058108
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,0,base,,UNSAT,20.467695020022802
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,0,new,,UNSAT,20.274481352069415
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,1,new,,UNSAT,20.34015537495725
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,1,base,,UNSAT,20.044683607062325
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,2,base,,UNSAT,20.34773886797484
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,2,new,,UNSAT,20.851901298970915

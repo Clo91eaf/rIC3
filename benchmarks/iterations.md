@@ -94,6 +94,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [98dd741](results/all-98dd741-60.csv) | 163 | 299 | 136 | 0 | 31 | 11215.12 | 3359.46 | 3.34× |
 | [a592099](results/all-a592099-60.csv) | 166 | 304 | 138 | 0 | 26 | 11045.40 | 2872.99 | 3.84× |
 | [63725ca](results/all-63725ca-60.csv) | 168 | 304 | 136 | 0 | 26 | 11005.56 | 2812.40 | 3.91× |
+| [9d66d5b](results/all-9d66d5b-60.csv) | 164 | 300 | 136 | 0 | 30 | 11182.28 | 3223.13 | 3.47× |
 
 ## Changes after the initial comparison
 
@@ -2096,3 +2097,26 @@ paused. Both 98dd741 and a592099 solved every trial.
 The large increases seen under mixed load did not recur. These trials
 cannot isolate CPU affinity from changes in concurrent load. They leave
 the original 330-model results unchanged.
+
+### Removing the activation literal in 9d66d5b
+
+The propagation cursor correction retained all 164 baseline solves.
+The speedup was 17.32× on the original 126 cases, 3.28× on the other
+204, and 2.39× on the difficult group (76/106). The candidate spent
+1423.13 s on solved models and 1800 s on 30 timeouts. All [108 SAT and
+192 UNSAT certificates](results/certificates-9d66d5b.csv) passed and
+matched the corresponding hashes from 63725ca. Five proofs generated
+outside the timed run also passed.
+
+For [14 models slower than 036f363](results/recheck-all-9d66d5b-60.csv)
+five retained a higher median. The increases summed to 0.046 s. The
+[seven transfer cases](results/bridge-recheck-9d66d5b-60.csv) finished in
+all repeats, with the largest increase on level_73 (4.22 to 4.69 s).
+
+[Four timeouts relative to 63725ca](results/history-recheck-9d66d5b-60.csv)
+all solved on every repeat with both default binaries. In order, the
+medians changed from 24.51 to 28.63 s on Problem05_label49+token_ring.06,
+42.00 to 27.70 s on Problem17_label44, 27.66 to 26.45 s on p151 and
+20.35 to 20.34 s on p743. Disabling adaptive search in 9d66d5b timed out
+on all twelve repeats. These measurements ran alongside builds and other
+diagnostics. They do not replace the four timeouts.
