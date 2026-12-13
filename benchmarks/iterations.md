@@ -1830,3 +1830,11 @@ medians than 036f363, with 0.083 s of positive differences in total.
 The largest full-run regression was cal86 (4.41 to 5.34 s). The median
 gap was 0.027 s on the retest of all slower cases, and a [separate
 retest](results/recheck-385d7ca-60.csv) gave 4.49 to 4.13 s.
+
+On [three alternating repeats of the five losses](results/history-recheck-385d7ca-60.csv),
+the median times in seconds for 8fe568a and 385d7ca were 40.99 and 50.70
+for xepic_a17-p0 (one timeout each), 27.89 and 35.42 for Problem05_label49
+with token_ring (one timeout on 8fe568a), 25.73 and 26.07 for
+Problem17_label44, 18.63 and 18.34 for p131, and 22.09 and 24.03 for
+veer_axi-p73. Every adaptive-off repeat timed out. The two largest median
+regressions occurred outside the changed paired-clock search.

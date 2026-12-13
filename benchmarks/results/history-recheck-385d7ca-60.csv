@@ -1,0 +1,46 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/x-epic/xepic_a17-p0.aig,0,base,,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,0,new,,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,new,,UNSAT,50.70365373999812
+2024/hkust/x-epic/xepic_a17-p0.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,base,,UNSAT,40.98905424494296
+2024/hkust/x-epic/xepic_a17-p0.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,2,base,,UNSAT,35.22183006606065
+2024/hkust/x-epic/xepic_a17-p0.aig,2,new,,UNSAT,34.308811058988795
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,new,,UNSAT,49.18908794107847
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,base,,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,base,,UNSAT,27.89430980500765
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,new,,UNSAT,35.417824669973925
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,base,,UNSAT,27.08497124304995
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,new,,UNSAT,22.927508261986077
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,base,,UNSAT,25.617672966094688
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,new,,UNSAT,26.070083674043417
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,base,,UNSAT,26.9168871169677
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,new,,UNSAT,26.01702818996273
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,new,,UNSAT,26.452418149914593
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,base,,UNSAT,25.72715579997748
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,0,base,,UNSAT,18.331600885954686
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,0,new,,UNSAT,18.339979519951157
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,1,new,,UNSAT,19.915299587068148
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,1,base,,UNSAT,18.705248860060237
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,2,base,,UNSAT,18.631168844061904
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,2,new,,UNSAT,18.049854610930197
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,new,,SAT,21.820935133029707
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,base,,SAT,22.02740045194514
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,base,,SAT,23.94221129291691
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,new,,SAT,24.742082035983913
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,base,,SAT,22.08564306399785
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,new,,SAT,24.026658891001716
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,off,--adaptive false,TIMEOUT,60
