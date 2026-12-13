@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,base,,UNSAT,57.81091279804241
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,new,,UNSAT,33.97874809696805
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,new,,UNSAT,35.247564457007684
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,base,,UNSAT,32.59919568407349
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,base,,UNSAT,32.27159193495754
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,new,,UNSAT,38.268751155002974
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,0,base,,UNSAT,30.13920359511394
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,0,new,,UNSAT,22.17361662501935
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,1,new,,UNSAT,15.600433158921078
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,1,base,,UNSAT,15.603468327084556
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,2,base,,UNSAT,15.557253506034613
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,2,new,,UNSAT,15.45567910792306

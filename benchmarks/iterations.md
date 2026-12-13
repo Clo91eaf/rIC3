@@ -106,6 +106,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [3e53910-repeat](results/all-3e53910-repeat-60.csv) | 166 | 308 | 142 | 0 | 22 | 11160.47 | 2839.01 | 3.93× |
 | [fd44e2e](results/all-fd44e2e-60.csv) | 162 | 305 | 143 | 0 | 25 | 11222.14 | 3073.74 | 3.65× |
 | [423b95a](results/all-423b95a-60.csv) | 163 | 308 | 145 | 0 | 22 | 11140.26 | 2735.17 | 4.07× |
+| [6804646](results/all-6804646-60.csv) | 164 | 310 | 146 | 0 | 20 | 11083.46 | 2566.75 | 4.32× |
 
 ## Changes after the initial comparison
 
@@ -2601,3 +2602,56 @@ proofs. Reversed-error violated safety initially. Reset-release made
 the property false on step 3 even though the added condition vanishes
 after reset. Certifaiger validated all six proofs and both traces.
 The variants are outside the timed suite.
+
+## Earlier sampled induction and constants after reset (6804646)
+
+[All 330 pairs](results/all-6804646-60.csv) took 11,083.46 s for 036f363
+and 2,566.75 s for 6804646, a 4.3181× speedup. The candidate retained
+all 164 baseline solves and all 308 solves from 423b95a. It solved 310
+models, 110 SAT and 200 UNSAT. The 126 development models gained 18.61×,
+the other 204 gained 4.11× and the 106 hard models gained 3.01× with 86
+solved. The 20 timeouts cost 1,200 s and the solved cases cost 1,366.75 s.
+Each exceeds the total budget of 1,108.35 s. The workspace suite passed
+316 tests with 4 ignored.
+
+* b5869f0 moves sampled induction earlier on verified stage sequences.
+  fastfir_second-p10 went from 40.87 to 18.89 s and p45 from 31.76 to
+  8.46 s. The [isolated comparison](results/sampled-pairs-b5869f0-60.csv)
+  against 423b95a also improved the CPU medians for p10, p45 and p50.
+* 6804646 checks whether symbolic constants after reset suffice for a
+  two-step invariant. cv32e40x-p193 went from a timeout to 17.28 s.
+  The other gain, veer_axi-p73, returned in 44.67 s with a 31-step trace.
+  It was already solved in earlier runs and remains sensitive to load.
+* [All 310 certificates](results/certificates-6804646.csv) passed.
+  Of 308 shared witnesses, 307 had the same SHA-256 as 423b95a. For
+  fastfir_second-p50, check_split.py ran all nine Certifaiger checks,
+  using check_induction for both cofactors and ABC for Transition.
+  The p193 proof matched the development proof byte for byte. The direct
+  checker took 923.77 s including 770.84 s for Transition. Independent
+  checking is outside the timing window for both solvers.
+
+[All 16 increases over 036f363](results/recheck-all-6804646-60.csv)
+occurred in the development set. Seven persisted on three-run medians
+with a total increase of 0.037 s.
+[None crossed both thresholds](results/recheck-6804646-60.csv).
+The [nine bridge models](results/bridge-recheck-6804646-60.csv)
+took 49.56 and 52.66 s on summed medians against 423b95a.
+[Host samples](results/load-6804646-60.csv) cover the timed run.
+
+Against 423b95a, Problem17_label44 and cv32e40x-p18 slowed by more
+than 10 s. [Three alternating pairs per model](results/slow-recheck-6804646-60.csv)
+gave wall medians of 32.60 → 35.25 s and 15.60 → 15.60 s.
+[Repeating against fd44e2e](results/peak-recheck-6804646-60.csv) gave
+31.68 → 42.91 s and 29.72 → 29.28 s. One fd44e2e run timed out.
+
+[Clock model pairs](results/clock-recheck-6804646-60.csv) against 423b95a
+gave CPU medians of 41.97 → 50.16 s on p151, 28.79 → 24.48 s on p524,
+and 44.08 → 52.27 s on p73. One 6804646 run on p151 timed out.
+[Four further pairs on different cores](results/cpu-recheck-6804646-60.csv)
+with debug logging gave 28.61 → 28.22 s for Problem17_label44, 29.41 →
+29.07 s for p151 and 28.96 → 28.38 s for p73. All 24 runs solved.
+All eight Problem17_label44 runs expanded the same 11 targets with
+identical case and predecessor counts. Completed runs on p151 and p73
+respectively used 13,571 and 1,649 SAT queries in both versions.
+The timing differences varied between batches. No rerun replaces a
+trial in the 330-model comparison.
