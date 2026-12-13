@@ -2206,3 +2206,35 @@ went from 31.59 to 32.48 seconds on Problem17_label44 and from 16.51 to
 overlapped other diagnostics. The largest median increase across the
 [seven transfer cases](results/bridge-recheck-c5ede1d-60.csv) was 0.08
 seconds on level_27. Original full-run timings remain unchanged.
+
+### Composing loop invariants in 3b60a77
+
+The [full comparison](results/all-3b60a77-60.csv) retained all 163
+baseline solves and added 140. Time fell from 11158.65 to 3030.08
+seconds (3.68×). The 27 timeouts cost 1620 seconds, exceeding the
+1115.86 second total budget for 10×. Speedups were 18.48× on the
+original 126, 3.49× on the other 204 and 2.54× on the 106 hard cases
+(79 solved). All [107 counterexamples and 196 proofs](results/certificates-3b60a77.csv)
+passed validation. The 302 results shared with c5ede1d had identical
+certificate hashes. Four more certificates passed with extra time.
+The new solve took 22.78 seconds. The [composition controls](witnesses/README.md#two-loops-with-distinct-invariants)
+exercise a data permutation and two cross-branch faults.
+
+Of [15 slower cases](results/recheck-all-3b60a77-60.csv), nine remained
+slower by median, totaling 0.089 seconds extra. The largest median
+increase in the [seven transfer tests](results/bridge-recheck-3b60a77-60.csv)
+against c5ede1d was 0.40 seconds on level_10.
+
+Three solves from c5ede1d timed out here. [Three repeat trials](results/history-recheck-3b60a77-60.csv)
+recovered all three with both releases. Problem05 went from 22.75 to
+24.79 seconds, p151 from 27.81 to 26.65 and veer_axi p73 from 23.73 to
+23.71. All nine attempts with adaptive search disabled timed out.
+[CPU-pinned pairs](results/slow-recheck-3b60a77-60.csv) covered all
+nine increases of at least ten seconds relative to c5ede1d. Seven
+seconds of additional median time on cv32e40x p18 did not persist
+in [lower-concurrency repeats](results/p18-recheck-3b60a77-80.csv)
+with an 80 second external limit and solver statistics enabled.
+Both releases performed 1154 generalizations and verified 413 lemmas
+on each run. [Repeats against dbaacf9](results/peak-recheck-3b60a77-60.csv)
+still show an increase on p73 from 26.11 to 34.07 seconds. Repeat
+trials are diagnostic only.

@@ -295,3 +295,43 @@ for aag in "$tmp"/variants/*.aag; do
         python3 -B benchmarks/check_split.py "$aig" "$aig.wit"
 done
 ```
+
+## Two loops with distinct invariants
+
+The PALS / Problem12 proof is about 38 MiB in ASCII. To regenerate
+the proof and the three untimed [controls](../composed_variants.py),
+set `solver` to the path of the `3b60a77` release binary. Keep the generator
+from this directory when using a separate checkout for that binary.
+The original has 432 latches, of which only two have a fixed reset.
+Certifaiger checks the original and the strengthened invariant as
+separate circuits. The induction query uses Kissat directly. The
+transition check verifies the zero miter. Allow several minutes per proof.
+
+```sh
+export CERTIFAIGER_BIN="$checker/bin"
+nix develop --command cargo build --release --locked --example check_transition
+export TRANSITION_CHECK="$PWD/target/release/examples/check_transition"
+model="$data/bitlevel/safety/2024/sosylab/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label01.aig"
+tmp=$(mktemp -d)
+"$CERTIFAIGER_BIN/aigtoaig" "$model" "$tmp/program.aag"
+python3 -B benchmarks/composed_variants.py "$tmp/program.aag" "$tmp/variants"
+for file in "$tmp"/variants/*.aag; do
+    "$CERTIFAIGER_BIN/aigtoaig" "$file" "${file%.aag}.aig"
+done
+for file in "$model" "$tmp"/variants/*.aig; do
+    proof="$tmp/$(basename "$file").wit"
+    "$solver" check "$file" --ui false --cert "$proof" ic3
+    python3 -B benchmarks/check_split.py "$file" "$proof"
+done
+```
+
+The renamed instance
+exchanges the first two 32-bit data words, including their resets and
+all fanouts. The solver used the composite invariant on this instance
+and all nine obligations passed. The other two instances make a
+transition to error location three legal from location one or two.
+Both returned SAT at depth three. Certifaiger replayed both traces.
+The edits to the validity logic changed the search path to ordinary IC3,
+so these two runs check end-to-end behavior. Separate unit tests cover
+rejection of incorrect invariant candidates and transitions leaving the
+selected region.
