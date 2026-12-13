@@ -92,6 +92,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [25ee8fd](results/all-25ee8fd-60.csv) | 164 | 302 | 138 | 0 | 28 | 11039.97 | 3070.33 | 3.60× |
 | [5372159](results/all-5372159-60.csv) | 163 | 299 | 136 | 0 | 31 | 11130.71 | 3243.25 | 3.43× |
 | [98dd741](results/all-98dd741-60.csv) | 163 | 299 | 136 | 0 | 31 | 11215.12 | 3359.46 | 3.34× |
+| [a592099](results/all-a592099-60.csv) | 166 | 304 | 138 | 0 | 26 | 11045.40 | 2872.99 | 3.84× |
 
 ## Changes after the initial comparison
 
@@ -2017,3 +2018,36 @@ the two versions solved all four cases that had also timed out in
 The three other large timing swings reduced to median increases of
 0.03 s on p144, 0.23 s on Problem14_label52 and 0.34 s on Problem14_label54.
 The five extra certificates passed checks. All five timeouts remain charged.
+
+### Clearing a blocked route in a592099
+
+When the receiving side has ample space but the route to the bridge
+is blocked, a 0–1 breadth-first search counts the obstructed steps.
+This guides the search for a legal transfer schedule. The new
+[level 66 witness](witnesses/README.md#level-66) took 4.78 s in the
+[full run](results/all-a592099-60.csv). In [alternating repeats](results/bridge-recheck-a592099-60.csv)
+the median went from a timeout to 4.284 s. Times increased for levels
+10 (11.602 to 12.582 s), 16 (3.704 to 3.723 s) and 48 (2.266 to 2.690 s).
+They fell for levels 5 (0.565 to 0.540 s), 27 (4.085 to 3.771 s)
+and 73 (5.125 to 3.958 s).
+
+Overall speedup reached 3.84×, with 18.00× on the original 126 models,
+3.65× on the other 204 and 2.65× on the 106 hard models (80 solved).
+All 166 baseline solves and all 299 previous solves were retained.
+The 26 timeouts cost 1560 s. Solved models took 1312.99 s, already above
+the target of 1104.54 s. All [108 SAT and 196 UNSAT certificates](results/certificates-a592099.csv)
+passed checks. All 299 certificates for shared solves matched 98dd741
+byte for byte. Of [14 slower cases relative to the baseline](results/recheck-all-a592099-60.csv)
+eight retained a higher median, adding 0.111 s in total. The largest
+increase was 0.072 s on dblclockfft_butterfly_ck1 p428.
+
+[Five additional comparisons](results/slow-recheck-a592099-60.csv)
+ran alongside certificate checks, builds and other diagnostics. Four
+models solved after a timeout in 98dd741 also solved with the old binary
+on all three repeats. Median times changed from 47.40 to 29.52 s for
+Problem05_label49+token_ring.06, 38.56 to 41.84 s for Problem17_label44,
+38.11 to 42.68 s for p151 and 34.15 to 50.19 s for veer_axi p73.
+The last had one new timeout. Both full runs timed out on xepic_a17-p0.
+In repeats it went from one timeout to two, raising the median from
+46.12 to 60 s. Its separately generated proof passed verification.
+These four recovered solves cannot be attributed to the route search.
