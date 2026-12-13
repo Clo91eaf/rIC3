@@ -16,6 +16,7 @@ unsafe extern "C" {
     fn cadical_solver_solve(s: *mut c_void, assumps: *mut c_int, len: c_int) -> c_int;
     fn cadical_solver_constrain(s: *mut c_void, constrain: *mut c_int, len: c_int);
     fn cadical_solver_simplify(s: *mut c_void) -> c_int;
+    fn cadical_solver_fixed(s: *mut c_void, lit: c_int) -> c_int;
     fn cadical_solver_freeze(s: *mut c_void, lit: c_int);
     fn cadical_set_polarity(s: *mut c_void, lit: c_int);
     fn cadical_unset_polarity(s: *mut c_void, lit: c_int);
@@ -52,6 +53,18 @@ pub struct CaDiCaL {
 }
 
 impl CaDiCaL {
+    /// The value implied at decision level zero, if known. This excludes
+    /// decisions and temporary assumptions from the last model.
+    pub fn root_value(&self, lit: Lit) -> Option<bool> {
+        // SAFETY: fixed is a read-only query on a live solver. The encoding
+        // is the same nonzero signed DIMACS literal used by solve.
+        match unsafe { cadical_solver_fixed(self.solver, lit_to_cadical_lit(&lit)) } {
+            1 => Some(true),
+            -1 => Some(false),
+            _ => None,
+        }
+    }
+
     /// Keep search-time simplification off for this instance. Useful for
     /// batches of related assumption queries over a large fixed formula.
     pub fn without_inprocessing() -> Self {

@@ -2,6 +2,21 @@ use logicrs::satif::Satif;
 use satif_cadical::CaDiCaL;
 
 #[test]
+fn root_values_exclude_temporary_assumptions() {
+    let mut s = CaDiCaL::without_inprocessing();
+    let a = s.new_var().lit();
+    let b = s.new_var().lit();
+    s.add_clause(&[a, !b]);
+    assert!(s.solve(&[b]));
+    assert_eq!(s.root_value(a), None);
+    assert_eq!(s.root_value(!b), None);
+    s.add_clause(&[!a]);
+    s.solve_limited(&[], 0);
+    assert_eq!(s.root_value(!a), Some(true));
+    assert_eq!(s.root_value(b), Some(false));
+}
+
+#[test]
 fn exhausted_conflict_budget_is_inconclusive_and_resets() {
     let mut solver = CaDiCaL::new();
     let a = solver.new_var().lit();

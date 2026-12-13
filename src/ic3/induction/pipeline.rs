@@ -1,6 +1,7 @@
 //! Strengthen k-induction with history bits. Each valid stage must be
 //! preceded by the previous stage. The history variables are real latches
 //! in both the SAT instance and the emitted induction witness.
+mod compact;
 use crate::{
     BlProof,
     kind::Kind,
@@ -97,16 +98,26 @@ fn check(ts: &Transys, p: &Pipeline, cubes: &[LitVec], stop: &impl Fn() -> bool)
         exclude(&mut s, &[bad, !guard], stop)?;
         s.add_clause(&[guard]);
     }
-    for &(x, y) in &p.reads {
-        let (a, b) = (u.lit_next(x, K - 3), u.lit_next(y, K - 3));
+    let mut outputs: Vec<_> = p
+        .reads
+        .iter()
+        .flat_map(|&(x, y)| [x, y])
+        .map(|l| u.lit_next(l, K - 3))
+        .collect();
+    let split = outputs.len();
+    outputs.extend(p.errors.iter().map(|&l| u.lit_next(l, K)));
+    outputs.push(bad);
+    compact::rebuild(&u, p, cubes, &mut s, &mut outputs, stop)?;
+    for pair in outputs[..split].chunks_exact(2) {
+        let (a, b) = (pair[0], pair[1]);
         exclude(&mut s, &[a, !b], stop)?;
         exclude(&mut s, &[!a, b], stop)?;
     }
     log::debug!("pipeline operands checked");
-    for &e in &p.errors {
-        exclude(&mut s, &[u.lit_next(e, K)], stop)?;
+    for &e in &outputs[split..] {
+        exclude(&mut s, &[e], stop)?;
     }
-    exclude(&mut s, &[u.lit_next(ts.bad[0], K)], stop)
+    Some(())
 }
 
 pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<BlProof> {
@@ -136,8 +147,9 @@ mod tests {
         ts.add_input(data);
         let issue = ts.new_var().lit();
         let seen = ts.new_var().lit();
-        let start = ts.rel.new_and([request.lit(), !seen, !issue]);
-        let sticky = ts.rel.new_or([issue, seen]);
+        let ready = ts.rel.new_and([!seen, !issue]);
+        let start = ts.rel.new_and([request.lit(), ready]);
+        let sticky = !ts.rel.new_and([!issue, !seen]);
         ts.add_latch(issue.var(), Some(Lit::FALSE), start);
         ts.add_latch(seen.var(), Some(Lit::FALSE), sticky);
         let first = remember(&mut ts, issue);
@@ -145,7 +157,9 @@ mod tests {
         let done = remember(&mut ts, second);
         let left = remember(&mut ts, data.lit());
         let right = remember(&mut ts, data.lit());
-        let diff = ts.rel.new_xor(left, right);
+        let a = ts.rel.new_and([left, !right]);
+        let b = ts.rel.new_and([!left, right]);
+        let diff = !ts.rel.new_and([!a, !b]);
         let bad = ts.rel.new_and([done, diff]);
         ts.bad.push(bad);
         let p = Pipeline {
@@ -163,6 +177,7 @@ mod tests {
     fn stage_history_and_operand_guesses_are_checked() {
         let (mut ts, mut p) = example();
         let cubes = strengthen(&mut ts, &p);
+        assert!(crate::transys::product::Circuit::read(&ts).is_some());
         assert!(check(&ts, &p, &cubes, &|| false).is_some());
         p.reads[0].1 = !p.reads[0].1;
         assert!(check(&ts, &p, &cubes, &|| false).is_none());
@@ -170,6 +185,21 @@ mod tests {
         let first = p.stages[1];
         ts.next.insert(first.var(), first);
         ts.init.insert(first.var(), Lit::TRUE);
+        assert!(check(&ts, &p, &cubes, &|| false).is_none());
+    }
+
+    #[test]
+    fn a_real_error_survives_comparison_reduction() {
+        let (mut ts, mut p) = example();
+        let mut delayed = Lit::TRUE;
+        for _ in 0..K {
+            delayed = remember(&mut ts, delayed);
+        }
+        // The first K states are safe. At K there is an error even
+        // though the guessed operand equality holds.
+        ts.bad[0] = ts.rel.new_and([delayed, p.guard[0]]);
+        p.errors.clear();
+        let cubes = strengthen(&mut ts, &p);
         assert!(check(&ts, &p, &cubes, &|| false).is_none());
     }
 
