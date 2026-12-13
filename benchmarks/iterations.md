@@ -107,6 +107,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [fd44e2e](results/all-fd44e2e-60.csv) | 162 | 305 | 143 | 0 | 25 | 11222.14 | 3073.74 | 3.65× |
 | [423b95a](results/all-423b95a-60.csv) | 163 | 308 | 145 | 0 | 22 | 11140.26 | 2735.17 | 4.07× |
 | [6804646](results/all-6804646-60.csv) | 164 | 310 | 146 | 0 | 20 | 11083.46 | 2566.75 | 4.32× |
+| [35b5f29](results/all-35b5f29-60.csv) | 163 | 309 | 146 | 0 | 21 | 11136.06 | 2641.47 | 4.22× |
 
 ## Changes after the initial comparison
 
@@ -2655,3 +2656,55 @@ identical case and predecessor counts. Completed runs on p151 and p73
 respectively used 13,571 and 1,649 SAT queries in both versions.
 The timing differences varied between batches. No rerun replaces a
 trial in the 330-model comparison.
+
+### Decoder projection in 35b5f29
+
+The [paired run](results/all-35b5f29-60.csv) of 330 models with a 60 s
+external limit, one single-threaded engine per model and 32 jobs took
+11,136.065 s for 036f363 and 2,641.468 s for 35b5f29 (4.22×). It includes
+startup, parsing and preprocessing. The 21 timeouts cost 1,260 s, while
+the 309 finishes took 1,381.47 s. Each part exceeds the 10× budget of
+1,113.61 s. The original 126 models improved by 17.74×, the other 204 by
+4.00× and the 106 hard models by 2.96× with 85 solved. The [load samples](results/load-35b5f29-60.csv)
+show up to two concurrent C++ compiler processes unrelated to this build.
+The full run retains all timeouts and uses no replacement timings.
+
+The candidate solved all 163 baseline finishes. Of the [14 slower pairs](results/recheck-all-35b5f29-60.csv),
+eight remained slower by median in three repetitions, adding 0.0365 s
+in total. None crossed the [regression threshold](results/recheck-35b5f29-60.csv).
+The [certificate records](results/certificates-35b5f29.csv) cover 110
+traces and 199 proofs. All 308 common finishes with 6804646 have identical
+witness hashes. The new cv32e40x-p530 proof passed all nine Certifaiger
+checks in 64.75 s outside the timed run. The solver took 24.93 s and
+used 235 clauses learned over 42 control bits and seven predicates.
+The auxiliary proof describes a decoder class and six varying operands.
+Restoring its clauses requires checking the reset prefix and both phases
+of the original circuit. The [extra models](queue_variants.py) test two
+independent input and state permutations and a reset-release error.
+All three passed witness checking.
+
+Relative to 6804646, total time increased by 74.72 s. Two previous
+finishes timed out. [Three alternating trials](results/history-recheck-35b5f29-60.csv)
+again lost Problem17_label44 once, with medians of 30.12 → 32.60 s.
+Both versions finished cv32e40x-p151 in all three, at 43.85 → 33.93 s.
+Disabling adaptation timed out in all six runs. In [four more pairs on
+fixed cores](results/clock-recheck-35b5f29-60.csv), all 24 runs on these
+two models and veer_axi-p73 finished. Median CPU time for Problem17_label44
+increased from 34.78 to 37.28 s with identical branch and predecessor
+counts across 11 targets. For p151 it changed from 38.23 to 38.15 s
+with 1,280 generalizations and 13,571 outer SAT calls in each run.
+Neither model entered the new auxiliary IC3 proof.
+
+The [three increases over 10 s](results/slow-recheck-35b5f29-60.csv)
+relative to 6804646 all finished in three more pairs per model.
+Problem17_label44 and fastfir_second-p10 were slower by 1.38 and 6.93 s
+by median. The increase on cv32e40x-p131 reversed in this test. [Against
+423b95a](results/peak-recheck-35b5f29-60.csv), p131 remained slower by
+12.64 s. [Nine Sokoban comparisons](results/bridge-recheck-35b5f29-60.csv)
+with 6804646 had no losses. These groups overlap.
+
+[Four further pairs on a different core](results/cpu-recheck-35b5f29-60.csv)
+reduced the p10 difference to 11.00 → 11.35 s of CPU time. Each run
+reported 113 generalizations and 228 outer SAT queries. All timings
+include the full process. Additional certificate generation and checking
+were done after the 330-model timed run.
