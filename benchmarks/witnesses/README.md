@@ -365,3 +365,17 @@ The edits to the validity logic changed the search path to ordinary IC3,
 so these two runs check end-to-end behavior. Separate unit tests cover
 rejection of incorrect invariant candidates and transitions leaving the
 selected region.
+
+## CV32E40X p567
+
+The [p567 trace](cv32e40x-p567.cex.gz) reaches property 0 at depth 13.
+IC3 found a path of depth 6 on the circuit with two clock phases per
+step. It expanded the inputs, restored the clock values, and replayed
+the path until the error in the second half of the last pair. Certifaiger
+checked the resulting trace on the original circuit with 18 constraints.
+
+```sh
+model="$data/bitlevel/safety/2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p567.aig"
+gzip -dc benchmarks/witnesses/cv32e40x-p567.cex.gz > "$tmp/cv32e40x-p567.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/cv32e40x-p567.cex"
+```

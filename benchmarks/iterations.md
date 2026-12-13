@@ -2381,3 +2381,24 @@ The medians for p151 rose from 37.35 to 41.19 s and veer_axi-p71 from
 33.54 to 36.11 s. The other five medians fell. In particular, miter 95
 went from 20.63 to 17.23 s, reversing the earlier direction. The clock
 and miter searches were unchanged between these versions.
+
+### Paired clock experiments before 3e53910
+
+[Eight exploratory cases](results/clock-experiments-45f75bd-82.csv)
+used development builds without LTO. Each model ran on a fixed CPU.
+The three variants rotated in order across three trials with an 82 s
+diagnostic timeout. Other jobs were active. The default used the clock
+policy from 45f75bd. The early variant allowed a paired retry from
+level 10 after 256 generalizations for fewer than 1,024 inputs. It
+improved the median on p256 from 24.20 to 12.68 s, but on p151 it
+selected a different literal order and timed out all three times.
+The default solved p151 in 41.10, 45.81 and 43.95 s. The branchless
+variant used a non-short-circuit Boolean OR for the two blocker tests
+during SAT propagation. Its medians improved on p131 but increased
+on p144, p151 and p743. Neither experimental variant was adopted.
+
+3e53910 allows the earlier retry after 512 generalizations at the start
+of a frame before deletion attempts. It also recovers both original
+steps of a counterexample found by the paired IC3 search. The first
+violation in [the checked p567 trace](witnesses/README.md#cv32e40x-p567)
+is at step 13.
