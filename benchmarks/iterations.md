@@ -93,6 +93,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [5372159](results/all-5372159-60.csv) | 163 | 299 | 136 | 0 | 31 | 11130.71 | 3243.25 | 3.43× |
 | [98dd741](results/all-98dd741-60.csv) | 163 | 299 | 136 | 0 | 31 | 11215.12 | 3359.46 | 3.34× |
 | [a592099](results/all-a592099-60.csv) | 166 | 304 | 138 | 0 | 26 | 11045.40 | 2872.99 | 3.84× |
+| [63725ca](results/all-63725ca-60.csv) | 168 | 304 | 136 | 0 | 26 | 11005.56 | 2812.40 | 3.91× |
 
 ## Changes after the initial comparison
 
@@ -2051,3 +2052,28 @@ The last had one new timeout. Both full runs timed out on xepic_a17-p0.
 In repeats it went from one timeout to two, raising the median from
 46.12 to 60 s. Its separately generated proof passed verification.
 These four recovered solves cannot be attributed to the route search.
+
+### Assumption-free SAT calls in 63725ca
+
+The full comparison kept all 168 baseline solves. The candidate solved
+the same 304 models as a592099. [All 108 counterexamples and 196 proofs](results/certificates-63725ca.csv)
+passed verification and matched the previous certificate hashes. The
+speedup was 17.15× on the initial 126 models, 3.72× on the remaining 204,
+and 2.69× on the 106 harder models (80 solved). The solved models alone
+used 1252.40 s, above the 1100.56 s target, plus 1560 s for 26 timeouts.
+The correctness fix is independent of timing variation across runs.
+
+Of [20 models slower than 036f363](results/recheck-all-63725ca-60.csv),
+seven remained slower by median time, adding 0.053 s in total. In a
+[separate comparison to a592099](results/slow-recheck-63725ca-60.csv)
+fastfir p10 rose from 26.96 to 28.58 s on the median of three repeats.
+[Seven transfer search models](results/bridge-recheck-63725ca-60.csv)
+finished in both versions on every repeat. The largest increase was
+0.21 s for level_73.
+
+The [180 s diagnostic](results/extended-63725ca-180.csv) covered all
+26 candidate timeouts. Each binary ran once per model, with up to
+15 models in parallel during builds, certificate checks and other
+diagnostics. Only the candidate solved xepic_a17-p0 (UNSAT, 81.62 s).
+Its additional proof passed verification. Both timed out on the other
+25. The figures in the table use the original 60 s runs exclusively.
