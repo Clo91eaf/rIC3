@@ -127,6 +127,21 @@ gzip -dc benchmarks/witnesses/level_73.cex.gz > "$tmp/level_73.cex"
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_73.cex"
 ```
 
+## Level 90
+
+The [level 90 witness](level_90.cex.gz) reaches property 0 at depth 3,028.
+The search first explored predecessors of candidate error states. A forward
+search then aimed for a data configuration reached in reverse. Each search
+can move one set bit several times while holding the others fixed. The
+solver restores every intermediate transition when joining the paths.
+Certifaiger replayed the trace against the original 16,728 constraints.
+
+```sh
+model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_90.aig"
+gzip -dc benchmarks/witnesses/level_90.cex.gz > "$tmp/level_90.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_90.cex"
+```
+
 ## GCD with two controller schedules
 
 For `2024/hkust/seq/gcd_2_4/gcd_bit_width_large.aig`, the competition
