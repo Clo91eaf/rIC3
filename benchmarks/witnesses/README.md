@@ -27,6 +27,20 @@ target/release/ric3 check "$model" --ui false --cert "$tmp/new.cex" ic3
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/new.cex"
 ```
 
+## Level 16
+
+The [level 16 witness](level_16.cex.gz) reaches property 0 at depth 2,712.
+The search in `be8d97c` used overlapping projections to estimate which
+data moves could connect the two frontiers. The full control path and
+its inputs were then recovered and checked against the original circuit.
+With the environment and temporary directory above, replay it using
+
+```sh
+model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_16.aig"
+gzip -dc benchmarks/witnesses/level_16.cex.gz > "$tmp/level_16.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_16.cex"
+```
+
 ## Level 73
 
 The published table has no definitive answer for `level_73` either.
