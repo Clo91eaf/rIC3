@@ -2144,3 +2144,17 @@ Of [14 cases slower than 036f363](results/recheck-all-617e35c-60.csv)
 five retained a higher median, with increases totaling 0.030 s. The
 largest median increase on the [seven transfer cases](results/bridge-recheck-617e35c-60.csv)
 was 0.16 s on level_10 relative to 9d66d5b.
+
+### Timing sensitivity of 9d66d5b
+
+I repeated 12 cases with large timing changes or changes in timeout
+status between 63725ca and 9d66d5b. Each case ran on a fixed CPU, with
+12 cases in parallel. The [first set](results/pinned-recheck-9d66d5b-60.csv)
+alternated the order of the binaries across three pairs. The
+[second set](results/reverse-recheck-9d66d5b-60.csv) reversed that order.
+All 144 runs finished within 60 seconds. The first set alone suggested
+a 4.2% slowdown by sum of medians. Across six runs per case and binary,
+the sum of medians went from 297.88 to 295.43 seconds and the sum of
+means from 299.52 to 294.51 seconds. Three medians increased, most on
+ILA_Piccolo_LUI_sanity (13.83 to 14.85 seconds). These diagnostics do
+not replace the four timeouts at the original higher concurrency.
