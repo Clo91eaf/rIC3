@@ -2461,3 +2461,33 @@ showed p567 going from 26.66 to 16.12 s. Both medians on p151 were
 timeouts. On [nine Sokoban models](results/bridge-recheck-3e53910-60.csv)
 six medians increased, by at most 1.87 s. The paired clock change
 does not run on those models.
+
+### Second full run of the same 3e53910 binary
+
+The [second run](results/all-3e53910-repeat-60.csv) started after the
+first run's diagnostics. Both binaries were unchanged. The 32 jobs,
+alternating order, model list and external timeout were also unchanged.
+We saw no C++ compiler in the [50 host samples](results/load-3e53910-repeat-60.csv).
+There was one 32 s gap. The median of the sampled CPU averages rose
+from 77.61% to 99.38%. Values for short-lived processes can exceed
+100% because of the sampling resolution.
+
+The 166 baseline solves were among the 308 candidate solves. Total
+time fell from 11,160.47 to 2,839.01 s (3.93×). The sample improved
+14.16×, the other 204 cases 3.74×. Of the difficult 106, 84 finished
+for a 2.73× speedup. The remaining 22 timeouts cost 1,320 s. Successful
+runs cost 1,519.01 s. Both exceed the 1,116.05 s target.
+
+All seven losses against 45f75bd returned under the deadline and p151
+also finished in 48.79 s. The [308 certificate records](results/certificates-3e53910-repeat.csv)
+use the same binary's verified files, including the separate checks on
+models that missed the first deadline. No results were substituted into
+either timing file.
+
+[All 20 increases over 036f363](results/recheck-all-3e53910-repeat-60.csv)
+were on the initial sample. Seven median increases remained after
+three trials, totalling 0.032 s. Nine models were slower in both full
+runs, none consistently met the 20% and 0.5 s threshold. On the
+[six increases of at least 10 s over 45f75bd](results/history-recheck-3e53910-repeat-60.csv),
+the largest median increase after three alternating pairs was 0.31 s
+on fastfir_second-p45. All 36 runs finished in time.
