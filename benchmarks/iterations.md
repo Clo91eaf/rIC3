@@ -90,6 +90,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [be8d97c](results/all-be8d97c-60.csv) | 165 | 300 | 135 | 0 | 30 | 11113.93 | 3331.52 | 3.34× |
 | [f6c1a4d](results/all-f6c1a4d-60.csv) | 165 | 300 | 135 | 0 | 30 | 11062.32 | 3110.24 | 3.56× |
 | [25ee8fd](results/all-25ee8fd-60.csv) | 164 | 302 | 138 | 0 | 28 | 11039.97 | 3070.33 | 3.60× |
+| [5372159](results/all-5372159-60.csv) | 163 | 299 | 136 | 0 | 31 | 11130.71 | 3243.25 | 3.43× |
 
 ## Changes after the initial comparison
 
@@ -1946,3 +1947,38 @@ Of [18 cases slower than 036f363](results/recheck-all-25ee8fd-60.csv),
 eight retained a higher median, with positive differences totalling 0.045 s.
 In [separate repeats](results/recheck-25ee8fd-60.csv), cal86 improved
 from 4.155 to 3.753 s and p133 from 2.502 to 2.323 s.
+
+### Splitting the transfer graph in 5372159
+
+When one edge separates a dense target from a group of initially set bits,
+try two independent schedules. A breadth-first search tracks both schedule
+positions and the original control state to find a legal interleaving.
+The resulting [level_48 witness](witnesses/README.md#level-48) took 2.28 s
+in the [full comparison](results/all-5372159-60.csv). Its [alternating
+repeats](results/bridge-recheck-5372159-60.csv) went from three timeouts to
+a median of 2.02 s. Level 16 slowed from 3.447 to 4.096 s, level 10 from
+10.537 to 10.640 s and level 5 from 0.498 to 0.504 s. Level 73 improved
+from 3.471 to 3.362 s.
+
+Overall speedup dropped to 3.43×. The development set reached 18.91×,
+the remaining 204 models 3.24× and the 106 hard models 2.35× with 75 solved.
+The 31 timeouts cost 1860 s and the 299 solves cost 1383.25 s against a
+combined target of 1113.07 s. All [106 SAT and 193 UNSAT certificates](results/certificates-5372159.csv)
+passed checks. Every one of the 298 shared solves had the same certificate
+hash as in 25ee8fd. All 163 baseline solves were retained. Of [11 slower
+cases](results/recheck-all-5372159-60.csv), five retained a higher median,
+with positive differences totalling 0.051 s.
+
+[Five other models](results/slow-recheck-5372159-60.csv) slowed by at
+least 10 s compared with 25ee8fd on the first run. Median times changed
+from 23.66 to 25.62 s for veer_axi p71, 25.44 to 26.00 s for p73,
+11.46 to 11.38 s for fastfir p45, 15.24 to 15.12 s for cv32e40x p256
+and 7.68 to 7.88 s for p472.
+
+[All four timeout regressions](results/history-recheck-5372159-60.csv)
+recovered on each of three alternating repeats for both versions. The
+medians changed from 35.31 to 35.63 s on xepic_a17-p0, 24.35 to 24.31 s
+on Problem05_label49+token_ring.06, 27.01 to 25.97 s on Problem17_label44,
+and 27.17 to 27.57 s on p151. With adaptive search disabled, all twelve
+runs timed out. The additional proofs passed checks. The first runs are
+still charged 60 s each.

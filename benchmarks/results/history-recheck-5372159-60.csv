@@ -1,0 +1,37 @@
+model,trial,variant,flags,result,seconds
+2024/hkust/x-epic/xepic_a17-p0.aig,0,base,,UNSAT,39.61964213801548
+2024/hkust/x-epic/xepic_a17-p0.aig,0,new,,UNSAT,37.54136724804994
+2024/hkust/x-epic/xepic_a17-p0.aig,0,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,new,,UNSAT,35.6265950310044
+2024/hkust/x-epic/xepic_a17-p0.aig,1,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,1,base,,UNSAT,34.12315918295644
+2024/hkust/x-epic/xepic_a17-p0.aig,2,off,--adaptive false,TIMEOUT,60
+2024/hkust/x-epic/xepic_a17-p0.aig,2,base,,UNSAT,35.31212370505091
+2024/hkust/x-epic/xepic_a17-p0.aig,2,new,,UNSAT,32.597287388984114
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,new,,UNSAT,29.669290249003097
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,base,,UNSAT,24.348587253014557
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,off,--adaptive false,TIMEOUT,60
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,base,,UNSAT,23.574475539964624
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,new,,UNSAT,23.859759162995033
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,base,,UNSAT,24.66322525101714
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,new,,UNSAT,24.314471072982997
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,base,,UNSAT,27.292213774984702
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,new,,UNSAT,26.058298282907344
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,base,,UNSAT,26.198755757068284
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,new,,UNSAT,25.97019951697439
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,new,,UNSAT,25.67543357994873
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,off,--adaptive false,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem17_label44.aig,2,base,,UNSAT,27.0115968080936
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,base,,UNSAT,27.16759515996091
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,new,,UNSAT,27.68249650404323
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,new,,UNSAT,27.56484604999423
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1,base,,UNSAT,27.047155861044303
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,base,,UNSAT,27.189191724988632
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2,new,,UNSAT,26.845584361930378
