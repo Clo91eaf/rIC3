@@ -116,6 +116,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [3f8dbca](results/all-3f8dbca-60.csv) | 167 | 314 | 147 | 0 | 16 | 11045.77 | 2252.85 | 4.90× |
 | [d4cf728](results/all-d4cf728-60.csv) | 165 | 313 | 148 | 0 | 17 | 11122.00 | 2477.64 | 4.49× |
 | [e11c703](results/all-e11c703-60.csv) | 164 | 314 | 150 | 0 | 16 | 11132.37 | 2367.69 | 4.70× |
+| [f0c35b0](results/all-f0c35b0-60.csv) | 167 | 314 | 147 | 0 | 16 | 11053.48 | 2345.72 | 4.71× |
 
 ## Changes after the initial comparison
 
@@ -3032,3 +3033,25 @@ slowed down, with a median paired increase of 0.80 s.
 improved on aggregate, with cal122 slower by 0.10 s.
 All 11 changed proofs passed verification. The [certificate list](results/certificates-e11c703.csv)
 covers all 204 safe and 110 unsafe results.
+
+### Local equivalence checks during reset projection in f0c35b0
+
+Only merge signals if a four-level window refutes both ways they
+can disagree. Its boundary is unconstrained. Skip constant simulation
+signatures and disable inprocessing in the projection solver.
+The [full run](results/all-f0c35b0-60.csv) retained every baseline solve
+and finished 21.97 s ahead of e11c703, still 92.87 s behind 3f8dbca.
+The [314 certificates](results/certificates-f0c35b0.csv) passed verification,
+including fresh checks for the 11 changed proofs. New [replay markers](results/routes-f0c35b0.csv)
+reduced unclassified solves from 96 to 11.
+
+In three alternating release pairs per model on fixed logical CPUs,
+the sum of wall medians fell from 61.45 to 41.19 s on the
+[six development cases](results/reset-recheck-f0c35b0-60.csv) and rose
+from 22.97 to 25.51 s on the [five remaining cases](results/reset-extra-f0c35b0-60.csv).
+cal143 and cal154 slowed in all three pairs. These trials overlapped
+validation jobs. Two [large first-run regressions](results/slow-recheck-f0c35b0-60.csv)
+on cv32e40x-p131 and p530 shrank to 1.19 and 0.54 s by wall medians.
+Both produced unchanged certificates. Of 14 first-run slowdowns against
+036f363, [seven](results/recheck-all-f0c35b0-60.csv) persisted by
+median for a combined 0.033 s increase.
