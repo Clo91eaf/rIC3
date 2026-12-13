@@ -273,6 +273,38 @@ fn paired_search_diversifies_after_a_concentrated_stall() {
 }
 
 #[test]
+fn paired_internal_search_uses_the_first_deletion_results() {
+    let mut engine = ic3(usize::MAX, false, counter(3));
+    engine.cfg.inn = true;
+    engine.clock_search = clock::Schedule::AtStall;
+    for _ in 0..8 {
+        engine.extend();
+    }
+    engine.statistic.num_mic = 511;
+    assert!(!engine.clock_due());
+    engine.statistic.num_mic = 512;
+    assert!(engine.clock_due());
+    assert!(engine.internal_parent_bias());
+    engine.extend();
+    for _ in 0..3 {
+        engine.statistic.mic_drop.fail();
+    }
+    engine.statistic.num_mic = 127;
+    assert!(!engine.clock_due());
+    assert!(engine.internal_parent_bias());
+    engine.statistic.num_mic = 128;
+    assert!(engine.clock_due());
+    assert!(!engine.internal_parent_bias());
+    engine.wide_probe = Some(Box::new(counter(3)));
+    assert!(!engine.clock_due());
+    engine.cfg.inn = false;
+    assert!(engine.internal_parent_bias());
+    engine.cfg.inn = true;
+    engine.statistic.mic_drop.success();
+    assert!(engine.internal_parent_bias());
+}
+
+#[test]
 fn early_clock_attempt_uses_lemmas_reaching_the_fresh_frame() {
     let mut engine = ic3(usize::MAX, false, counter(3));
     engine.clock_search = clock::Schedule::AtStall;

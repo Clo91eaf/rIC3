@@ -126,6 +126,12 @@ pub struct SuccessRate {
 }
 
 impl SuccessRate {
+    /// Fraction of successful trials, if any trials have been recorded.
+    pub fn rate(&self) -> Option<f64> {
+        let total = self.succ + self.fail;
+        (total > 0).then(|| self.succ as f64 / total as f64)
+    }
+
     #[inline]
     pub fn success(&mut self) {
         self.succ += 1;
@@ -169,7 +175,7 @@ impl Debug for SuccessRate {
             "success: {}, fail: {}, success rate: {:.2}%",
             self.succ,
             self.fail,
-            (self.succ as f64 / (self.succ + self.fail) as f64) * 100_f64
+            self.rate().unwrap_or(f64::NAN) * 100_f64
         )
     }
 }

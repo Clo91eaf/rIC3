@@ -369,6 +369,19 @@ fn check_closure(
 }
 
 impl IC3 {
+    // When both searches generalize over internal signals, use the
+    // first search as a trial of parent-guided literal deletion. Try
+    // activity order alone if fewer than one in four attempts worked.
+    pub(super) fn internal_parent_bias(&self) -> bool {
+        !self.cfg.inn
+            || self.statistic.num_mic < 128
+            || self
+                .statistic
+                .mic_drop
+                .rate()
+                .is_none_or(|rate| rate >= 0.25)
+    }
+
     pub(super) fn paired_parent_bias(&self) -> bool {
         let Some((budget, super::Retry::InternalThenScorr)) = self.retry else {
             return true;
@@ -402,7 +415,12 @@ impl IC3 {
         // generalization stalls there, try the clock pair before spending
         // the entire first budget. Keep cheap pipeline prefixes running.
         let wide = self.ots.input.len() >= 1024;
-        (self.cfg.inn && self.statistic.num_mic >= 512)
+        // Give short proofs over internal signals the full budget.
+        // On narrow buses, try pairing after 128 cubes in a deep prefix.
+        // Wide buses use their own handoff thresholds below.
+        (self.cfg.inn
+            && (self.statistic.num_mic >= 512
+                || (!wide && self.level() >= 8 && self.statistic.num_mic >= 128)))
             || (matches!(self.retry, Some((_, super::Retry::InternalThenScorr)))
                 && ((self.statistic.num_mic >= 256 && (wide || self.level() >= 12))
                     // If the prefix already took many generalizations,
@@ -444,6 +462,9 @@ impl IC3 {
             || (ts.latch.len() >= 65536 && ts.input.len() * 32 < ts.latch.len());
         let diversify = self.cfg.adaptive && !internal;
         cfg.inn = internal;
+        if internal {
+            cfg.parent_lemma = self.internal_parent_bias();
+        }
         cfg.ctg = !internal;
         cfg.dynamic = !diversify && !internal;
         cfg.mab = diversify;
