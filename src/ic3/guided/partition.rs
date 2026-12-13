@@ -253,7 +253,14 @@ impl<'a> Window<'a> {
         }
         let mut indices = vec![];
         let mut boundary = vec![];
-        let mut solver = CaDiCaL::new();
+        // The outer solver reuses the projected control relation. Here
+        // we discard the solver after just one branch, often after a
+        // handful of assumption queries on different word cones.
+        let mut solver = if cache.is_some() {
+            CaDiCaL::without_inprocessing()
+        } else {
+            CaDiCaL::new()
+        };
         solver.new_var_to(Var::CONST);
         solver.add_clause(&[Lit::TRUE]);
         // SAT variable zero is already reserved for the constant. Every
