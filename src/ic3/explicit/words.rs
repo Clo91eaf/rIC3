@@ -164,11 +164,11 @@ fn explore(
         if bad & (1 << pos) != 0 || stop() {
             return None;
         }
-        // Block only successors covered by an existing (or just enlarged)
-        // region. Disable these blockers before processing another source.
-        let g = sat.new_var().lit();
-        let mut a = vec![g];
-        a.extend(control(pc, pos));
+        // Coverage depends only on the successor. Keep blockers across
+        // sources: join only weakens a region, and old regions stay in
+        // the union even when we stop splitting a word. A widened source
+        // is queued again to search the newly admitted states.
+        let mut a = control(pc, pos).collect::<Vec<_>>();
         a.extend(eq.encode(&mut sat, data, &states[&key]));
         loop {
             budget = budget.checked_sub(1)?;
@@ -179,8 +179,7 @@ fn explore(
                 break;
             }
             let dst = location(&next, |l| sat.sat_value(l))?;
-            let mut block = vec![!g];
-            block.extend(control(&next, dst).map(|l| !l));
+            let mut block = control(&next, dst).map(|l| !l).collect::<Vec<_>>();
             if legal & (1 << dst) != 0 {
                 let sample = after
                     .chunks_exact(WIDTH)
@@ -219,7 +218,6 @@ fn explore(
             }
             sat.add_clause(&block);
         }
-        sat.add_clause(&[!g]);
     }
     Some(states)
 }
@@ -308,6 +306,44 @@ mod tests {
         assert!(!join(&mut values, &[9, 9, 8, 2]));
         assert!(join(&mut values, &[9, 8, 8, 2]));
         assert_eq!(values, [Class(0), Class(1), Class(2), Constant(2)]);
+    }
+
+    #[test]
+    fn revisiting_a_destination_preserves_new_word_values() {
+        let mut ts = Transys::new();
+        let start = ts.new_var();
+        let left = ts.new_var();
+        let right = ts.new_var();
+        let end = ts.new_var();
+        let choose = ts.new_var();
+        ts.add_input(choose);
+        let take_left = ts.rel.new_and([start.lit(), choose.lit()]);
+        let take_right = ts.rel.new_and([start.lit(), !choose.lit()]);
+        ts.add_latch(start, Some(Lit::TRUE), Lit::FALSE);
+        ts.add_latch(left, Some(Lit::FALSE), take_left);
+        ts.add_latch(right, Some(Lit::FALSE), take_right);
+        ts.add_latch(end, Some(Lit::FALSE), !start.lit());
+        let pc = [start.lit(), left.lit(), right.lit(), end.lit()];
+        let mut data = vec![];
+        for k in 0..WIDTH {
+            let v = ts.new_var();
+            let next = if k == 0 {
+                // The two paths enter the same location with 0 or 2^31.
+                ts.rel.new_or([v.lit(), right.lit()])
+            } else {
+                v.lit()
+            };
+            ts.add_latch(v, Some(Lit::FALSE), next);
+            data.push(v.lit());
+        }
+        ts.bad.push(Lit::FALSE);
+        let regions = explore(&ts, &pc, &data, &|| false).unwrap();
+        let covers = |x| {
+            regions.iter().any(|((pos, _), v)| {
+                *pos == 3 && (v[0] == Value::Constant(x) || v[0] == Value::Class(0))
+            })
+        };
+        assert!(covers(0) && covers(1 << 31));
     }
 
     #[test]
