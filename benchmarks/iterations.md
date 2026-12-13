@@ -121,6 +121,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [37f2691](results/all-37f2691-60.csv) | 163 | 314 | 151 | 0 | 16 | 11196.44 | 2405.20 | 4.66× |
 | [59f9851](results/all-59f9851-60.csv) | 164 | 314 | 150 | 0 | 16 | 11094.27 | 2295.19 | 4.83× |
 | [f5e87fa](results/all-f5e87fa-60.csv) | 163 | 314 | 151 | 0 | 16 | 11101.52 | 2274.08 | 4.88× |
+| [34a00a5](results/all-34a00a5-60.csv) | 167 | 313 | 146 | 0 | 17 | 11171.90 | 2417.40 | 4.62× |
 
 ## Changes after the initial comparison
 
@@ -3167,3 +3168,27 @@ in all three pairs, then faster in three of [four additional pairs](results/repe
 under different load. Problem17_label44 improved in three of six pairs across
 the first set and [separate backward repeats](results/backward-recheck-f5e87fa-60.csv).
 No repeat replaced a full-suite result.
+
+### 34a00a5
+
+Relaxing wide constraints on the second clock phase gave 16.90× on the
+initial 126, 4.40× on the remaining 204 and 3.25× on the 106 hard models.
+The hard group took 1,959.48 s. All [203 proofs and 110 traces](results/certificates-34a00a5.csv)
+passed verification, including 302 identical to f5e87fa. Of [15 initial
+slowdowns](results/recheck-all-34a00a5-60.csv) against 036f363, eight had
+higher repeat medians, adding 0.039 s across those eight.
+
+Relative to f5e87fa, Problem05_label49+token_ring went from 43.08 s to a
+timeout. It finished in [all three repeats](results/history-recheck-34a00a5-60.csv)
+before the clock search. Its full-suite charge remains 60 s. The
+[12 models with relaxed constraints](results/projection-clock-recheck-34a00a5-60.csv)
+took 196.11 and 184.34 s in the two full runs. The sums of fixed-core
+medians were 113.23 and 92.82 s. Five medians increased. p129, p472 and p567
+slowed down in every pair. The proof for p129 grew from 43 to 432 lemmas.
+On p567 an infeasible trace triggered a second search under all constraints.
+
+p129 also slowed down consistently in the [four cases with increases of
+at least 10 s among solved models](results/slow-recheck-34a00a5-60.csv).
+The median difference for p743 changed sign in [separate clock repeats](results/unchanged-clock-recheck-34a00a5-60.csv).
+None of the [nine Sokoban cases](results/bridge-recheck-34a00a5-60.csv)
+slowed down in all three pairs.

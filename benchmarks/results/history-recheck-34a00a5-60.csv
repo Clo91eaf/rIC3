@@ -1,0 +1,7 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,base,,UNSAT,33.72960685705766
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,new,,UNSAT,30.488576865987852
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,new,,UNSAT,30.88417368393857
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,base,,UNSAT,20.18079833104275
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,base,,UNSAT,20.236477631959133
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,new,,UNSAT,19.6321860300377

@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,base,,UNSAT,33.2944887180347
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,0,new,,UNSAT,29.054643711075187
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,new,,UNSAT,22.625768510974012
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,1,base,,UNSAT,20.798458119039424
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,base,,UNSAT,21.260131797054783
+2024/sosylab/combinations/Problem05_label49+token_ring.06.cil-2.aig,2,new,,UNSAT,20.979577698977664
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p193.aig,0,base,,UNSAT,15.577417114051059
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p193.aig,0,new,,UNSAT,17.26558283099439
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p193.aig,1,new,,UNSAT,15.909487650962546
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p193.aig,1,base,,UNSAT,15.722514053923078
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p193.aig,2,base,,UNSAT,11.587084862054326
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p193.aig,2,new,,UNSAT,11.126605752040632
