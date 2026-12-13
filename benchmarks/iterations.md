@@ -112,6 +112,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [e70d5a0](results/all-e70d5a0-60.csv) | 163 | 311 | 148 | 0 | 19 | 11274.56 | 2738.53 | 4.12× |
 | [b6da0c7](results/all-b6da0c7-60.csv) | 162 | 311 | 149 | 0 | 19 | 11253.78 | 2715.29 | 4.14× |
 | [1b60714](results/all-1b60714-60.csv) | 165 | 313 | 148 | 0 | 17 | 11083.53 | 2446.05 | 4.53× |
+| [ce6f697](results/all-ce6f697-60.csv) | 166 | 314 | 148 | 0 | 16 | 11083.18 | 2402.39 | 4.61× |
 
 ## Changes after the initial comparison
 
@@ -2868,3 +2869,50 @@ by 1.85 s [against 6804646](results/peak-recheck-1b60714-60.csv).
 a decrease from 31.04 to 24.38 s against b6da0c7 and three timeouts
 with adaptive search disabled. All [nine Sokoban models](results/bridge-recheck-1b60714-60.csv)
 finished in both builds on each repeat.
+
+## Preserve the unrolled pipeline between bit comparisons (ce6f697)
+
+The [330-model run](results/all-ce6f697-60.csv) retained all 166 baseline
+solves. The 126 original models sped up by 16.89×, the other 204 by 4.40×
+and the 106 hard models by 3.25×. Of the latter, 90 finished. [All 204
+proofs and 110 traces passed verification](results/certificates-ce6f697.csv).
+Across the 313 common solves, all replay certificate hashes matched
+1b60714. The extra verified trace was veer_axi-p73 at 25.14 s. A separate
+check of xepic_a17-p0 passed outside the timed run. Its timeout still
+counts as 60 s. The 314 finishes alone used 1,442.39 s against a total
+budget of 1,108.32 s.
+
+The CaDiCaL instances used by the five-step pipeline check now skip
+search-time simplification. [Replay diagnostics](results/routes-ce6f697.csv)
+identified three such solves. Piccolo_ADD, BGEU and SUB used 26.11,
+19.27 and 32.03 s, saving 42.28 s together compared with 1b60714.
+The [first four-pair repeat](results/pipeline-recheck-ce6f697-60.csv)
+overlapped another pinned experiment on CPU 9 for ADD. Its wall times
+include one timeout in 1b60714. The [full-run load log](results/load-ce6f697-60.csv)
+recorded two unrelated C++ compiler processes in two samples.
+
+All 14 increases against 036f363 were in the initial sample. After
+[three repeats](results/recheck-all-ce6f697-60.csv), seven median increases
+remained, totaling 0.041 s. [The nine Sokoban models](results/bridge-recheck-ce6f697-60.csv)
+had no losses. Relative to 1b60714, three models slowed by over 10 s.
+[Fixed-core medians](results/slow-recheck-ce6f697-60.csv) rose by 4.19 s
+on cv32e40x-p131 and 2.04 s on p151 and fell by 0.21 s on veer_axi-p71.
+All three used paired IC3, as did the recovered veer_axi-p73 trace.
+
+[Four further alternating pairs](results/isolated-recheck-ce6f697-60.csv)
+assigned each of these six models a distinct logical CPU without
+another pinned job on it. Each solve had a 60 s external deadline.
+The reference in this file is 1b60714. The wall medians in seconds were
+
+| Model | 1b60714 | ce6f697 |
+| --- | ---: | ---: |
+| Piccolo_ADD | 22.96 | 13.40 |
+| Piccolo_BGEU | 12.90 | 8.95 |
+| Piccolo_SUB | 25.54 | 13.91 |
+| cv32e40x-p131 | 18.46 | 18.48 |
+| cv32e40x-p151 | 24.28 | 24.60 |
+| veer_axi-p71 | 20.40 | 20.65 |
+
+The three large increases did not recur at their original magnitude.
+The smaller increases remain in the data. Repeats do not replace any
+of the 330 primary observations.
