@@ -2077,3 +2077,22 @@ The [180 s diagnostic](results/extended-63725ca-180.csv) covered all
 diagnostics. Only the candidate solved xepic_a17-p0 (UNSAT, 81.62 s).
 Its additional proof passed verification. Both timed out on the other
 25. The figures in the table use the original 60 s runs exclusively.
+
+### Follow-up on the five variable timings in a592099
+
+In [three further alternating trials](results/pinned-recheck-a592099-60.csv),
+each model ran on a fixed logical CPU (8, 10, 12, 14 and 16 in table
+order). The five pairs ran concurrently, with the main benchmark queue
+paused. Both 98dd741 and a592099 solved every trial.
+
+| Model | 98dd741 median (s) | a592099 median (s) |
+| --- | ---: | ---: |
+| xepic_a17-p0 | 37.34 | 36.58 |
+| Problem05_label49+token_ring.06 | 23.55 | 23.59 |
+| Problem17_label44 | 27.65 | 27.24 |
+| cv32e40x p151 | 29.89 | 29.21 |
+| veer_axi p73 | 25.29 | 25.07 |
+
+The large increases seen under mixed load did not recur. These trials
+cannot isolate CPU affinity from changes in concurrent load. They leave
+the original 330-model results unchanged.
