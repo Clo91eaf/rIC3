@@ -27,6 +27,21 @@ target/release/ric3 check "$model" --ui false --cert "$tmp/new.cex" ic3
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/new.cex"
 ```
 
+## Level 10
+
+The distributed competition table lists seven `none` results and one
+`unknown` for this model. The [level 10 witness](level_10.cex.gz)
+from `25ee8fd` reaches property 0 at depth 6,447. The search first
+prunes its forward frontier using projections from the goal and then
+guides reverse search toward a reachable state with many possible moves.
+Certifaiger verified the full input sequence on the original model.
+
+```sh
+model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_10.aig"
+gzip -dc benchmarks/witnesses/level_10.cex.gz > "$tmp/level_10.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_10.cex"
+```
+
 ## Level 16
 
 The [level 16 witness](level_16.cex.gz) reaches property 0 at depth 2,712.
