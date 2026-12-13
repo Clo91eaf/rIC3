@@ -91,6 +91,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [f6c1a4d](results/all-f6c1a4d-60.csv) | 165 | 300 | 135 | 0 | 30 | 11062.32 | 3110.24 | 3.56× |
 | [25ee8fd](results/all-25ee8fd-60.csv) | 164 | 302 | 138 | 0 | 28 | 11039.97 | 3070.33 | 3.60× |
 | [5372159](results/all-5372159-60.csv) | 163 | 299 | 136 | 0 | 31 | 11130.71 | 3243.25 | 3.43× |
+| [98dd741](results/all-98dd741-60.csv) | 163 | 299 | 136 | 0 | 31 | 11215.12 | 3359.46 | 3.34× |
 
 ## Changes after the initial comparison
 
@@ -1982,3 +1983,37 @@ on Problem05_label49+token_ring.06, 27.01 to 25.97 s on Problem17_label44,
 and 27.17 to 27.57 s on p151. With adaptive search disabled, all twelve
 runs timed out. The additional proofs passed checks. The first runs are
 still charged 60 s each.
+
+### Finding a meeting point before the crossing in 98dd741
+
+When every set bit must cross the cut, the solver can explore a short
+forward prefix and pick a state with space to move. In the [full run](results/all-98dd741-60.csv),
+[level 27](witnesses/README.md#level-27) took 4.44 s. In [three repeats](results/bridge-recheck-98dd741-60.csv)
+it went from three timeouts to a median of 3.343 s. Times for levels 10
+and 16 fell from 11.486 to 10.836 s and 3.822 to 3.559 s. Times for
+levels 48, 5 and 73 rose from 2.143 to 2.229 s, 0.541 to 0.548 s and
+3.396 to 3.557 s.
+
+The development set reached 17.45×, the other 204 models 3.16× and the
+106 hard models 2.29× with 75 solved. The 31 timeouts cost 1860 s. The
+299 solves cost 1499.46 s against a combined target of 1121.51 s. All
+[106 SAT and 193 UNSAT certificates](results/certificates-98dd741.csv)
+passed checks and all 298 solves shared with 5372159 had identical
+certificate hashes. All 163 baseline solves were retained. Of the
+[17 models slower than the baseline](results/recheck-all-98dd741-60.csv),
+seven still had a higher median, with positive differences totalling
+0.139 s and a maximum of 0.083 s on qflexpress_divfive p39. The
+[separate p567 comparison](results/recheck-98dd741-60.csv) went from
+13.50 to 8.21 s.
+
+Compared with 5372159, veer_axi p73 went from 47.01 s to a timeout.
+[Both versions solved it on all three repeats](results/history-recheck-98dd741-60.csv),
+but median time rose from 26.09 to 29.16 s. All three runs with adaptive
+search disabled timed out. In [additional repeats](results/slow-recheck-98dd741-60.csv)
+the two versions solved all four cases that had also timed out in
+5372159 after being solved in 25ee8fd. Median times changed from 43.71 to
+42.19 s on xepic_a17-p0, 28.86 to 25.65 s on Problem05_label49+token_ring.06,
+30.82 to 31.30 s on Problem17_label44 and 30.54 to 29.86 s on p151.
+The three other large timing swings reduced to median increases of
+0.03 s on p144, 0.23 s on Problem14_label52 and 0.34 s on Problem14_label54.
+The five extra certificates passed checks. All five timeouts remain charged.
