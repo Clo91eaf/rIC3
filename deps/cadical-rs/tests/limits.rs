@@ -16,3 +16,17 @@ fn exhausted_conflict_budget_is_inconclusive_and_resets() {
     assert_eq!(solver.solve_limited(&[], 0), None);
     assert_eq!(solver.try_solve(&[], vec![]), Some(false));
 }
+
+#[test]
+fn repeated_bit_checks_can_reuse_a_solver_without_inprocessing() {
+    let mut s = CaDiCaL::without_inprocessing();
+    let a = s.new_var().lit();
+    let b = s.new_var().lit();
+    s.add_clause(&[a, !b]);
+    assert_eq!(s.solve_limited(&[!a, b], 100), Some(false));
+    assert!(s.unsat_has(!a) && s.unsat_has(b));
+    assert!(s.solve(&[a, !b]));
+    s.add_clause(&[!a, b]);
+    assert!(!s.solve(&[a, !b]));
+    assert!(s.solve(&[!a, !b]));
+}

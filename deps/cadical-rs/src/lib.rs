@@ -8,6 +8,7 @@ use std::ffi::{c_int, c_void};
 
 unsafe extern "C" {
     fn cadical_solver_new() -> *mut c_void;
+    fn cadical_disable_inprocessing(s: *mut c_void) -> bool;
     fn cadical_solver_free(s: *mut c_void);
     fn cadical_solver_reserve(s: *mut c_void, max_var: c_int);
     fn cadical_solver_add_clause(s: *mut c_void, clause: *mut c_int, len: c_int);
@@ -51,6 +52,15 @@ pub struct CaDiCaL {
 }
 
 impl CaDiCaL {
+    /// Keep search-time simplification off for this instance. Useful for
+    /// batches of related assumption queries over a large fixed formula.
+    pub fn without_inprocessing() -> Self {
+        let solver = Self::new();
+        // SAFETY: the solver is fresh and still in its configuration phase.
+        assert!(unsafe { cadical_disable_inprocessing(solver.solver) });
+        solver
+    }
+
     pub fn new() -> Self {
         Self {
             solver: unsafe { cadical_solver_new() },

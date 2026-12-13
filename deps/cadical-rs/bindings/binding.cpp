@@ -9,6 +9,10 @@ using namespace CaDiCaL;
 extern "C" {
 void *cadical_solver_new() { return new Solver(); }
 
+bool cadical_disable_inprocessing(void *s) {
+  return static_cast<Solver *>(s)->set("inprocessing", 0);
+}
+
 void cadical_solver_free(void *s) {
   Solver *slv = (Solver *)s;
   delete slv;

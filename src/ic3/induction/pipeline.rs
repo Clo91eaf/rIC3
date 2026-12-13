@@ -46,7 +46,9 @@ fn check(ts: &Transys, p: &Pipeline, cubes: &[LitVec], stop: &impl Fn() -> bool)
     u.unroll_to(K);
     let at = |cube: &LitVec, k| cube.iter().map(|&l| u.lit_next(l, k)).collect::<Vec<_>>();
     let solver = || {
-        let mut s = CaDiCaL::new();
+        // The repeated bit comparisons share the same large unrolling.
+        // Avoid simplifying it again between small assumption queries.
+        let mut s = CaDiCaL::without_inprocessing();
         s.new_var_to(u.max_var);
         s.add_clause(&[Lit::TRUE]);
         s
