@@ -242,7 +242,10 @@ impl Default for Vsids {
 #[derive(Clone)]
 pub struct Bucket {
     buckets: Gvec<Gvec<Var>>,
-    in_bucket: VarMap<bool>,
+    // A local SAT query often leaves most candidates in the queue. Keep
+    // one byte per variable and invalidate the whole queue on a new round.
+    queued_at: VarMap<u8>,
+    round: u8,
     head: u32,
 }
 
@@ -253,19 +256,20 @@ impl Bucket {
         buckets.extend_to(10);
         Self {
             buckets,
-            in_bucket: Default::default(),
+            queued_at: Default::default(),
+            round: 1,
             head: Default::default(),
         }
     }
 
     #[inline]
     pub fn extend_to(&mut self, var: Var) {
-        self.in_bucket.extend_to(var);
+        self.queued_at.extend_to(var);
     }
 
     #[inline]
     pub fn push(&mut self, var: Var, activity: &Activity) {
-        if self.in_bucket[var] {
+        if self.queued_at[var] == self.round {
             return;
         }
         let bucket = activity.bucket(var);
@@ -273,7 +277,7 @@ impl Bucket {
             self.head = bucket;
         }
         self.buckets[bucket].push(var);
-        self.in_bucket[var] = true;
+        self.queued_at[var] = self.round;
     }
 
     #[inline]
@@ -281,7 +285,7 @@ impl Bucket {
         while self.head < self.buckets.len() as u32 {
             if !self.buckets[self.head].is_empty() {
                 let var = self.buckets[self.head].pop().unwrap();
-                self.in_bucket[var] = false;
+                self.queued_at[var] = 0;
                 return Some(var);
             }
             self.head += 1;
@@ -291,16 +295,16 @@ impl Bucket {
 
     #[inline]
     pub fn clear(&mut self) {
-        while self.head < self.buckets.len() as u32 {
-            while let Some(var) = self.buckets[self.head].pop() {
-                self.in_bucket[var] = false;
-            }
-            self.head += 1;
-        }
-        for b in self.buckets.iter_mut() {
+        for b in self.buckets.iter_mut().skip(self.head as usize) {
             b.clear();
         }
         self.head = 0;
+        // Zero denotes an absent variable, including newly allocated ones.
+        self.round = self.round.wrapping_add(1);
+        if self.round == 0 {
+            self.queued_at.fill(0);
+            self.round = 1;
+        }
     }
 }
 
@@ -326,6 +330,48 @@ impl DagCnfSolver {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bucket_order_survives_partial_drains_and_round_wraparound() {
+        let mut vsids = Vsids::default();
+        let vars: Vec<_> = (1..=64).map(Var::new).collect();
+        vsids.extend_to(vars[31]);
+        // Leave a mark untouched until its round number would be reused.
+        vsids.push(vars[0]);
+        for _ in 0..255 {
+            vsids.bucket.clear();
+        }
+        vsids.push(vars[0]);
+        assert_eq!(vsids.pop(), Some(vars[0]));
+        assert_eq!(vsids.pop(), None);
+        vsids.push(vars[0]);
+        assert_eq!(vsids.pop(), Some(vars[0]));
+
+        for step in 0..600 {
+            vsids.bucket.clear();
+            let count = if step < 250 { 32 } else { 64 };
+            vsids.extend_to(vars[count - 1]);
+            let mut expected = Vec::new();
+            for i in 0..count {
+                let v = vars[(step + i * 13) % count];
+                if i % 3 == 0 {
+                    vsids.bump(v);
+                }
+                let rank = vsids.activity.bucket(v);
+                vsids.push(v);
+                vsids.push(v);
+                expected.push((rank, i, v));
+            }
+            // Priority is fixed at insertion, with LIFO order within a rank.
+            expected.sort_by_key(|&(rank, i, _)| (rank, std::cmp::Reverse(i)));
+            for &(_, _, v) in expected.iter().take(step % (count + 1)) {
+                assert_eq!(vsids.pop(), Some(v));
+            }
+            if step % (count + 1) == count {
+                assert_eq!(vsids.pop(), None);
+            }
+        }
+    }
 
     #[test]
     fn bump_preserves_heap_and_bucket_ranks() {
