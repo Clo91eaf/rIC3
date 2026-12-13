@@ -1,0 +1,127 @@
+model,trial,variant,flags,result,seconds
+2019/goel/industry/cal14/cal14.aig,0,base,,UNSAT,0.1263988809660077
+2019/goel/industry/cal14/cal14.aig,0,new,,UNSAT,0.11870872601866722
+2019/goel/industry/cal14/cal14.aig,0,off,--adaptive false,UNSAT,0.11317379504907876
+2019/goel/industry/cal14/cal14.aig,1,new,,UNSAT,0.1318129840074107
+2019/goel/industry/cal14/cal14.aig,1,off,--adaptive false,UNSAT,0.11494588293135166
+2019/goel/industry/cal14/cal14.aig,1,base,,UNSAT,0.1181808850960806
+2019/goel/industry/cal14/cal14.aig,2,off,--adaptive false,UNSAT,0.13178635202348232
+2019/goel/industry/cal14/cal14.aig,2,base,,UNSAT,0.11544513399712741
+2019/goel/industry/cal14/cal14.aig,2,new,,UNSAT,0.11330800596624613
+2019/goel/industry/gen22/gen22.aig,0,new,,UNSAT,0.11120592011138797
+2019/goel/industry/gen22/gen22.aig,0,off,--adaptive false,UNSAT,0.1155783060239628
+2019/goel/industry/gen22/gen22.aig,0,base,,UNSAT,0.1083822309738025
+2019/goel/industry/gen22/gen22.aig,1,off,--adaptive false,UNSAT,0.11849749996326864
+2019/goel/industry/gen22/gen22.aig,1,base,,UNSAT,0.1181386320386082
+2019/goel/industry/gen22/gen22.aig,1,new,,UNSAT,0.11365226400084794
+2019/goel/industry/gen22/gen22.aig,2,base,,UNSAT,0.1045232400065288
+2019/goel/industry/gen22/gen22.aig,2,new,,UNSAT,0.14941250206902623
+2019/goel/industry/gen22/gen22.aig,2,off,--adaptive false,UNSAT,0.09413985104765743
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,0,off,--adaptive false,UNSAT,0.022967706085182726
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,0,base,,UNSAT,0.02277509297709912
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,0,new,,UNSAT,0.02540747297462076
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,1,base,,UNSAT,0.026302598998881876
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,1,new,,UNSAT,0.022036142996512353
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,1,off,--adaptive false,UNSAT,0.02183878794312477
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,2,new,,UNSAT,0.022033211076632142
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,2,off,--adaptive false,UNSAT,0.020060539012774825
+2019/goel/opensource/vis_QF_BV_vlunc/vis_QF_BV_vlunc.aig,2,base,,UNSAT,0.022015805006958544
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,0,base,,UNSAT,0.07941947202198207
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,0,new,,UNSAT,0.08494457392953336
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,0,off,--adaptive false,UNSAT,0.06567821092903614
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,1,new,,UNSAT,0.06856459600385278
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,1,off,--adaptive false,UNSAT,0.06587677192874253
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,1,base,,UNSAT,0.06908792292233557
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,2,off,--adaptive false,UNSAT,0.08289093698840588
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,2,base,,UNSAT,0.06969970697537065
+2019/goel/opensource/vis_arrays_am2910_p3/vis_arrays_am2910_p3.aig,2,new,,UNSAT,0.07871223101392388
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,0,new,,UNSAT,0.15856201597489417
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,0,off,--adaptive false,UNSAT,0.17537819605786353
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,0,base,,UNSAT,0.18796506605576724
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,1,off,--adaptive false,UNSAT,0.13851517508737743
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,1,base,,UNSAT,0.1472330279648304
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,1,new,,UNSAT,0.13523435592651367
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,2,base,,UNSAT,0.14708084193989635
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,2,new,,UNSAT,0.13858322403393686
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p119.aig,2,off,--adaptive false,UNSAT,0.13650052901357412
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,0,off,--adaptive false,UNSAT,0.2044295989908278
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,0,base,,UNSAT,0.1889667749637738
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,0,new,,UNSAT,0.20317601994611323
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,1,base,,UNSAT,0.18039228103589267
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,1,new,,UNSAT,0.16490177204832435
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,1,off,--adaptive false,UNSAT,0.16515717410948128
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,2,new,,UNSAT,0.17004130803979933
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,2,off,--adaptive false,UNSAT,0.166474143974483
+2019/wolf/2019C/dblclockfft_butterfly_ck1-p131.aig,2,base,,UNSAT,0.1882109249709174
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,0,base,,UNSAT,0.11731068103108555
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,0,new,,UNSAT,0.1108390789013356
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,0,off,--adaptive false,UNSAT,0.11141539399977773
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,1,new,,UNSAT,0.1119202320696786
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,1,off,--adaptive false,UNSAT,0.11539443593937904
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,1,base,,UNSAT,0.11881186394020915
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,2,off,--adaptive false,UNSAT,0.13658234593458474
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,2,base,,UNSAT,0.12552728701848537
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p82.aig,2,new,,UNSAT,0.13904701510909945
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,0,new,,UNSAT,0.08677570102736354
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,0,off,--adaptive false,UNSAT,0.0753655529115349
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,0,base,,UNSAT,0.07830412208568305
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,1,off,--adaptive false,UNSAT,0.08126528293360025
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,1,base,,UNSAT,0.07708523096516728
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,1,new,,UNSAT,0.08640814595855772
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,2,base,,UNSAT,0.07894571905490011
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,2,new,,UNSAT,0.09153097309172153
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p130.aig,2,off,--adaptive false,UNSAT,0.07383946399204433
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,0,off,--adaptive false,UNSAT,0.06936188298277557
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,0,base,,UNSAT,0.06912467000074685
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,0,new,,UNSAT,0.07930247997865081
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,1,base,,UNSAT,0.07042716105934232
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,1,new,,UNSAT,0.09978730895090848
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,1,off,--adaptive false,UNSAT,0.06882126000709832
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,2,new,,UNSAT,0.07989158702548593
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,2,off,--adaptive false,UNSAT,0.0689646250102669
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p20.aig,2,base,,UNSAT,0.0714001489104703
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,base,,UNSAT,0.4997216099873185
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,new,,UNSAT,0.46287424105685204
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,0,off,--adaptive false,UNSAT,0.4419072970049456
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,new,,UNSAT,0.5674332750495523
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,off,--adaptive false,UNSAT,0.7911267140880227
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,1,base,,UNSAT,0.7320121919037774
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,off,--adaptive false,UNSAT,0.6988292459864169
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,base,,UNSAT,0.5381318290019408
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p39.aig,2,new,,UNSAT,0.4906653530197218
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,0,new,,UNSAT,0.0772627400001511
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,0,off,--adaptive false,UNSAT,0.07781725702807307
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,0,base,,UNSAT,0.07972421601880342
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,1,off,--adaptive false,UNSAT,0.08819193893577904
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,1,base,,UNSAT,0.07681272504851222
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,1,new,,UNSAT,0.07971356401685625
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,2,base,,UNSAT,0.08003945695236325
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,2,new,,UNSAT,0.07987860206048936
+2019/wolf/2019C/qspiflash_qflexpress_divfive-p85.aig,2,off,--adaptive false,UNSAT,0.07705937302671373
+2020/mann/stack-p2.aig,0,off,--adaptive false,UNSAT,0.026355036068707705
+2020/mann/stack-p2.aig,0,base,,UNSAT,0.039442710927687585
+2020/mann/stack-p2.aig,0,new,,UNSAT,0.05665640893857926
+2020/mann/stack-p2.aig,1,base,,UNSAT,0.044906942057423294
+2020/mann/stack-p2.aig,1,new,,UNSAT,0.05244446103461087
+2020/mann/stack-p2.aig,1,off,--adaptive false,UNSAT,0.02845769899431616
+2020/mann/stack-p2.aig,2,new,,UNSAT,0.04847424803301692
+2020/mann/stack-p2.aig,2,off,--adaptive false,UNSAT,0.029641006025485694
+2020/mann/stack-p2.aig,2,base,,UNSAT,0.03987313900142908
+2025/ntu/unsat/microban_1.aig,0,base,,UNSAT,0.03507142001762986
+2025/ntu/unsat/microban_1.aig,0,new,,UNSAT,0.035110753029584885
+2025/ntu/unsat/microban_1.aig,0,off,--adaptive false,UNSAT,0.03603385400492698
+2025/ntu/unsat/microban_1.aig,1,new,,UNSAT,0.03905067208688706
+2025/ntu/unsat/microban_1.aig,1,off,--adaptive false,UNSAT,0.036117845913395286
+2025/ntu/unsat/microban_1.aig,1,base,,UNSAT,0.03811230603605509
+2025/ntu/unsat/microban_1.aig,2,off,--adaptive false,UNSAT,0.03393583104480058
+2025/ntu/unsat/microban_1.aig,2,base,,UNSAT,0.03590662102214992
+2025/ntu/unsat/microban_1.aig,2,new,,UNSAT,0.037730484968051314
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,0,new,,UNSAT,0.07823381898924708
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,0,off,--adaptive false,UNSAT,0.06696048099547625
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,0,base,,UNSAT,0.07029003405477852
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,1,off,--adaptive false,UNSAT,0.06660939496941864
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,1,base,,UNSAT,0.06715235102456063
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,1,new,,UNSAT,0.07704713591374457
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,2,base,,UNSAT,0.06999362201895565
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,2,new,,UNSAT,0.07772147306241095
+2025/sosylab/safety-rel/loops-crafted-1/loopv3.aig,2,off,--adaptive false,UNSAT,0.07032362592872232

@@ -122,6 +122,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [59f9851](results/all-59f9851-60.csv) | 164 | 314 | 150 | 0 | 16 | 11094.27 | 2295.19 | 4.83× |
 | [f5e87fa](results/all-f5e87fa-60.csv) | 163 | 314 | 151 | 0 | 16 | 11101.52 | 2274.08 | 4.88× |
 | [34a00a5](results/all-34a00a5-60.csv) | 167 | 313 | 146 | 0 | 17 | 11171.90 | 2417.40 | 4.62× |
+| [e8327cc](results/all-e8327cc-60.csv) | 167 | 314 | 147 | 0 | 16 | 11100.65 | 2310.16 | 4.81× |
 
 ## Changes after the initial comparison
 
@@ -3192,3 +3193,25 @@ at least 10 s among solved models](results/slow-recheck-34a00a5-60.csv).
 The median difference for p743 changed sign in [separate clock repeats](results/unchanged-clock-recheck-34a00a5-60.csv).
 None of the [nine Sokoban cases](results/bridge-recheck-34a00a5-60.csv)
 slowed down in all three pairs.
+
+### e8327cc
+
+Keeping both phases when broad obligations resist generalization gave
+17.76× on the original 126, 4.58× on the remaining 204 and 3.36× on the
+hard 106. Those 106 took 1,891.91 s. All [204 proofs and 110 traces](results/certificates-e8327cc.csv)
+passed verification. The first 17 s of the paired run overlapped with up
+to five single-thread diagnostic jobs on the same host. See the [load
+samples](results/load-e8327cc-60.csv). Eight of [14 initial slowdowns](results/recheck-all-e8327cc-60.csv)
+against 036f363 retained higher repeat medians, adding 0.055 s in total.
+
+Relative to 34a00a5, Problem05_label49+token_ring returned to 32.94 s from
+a timeout. It can finish before the clock search. Of the [12 previously
+relaxed cases](results/projection-clock-recheck-e8327cc-60.csv), five now
+kept all constraints. Those five took 58.08 and 44.30 s in the full runs.
+Across all 12, the sums of fixed-core medians were 151.21 and 134.39 s.
+Much of the difference came from the unchanged p151. p129, p472 and p567
+improved in all three pairs. p585 regressed in all three, from 9.91 to
+14.90 s by median, with 520 clauses instead of 399. See also the [two
+clock controls](results/unchanged-clock-recheck-e8327cc-60.csv), [Sokoban
+repeats](results/bridge-recheck-e8327cc-60.csv) and [three comparisons
+with 6804646](results/peak-recheck-e8327cc-60.csv).
