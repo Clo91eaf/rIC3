@@ -317,11 +317,52 @@ fn validate(ts: &Transys, cubes: &[LitVec], stop: impl Fn() -> bool) -> Option<(
             return None;
         }
     }
-    for q in cubes {
-        clause.clear();
-        clause.extend(q.iter().map(|&l| remap(u.lit_next(l, 2), &mut solver)));
-        if stop() || solver.solve_limited(&clause, 100_000)? {
+    check_closure(&mut solver, cubes, |l, s| remap(u.lit_next(l, 2), s), stop)
+}
+
+const CLOSURE_BATCH: usize = 128;
+
+fn check_closure(
+    solver: &mut CaDiCaL,
+    cubes: &[LitVec],
+    mut next: impl FnMut(Lit, &mut CaDiCaL) -> Lit,
+    stop: impl Fn() -> bool,
+) -> Option<()> {
+    let mut clause = Vec::new();
+    for group in cubes.chunks(CLOSURE_BATCH) {
+        if stop() {
             return None;
+        }
+        if cubes.len() >= 8 * CLOSURE_BATCH && group.len() > 1 {
+            // Ask if any forbidden cube can occur after two steps.
+            // A selected cube implies all its literals. When the group
+            // is disabled, setting all selectors to false is always legal.
+            clause.clear();
+            for q in group {
+                let selected = solver.new_var().lit();
+                for &l in q.iter() {
+                    let end = next(l, solver);
+                    solver.add_clause(&[!selected, end]);
+                }
+                clause.push(selected);
+            }
+            let active = solver.new_var().lit();
+            clause.push(!active);
+            solver.add_clause(&clause);
+            let result = solver.solve_limited(&[active], 200_000);
+            solver.add_clause(&[!active]);
+            match result {
+                Some(false) => continue,
+                Some(true) => return None,
+                None => (), // Retry individually if the combined query was too hard.
+            }
+        }
+        for q in group {
+            clause.clear();
+            clause.extend(q.iter().map(|&l| next(l, solver)));
+            if stop() || solver.solve_limited(&clause, 100_000)? {
+                return None;
+            }
         }
     }
     Some(())
@@ -595,6 +636,28 @@ mod tests {
         ts.bad[0] = !input.lit();
         ts.constraint.push(!c.lit());
         assert!(validate(&ts, &inv, || false).is_none());
+    }
+
+    #[test]
+    fn closure_checks_each_group_and_the_partial_tail() {
+        let n = 8 * CLOSURE_BATCH;
+        let mut ts = Transys::new();
+        let input = ts.new_var();
+        ts.add_input(input);
+        ts.bad.push(Lit::FALSE);
+        let mut cubes = Vec::new();
+        for _ in 0..n + 1 {
+            let v = ts.new_var();
+            ts.add_latch(v, Some(Lit::FALSE), v.lit());
+            cubes.push(LitVec::from(v.lit()));
+        }
+        assert_eq!(validate(&ts, &cubes, || false), Some(()));
+        for i in [0, CLOSURE_BATCH - 1, CLOSURE_BATCH, n - 1, n] {
+            let x = cubes[i][0];
+            ts.next.insert(x.var(), input.lit());
+            assert!(validate(&ts, &cubes, || false).is_none());
+            ts.next.insert(x.var(), x);
+        }
     }
 
     #[test]
