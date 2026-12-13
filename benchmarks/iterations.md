@@ -86,6 +86,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [9ff1cb2](results/all-9ff1cb2-60.csv) | 162 | 297 | 135 | 0 | 33 | 11130.21 | 3347.51 | 3.32× |
 | [86c0edb](results/all-86c0edb-60.csv) | 163 | 297 | 134 | 0 | 33 | 11111.36 | 3452.20 | 3.22× |
 | [8fe568a](results/all-8fe568a-60.csv) | 164 | 299 | 135 | 0 | 31 | 11089.42 | 3300.86 | 3.36× |
+| [385d7ca](results/all-385d7ca-60.csv) | 164 | 294 | 130 | 0 | 36 | 11082.01 | 3370.12 | 3.29× |
 
 ## Changes after the initial comparison
 
@@ -1805,3 +1806,27 @@ All [299 certificates](results/certificates-8fe568a.csv) passed checks.
 Eight of the [14 slower baseline cases](results/recheck-all-8fe568a-60.csv)
 remained slower at the median. Their positive differences summed to
 0.055 s and the largest was 0.020 s. All were in the original sample.
+
+### 385d7ca
+
+The paired search dropped the parent-lemma ordering preference when the
+original search exhausted its first internal-signal retry budget and the
+input count did not increase. It retained the baseline's 164 solves and
+lost five relative to 8fe568a. There were no gains over 8fe568a in the
+timed run. All [294 certificates](results/certificates-385d7ca.csv) passed,
+including 290 byte-identical matches to previously verified witnesses.
+Six other certificates, including p151 and the five losses, passed under
+the longer verification deadline. Their timed results remain timeouts.
+
+[Paired repeats](results/parent-recheck-385d7ca-60.csv) show the variability
+near the limit. The previous engine timed out on all three runs of p151.
+This version timed out once and completed in 59.68 and 30.07 s. Median
+times rose for p256 (24.38 to 34.71 s), p585 (8.33 to 11.56 s), p608
+(9.87 to 10.61 s), and p567 (7.57 to 9.35 s). The last property returns a
+concrete path before the changed ordering takes effect.
+
+Ten of [14 slower cases](results/recheck-all-385d7ca-60.csv) had higher
+medians than 036f363, with 0.083 s of positive differences in total.
+The largest full-run regression was cal86 (4.41 to 5.34 s). The median
+gap was 0.027 s on the retest of all slower cases, and a [separate
+retest](results/recheck-385d7ca-60.csv) gave 4.49 to 4.13 s.

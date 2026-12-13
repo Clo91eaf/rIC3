@@ -1,0 +1,10 @@
+model,trial,variant,flags,result,seconds
+2019/goel/industry/cal86/cal86.aig,0,base,,UNSAT,4.183396456995979
+2019/goel/industry/cal86/cal86.aig,0,new,,UNSAT,3.8254721330013126
+2019/goel/industry/cal86/cal86.aig,0,off,--adaptive false,UNSAT,4.541430338984355
+2019/goel/industry/cal86/cal86.aig,1,new,,UNSAT,4.958273313939571
+2019/goel/industry/cal86/cal86.aig,1,off,--adaptive false,UNSAT,4.7276865770109
+2019/goel/industry/cal86/cal86.aig,1,base,,UNSAT,4.945969626074657
+2019/goel/industry/cal86/cal86.aig,2,off,--adaptive false,UNSAT,4.343461555079557
+2019/goel/industry/cal86/cal86.aig,2,base,,UNSAT,4.487915392965078
+2019/goel/industry/cal86/cal86.aig,2,new,,UNSAT,4.125053241034038
