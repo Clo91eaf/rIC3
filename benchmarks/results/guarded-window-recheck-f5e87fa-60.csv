@@ -1,0 +1,7 @@
+model,cpu,trial,variant,result,seconds,cpu_s,num_mic,num_down,num_solve
+2024/hkust/x-epic/xepic_a17-p0.aig,29,0,base,UNSAT,49.70273271610495,49.316141,0,0,0
+2024/hkust/x-epic/xepic_a17-p0.aig,29,0,new,UNSAT,44.70689317700453,44.398725999999996,0,0,0
+2024/hkust/x-epic/xepic_a17-p0.aig,29,1,new,UNSAT,39.06416657799855,38.79895099999999,0,0,0
+2024/hkust/x-epic/xepic_a17-p0.aig,29,1,base,UNSAT,49.25698815495707,48.921182000000016,0,0,0
+2024/hkust/x-epic/xepic_a17-p0.aig,29,2,base,UNSAT,47.396771718980744,47.072732,0,0,0
+2024/hkust/x-epic/xepic_a17-p0.aig,29,2,new,UNSAT,35.46704559295904,35.254842000000025,0,0,0

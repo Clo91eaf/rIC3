@@ -120,6 +120,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [a58ba1d](results/all-a58ba1d-60.csv) | 162 | 308 | 146 | 0 | 22 | 11473.00 | 3054.63 | 3.76× |
 | [37f2691](results/all-37f2691-60.csv) | 163 | 314 | 151 | 0 | 16 | 11196.44 | 2405.20 | 4.66× |
 | [59f9851](results/all-59f9851-60.csv) | 164 | 314 | 150 | 0 | 16 | 11094.27 | 2295.19 | 4.83× |
+| [f5e87fa](results/all-f5e87fa-60.csv) | 163 | 314 | 151 | 0 | 16 | 11101.52 | 2274.08 | 4.88× |
 
 ## Changes after the initial comparison
 
@@ -3143,3 +3144,26 @@ three pairs. In [four more trials](results/repeat-59f9851-60.csv) with
 reversed starting order on fixed cores, the candidate was slower in three,
 two and two pairs respectively. Repeats overlapped validation. No repeat
 replaced any full-suite result.
+
+## Fixed-time comparisons in f5e87fa
+
+The [330 paired runs](results/all-f5e87fa-60.csv) retained all 163 baseline
+solves and added 151. The ratio was 4.88× overall, 17.26× on the initial
+126, 4.65× on the remaining 204 and 3.41× on the hard 106. The hard group
+accounted for 1,863.78 s. All [204 proofs and 110 traces](results/certificates-f5e87fa.csv)
+matched the verified SHA-256 values from 59f9851. Of [13 initial slowdowns](results/recheck-all-f5e87fa-60.csv)
+against 036f363, eight had higher medians after three paired repeats, adding
+0.046 s in total. [p133](results/recheck-f5e87fa-60.csv) improved in all three.
+
+Slicing the fixed comparison at step 19 reduced the variable count on
+xepic_a17-p0 from 194,837 to 165,174. [Three fixed-core repeats](results/guarded-window-recheck-f5e87fa-60.csv)
+improved from 49.26 to 39.06 s by median. Both full runs charged 60 s on
+that model, so the small drop in total time cannot be attributed to slicing.
+
+Compared with 59f9851, [six cases](results/extra-recheck-f5e87fa-60.csv)
+took 5–10 s longer in the full comparison. Five had higher repeat medians.
+p568 and [Sokoban level 27](results/bridge-recheck-f5e87fa-60.csv) were slower
+in all three pairs, then faster in three of [four additional pairs](results/repeat-f5e87fa-60.csv)
+under different load. Problem17_label44 improved in three of six pairs across
+the first set and [separate backward repeats](results/backward-recheck-f5e87fa-60.csv).
+No repeat replaced a full-suite result.

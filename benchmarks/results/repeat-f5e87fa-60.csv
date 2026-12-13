@@ -1,0 +1,17 @@
+model,cpu,trial,variant,result,seconds,cpu_s,num_mic,num_down,num_solve
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,33,0,new,UNSAT,15.12214618199505,14.920263,0,0,0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,33,0,base,UNSAT,14.934441883931868,14.75616,0,0,0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,33,1,base,UNSAT,14.941301696002483,14.760289,0,0,0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,33,1,new,UNSAT,13.474047927069478,13.315103,0,0,0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,33,2,new,UNSAT,10.859864008962177,10.738654000000004,0,0,0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,33,2,base,UNSAT,11.386025493964553,11.238432000000003,0,0,0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,33,3,base,UNSAT,11.21294100896921,11.068601999999998,0,0,0
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,33,3,new,UNSAT,10.619599970057607,10.511406999999991,0,0,0
+2025/ntu/sat/xsokoban/level_27.aig,35,0,base,SAT,3.1875606829999015,3.164133,0,0,0
+2025/ntu/sat/xsokoban/level_27.aig,35,0,new,SAT,3.176482156966813,3.1547000000000005,0,0,0
+2025/ntu/sat/xsokoban/level_27.aig,35,1,new,SAT,3.1553909190697595,3.1339819999999987,0,0,0
+2025/ntu/sat/xsokoban/level_27.aig,35,1,base,SAT,3.205608526011929,3.1854200000000006,0,0,0
+2025/ntu/sat/xsokoban/level_27.aig,35,2,base,SAT,3.197829851997085,3.178237000000001,0,0,0
+2025/ntu/sat/xsokoban/level_27.aig,35,2,new,SAT,3.2044010870158672,3.183418999999997,0,0,0
+2025/ntu/sat/xsokoban/level_27.aig,35,3,new,SAT,3.167654669028707,3.1486020000000003,0,0,0
+2025/ntu/sat/xsokoban/level_27.aig,35,3,base,SAT,3.2482491260161623,3.2264149999999994,0,0,0

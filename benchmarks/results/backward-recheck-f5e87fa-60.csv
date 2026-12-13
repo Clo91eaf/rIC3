@@ -1,0 +1,13 @@
+model,cpu,trial,variant,result,seconds,cpu_s,num_mic,num_down,num_solve
+2024/sosylab/eca-rers2012/Problem17_label44.aig,17,0,base,UNSAT,29.278738541994244,29.03772,-1,-1,-1
+2024/sosylab/eca-rers2012/Problem17_label44.aig,17,0,new,UNSAT,29.666304623009637,29.421293999999996,-1,-1,-1
+2024/sosylab/eca-rers2012/Problem17_label44.aig,17,1,new,UNSAT,31.28079211106524,31.015569999999997,-1,-1,-1
+2024/sosylab/eca-rers2012/Problem17_label44.aig,17,1,base,UNSAT,21.62792153097689,21.46602200000001,-1,-1,-1
+2024/sosylab/eca-rers2012/Problem17_label44.aig,17,2,base,UNSAT,19.14797609904781,19.006647999999984,-1,-1,-1
+2024/sosylab/eca-rers2012/Problem17_label44.aig,17,2,new,UNSAT,18.670298763085157,18.53491200000002,-1,-1,-1
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,19,0,new,UNSAT,14.464257456013002,14.360275,-1,-1,-1
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,19,0,base,UNSAT,12.780378493014723,12.691812,-1,-1,-1
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,19,1,base,UNSAT,13.015707335900515,12.924980000000005,-1,-1,-1
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,19,1,new,UNSAT,12.051093460060656,11.967336999999993,-1,-1,-1
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,19,2,new,UNSAT,11.010450470028445,10.936778000000004,-1,-1,-1
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,19,2,base,UNSAT,10.727334258030169,10.651367,-1,-1,-1
