@@ -2491,3 +2491,23 @@ runs, none consistently met the 20% and 0.5 s threshold. On the
 [six increases of at least 10 s over 45f75bd](results/history-recheck-3e53910-repeat-60.csv),
 the largest median increase after three alternating pairs was 0.31 s
 on fastfir_second-p45. All 36 runs finished in time.
+
+### VSIDS queue experiment for fd44e2e
+
+A local SAT query can finish while many potential decisions are still
+queued. Previously the next query popped each remaining variable to
+clear its membership bit. Now each variable stores the one-byte round
+number of its most recent insertion. A pop still clears membership
+immediately, so backtracking may reinsert the variable. A new query
+discards the vectors and advances the round. Before reusing a number
+the solver zeros the membership array.
+
+The [development experiment](results/bucket-experiment-fd44e2e-60.csv)
+used builds without LTO with and without this one change, one fixed
+logical CPU per model and four alternating pairs per model. Up to 12
+models ran concurrently. All 96 runs proved safety. Within each model,
+the reported counts of generalizations, literal deletion attempts and
+SAT calls agreed in every run. Summing the 12 CPU time medians gave
+159.65 s before and 156.23 s after. Summed wall time medians were
+160.54 and 157.11 s. The largest CPU improvement was p472 (7.32 to
+6.22 s). The only increase was p18 (12.26 to 12.34 s).
