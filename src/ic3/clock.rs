@@ -398,21 +398,21 @@ impl IC3 {
         if self.clock_search != Schedule::AtStall || self.wide_probe.is_some() {
             return false;
         }
-        // After a long safe prefix, try to remove the clock phase before
-        // spending the full first retry budget. Keep shallow path probes.
+        // A wide input bus can make even a shallow frame expensive. If
+        // generalization stalls there, try the clock pair before spending
+        // the entire first budget. Keep cheap pipeline prefixes running.
+        let wide = self.ots.input.len() >= 1024;
         (self.cfg.inn && self.statistic.num_mic >= 512)
             || (matches!(self.retry, Some((_, super::Retry::InternalThenScorr)))
-                && ((self.statistic.num_mic >= 256 && self.level() >= 12)
+                && ((self.statistic.num_mic >= 256 && (wide || self.level() >= 12))
                     // If the prefix already took many generalizations,
                     // switch at a fresh frame. Switching in the middle of
                     // a burst can change which parent lemmas we prefer.
-                    || (self.ots.input.len() < 1024
+                    || (!wide
                         && self.level() >= 8
                         && self.statistic.num_mic >= 128
                         && self.statistic.num_down == self.down_at_extend)
-                    || (self.ots.input.len() >= 1024
-                        && self.statistic.num_mic >= 192
-                        && self.level() >= 8)))
+                    || (wide && self.statistic.num_mic >= 192 && self.level() >= 8)))
     }
 
     pub(super) fn try_clock(&mut self) -> Option<McResult> {

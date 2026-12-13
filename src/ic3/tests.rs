@@ -334,8 +334,13 @@ fn wide_clock_attempt_leaves_cheap_pipeline_prefixes_alone() {
     for _ in 0..8 {
         engine.extend();
     }
-    engine.statistic.num_mic = 192;
+    engine.statistic.num_mic = 255;
     assert!(!engine.clock_due());
+    engine.statistic.num_mic = 256;
+    assert!(engine.clock_due());
+    engine.wide_probe = Some(Box::new(counter(3)));
+    assert!(!engine.clock_due());
+    engine.wide_probe = None;
     engine.extend();
     engine.statistic.num_mic = 191;
     assert!(!engine.clock_due());
