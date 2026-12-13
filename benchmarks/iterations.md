@@ -119,6 +119,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [f0c35b0](results/all-f0c35b0-60.csv) | 167 | 314 | 147 | 0 | 16 | 11053.48 | 2345.72 | 4.71× |
 | [a58ba1d](results/all-a58ba1d-60.csv) | 162 | 308 | 146 | 0 | 22 | 11473.00 | 3054.63 | 3.76× |
 | [37f2691](results/all-37f2691-60.csv) | 163 | 314 | 151 | 0 | 16 | 11196.44 | 2405.20 | 4.66× |
+| [59f9851](results/all-59f9851-60.csv) | 164 | 314 | 150 | 0 | 16 | 11094.27 | 2295.19 | 4.83× |
 
 ## Changes after the initial comparison
 
@@ -3112,3 +3113,33 @@ pair. The [two word-region cases](results/words-recheck-37f2691-60.csv)
 fell from 14.32 to 13.07 s by summed medians. Five of [nine Sokoban cases](results/bridge-recheck-37f2691-60.csv)
 had higher medians. Repeats overlapped validation and the two changes
 were built together. No repeat replaced the first timed run.
+
+### Specialize the pipeline comparison and limit branch simplification (59f9851)
+
+The [paired 330-case run](results/all-59f9851-60.csv) took 11,094.27 s on
+036f363 and 2,295.19 s on 59f9851, a 4.83× speedup. The candidate retained
+all 164 baseline solves and added 150. The initial 126 cases gave 18.38×,
+the remaining 204 gave 4.60×, and the hard 106 gave 3.37× with 90 solves.
+The hard group cost 1,885.05 s. Of the 1,109.43 s budget for 10×, the 16
+timeouts alone consumed 960 s. All [204 proofs and 110 traces](results/certificates-59f9851.csv)
+passed verification. All 314 SHA-256 values matched 37f2691. The
+[13 initial slowdowns](results/recheck-all-59f9851-60.csv) against 036f363
+left seven slower medians with a combined increase of 0.072 s.
+
+700780b propagates the necessary guard after proving the history lemmas,
+merges equal gates and prunes the comparison formula. The [three pipeline
+cases](results/pipeline-recheck-59f9851-60.csv) improved in every pair of
+fixed-core repeats, with summed wall medians falling from 56.59 to 42.46 s.
+59f9851 disables inprocessing in the per-branch backward solver. The
+[five backward cases](results/backward-recheck-59f9851-60.csv) rose from
+91.12 to 91.88 s in full runs, while summed repeat medians fell from 73.01
+to 67.47 s, mainly on Problem17_label44. Only six of 15 pairs improved.
+
+Relative to 37f2691, [p131](results/slow-recheck-59f9851-60.csv) rose
+from 27.82 to 42.20 s, then fell from 21.66 to 21.40 s by repeat medians.
+Both versions proved 802 clauses. Seven of [nine Sokoban models](results/bridge-recheck-59f9851-60.csv)
+had higher medians. Level 10, level 66 and Problem15_label35 slowed in all
+three pairs. In [four more trials](results/repeat-59f9851-60.csv) with
+reversed starting order on fixed cores, the candidate was slower in three,
+two and two pairs respectively. Repeats overlapped validation. No repeat
+replaced any full-suite result.
