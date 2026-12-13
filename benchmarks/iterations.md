@@ -111,6 +111,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [7d1d1b2](results/all-7d1d1b2-60.csv) | 163 | 312 | 149 | 0 | 18 | 11203.88 | 2784.20 | 4.02× |
 | [e70d5a0](results/all-e70d5a0-60.csv) | 163 | 311 | 148 | 0 | 19 | 11274.56 | 2738.53 | 4.12× |
 | [b6da0c7](results/all-b6da0c7-60.csv) | 162 | 311 | 149 | 0 | 19 | 11253.78 | 2715.29 | 4.14× |
+| [1b60714](results/all-1b60714-60.csv) | 165 | 313 | 148 | 0 | 17 | 11083.53 | 2446.05 | 4.53× |
 
 ## Changes after the initial comparison
 
@@ -2835,3 +2836,35 @@ had no lost solves. In [four alternating pairs on fixed cores](results/clock-rec
 veer_axi-p71 switched after 256 generalizations instead of 1,281 and the
 wall median fell from 25.48 to 22.27 s despite a first-pass rise from
 28.48 to 36.21 s. Both builds timed out four times each on veer-p7.
+
+## Stage history for delayed comparisons (1b60714)
+
+The [paired 330-model run](results/all-1b60714-60.csv) retained all 165
+baseline solves and produced [204 checked proofs and 109 checked traces](results/certificates-1b60714.csv).
+The original sample, remaining 204 and official 106 hard models sped up
+by 18.11×, 4.31× and 3.15×. Of the 106, 89 finished. The 17 timeouts
+cost 1,020 s, and the 313 solves cost 1,426.05 s. The 10× budget was
+1,108.35 s. Untimed checks also passed for xepic_a17-p0 and veer_axi-p73,
+both still charged as timeouts.
+
+[Replay diagnostics](results/routes-1b60714.csv) identify three new proofs
+using history bits and five-step induction. Piccolo_ADD, BGEU and SUB cost
+38.68, 29.50 and 51.52 s, a joint gain of 60.30 s over b6da0c7. All twelve
+[fixed-core repeats](results/pipeline-recheck-1b60714-60.csv) finished.
+Each proof passed all nine Certifaiger checks, including a structural check
+of the transition miter. ABC also checked the transition miters of the
+byte-identical development proofs. The [load samples](results/load-1b60714-60.csv)
+show no concurrent C++ compilations. Common solves got faster for the
+unchanged baseline too, with a median time ratio of 0.921 across rounds.
+The change cannot account for the entire 269.24 s difference.
+
+All 16 slowdowns against 036f363 occurred in the original 126. Seven
+[remained on repeat](results/recheck-all-1b60714-60.csv), totaling 0.037 s
+in median increases. [Three pairs on fixed cores](results/slow-recheck-1b60714-60.csv)
+against b6da0c7 showed increases of 2.30 s on veer_axi-p73 and 3.17 s on
+example_95. The former was the only lost solve. Its median increased
+by 1.85 s [against 6804646](results/peak-recheck-1b60714-60.csv).
+[Another three trials](results/history-recheck-1b60714-60.csv) showed
+a decrease from 31.04 to 24.38 s against b6da0c7 and three timeouts
+with adaptive search disabled. All [nine Sokoban models](results/bridge-recheck-1b60714-60.csv)
+finished in both builds on each repeat.

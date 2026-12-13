@@ -1,0 +1,10 @@
+model,trial,variant,flags,result,seconds
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,base,,SAT,38.85664695908781
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,new,,SAT,38.28107497491874
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,new,,SAT,24.38007983902935
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,base,,SAT,31.042889124015346
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,off,--adaptive false,TIMEOUT,60
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,base,,SAT,22.46309175796341
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,new,,SAT,22.51526912499685

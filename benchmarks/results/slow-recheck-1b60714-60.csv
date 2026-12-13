@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,base,,SAT,30.385885859956034
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,new,,SAT,32.6899396070512
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,new,,SAT,37.808486301102675
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,base,,SAT,59.83720380696468
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,base,,SAT,27.205973759060726
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,2,new,,SAT,29.33121119788848
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,0,base,,UNSAT,16.639786305022426
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,0,new,,UNSAT,18.95855489897076
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,1,new,,UNSAT,20.38116353994701
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,1,base,,UNSAT,17.21318544296082
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,2,base,,UNSAT,20.44278012297582
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,2,new,,UNSAT,31.603350655990653

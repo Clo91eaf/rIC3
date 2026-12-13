@@ -1,0 +1,13 @@
+model,cpu,trial,variant,result,seconds,cpu_s
+2024/hkust/refinement_checking/bv/ILA_Piccolo_ADD_problem.aig,3,0,new,UNSAT,30.671909008990042,30.461828999999998
+2024/hkust/refinement_checking/bv/ILA_Piccolo_ADD_problem.aig,3,1,new,UNSAT,29.061748355044983,28.872154000000005
+2024/hkust/refinement_checking/bv/ILA_Piccolo_ADD_problem.aig,3,2,new,UNSAT,34.365819336031564,34.139426
+2024/hkust/refinement_checking/bv/ILA_Piccolo_ADD_problem.aig,3,3,new,UNSAT,32.95413859502878,32.719966
+2024/hkust/refinement_checking/bv/ILA_Piccolo_BGEU_problem.aig,5,0,new,UNSAT,15.28525965497829,15.181104
+2024/hkust/refinement_checking/bv/ILA_Piccolo_BGEU_problem.aig,5,1,new,UNSAT,22.66694348398596,22.499853
+2024/hkust/refinement_checking/bv/ILA_Piccolo_BGEU_problem.aig,5,2,new,UNSAT,16.647163177025504,16.534940999999996
+2024/hkust/refinement_checking/bv/ILA_Piccolo_BGEU_problem.aig,5,3,new,UNSAT,16.518272499088198,16.409817000000004
+2024/hkust/refinement_checking/bv/ILA_Piccolo_SUB_problem.aig,7,0,new,UNSAT,33.570411346969195,33.340188
+2024/hkust/refinement_checking/bv/ILA_Piccolo_SUB_problem.aig,7,1,new,UNSAT,31.833741410053335,31.584683
+2024/hkust/refinement_checking/bv/ILA_Piccolo_SUB_problem.aig,7,2,new,UNSAT,38.39456660905853,38.09047600000001
+2024/hkust/refinement_checking/bv/ILA_Piccolo_SUB_problem.aig,7,3,new,UNSAT,33.05317533004563,32.775673999999995
