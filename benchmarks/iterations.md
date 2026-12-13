@@ -88,6 +88,7 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [8fe568a](results/all-8fe568a-60.csv) | 164 | 299 | 135 | 0 | 31 | 11089.42 | 3300.86 | 3.36× |
 | [385d7ca](results/all-385d7ca-60.csv) | 164 | 294 | 130 | 0 | 36 | 11082.01 | 3370.12 | 3.29× |
 | [be8d97c](results/all-be8d97c-60.csv) | 165 | 300 | 135 | 0 | 30 | 11113.93 | 3331.52 | 3.34× |
+| [f6c1a4d](results/all-f6c1a4d-60.csv) | 165 | 300 | 135 | 0 | 30 | 11062.32 | 3110.24 | 3.56× |
 
 ## Changes after the initial comparison
 
@@ -1883,3 +1884,33 @@ nine had a higher median than 036f363, totalling 0.049 s of positive
 differences. The largest original slowdown was qspiflash_dualflexpress_divfive-p133,
 from 3.20 to 4.05 s. A [separate repeat](results/recheck-be8d97c-60.csv)
 gave 2.52 and 2.39 s.
+
+### Restricting the change in literal order in f6c1a4d
+
+The [full comparison](results/all-f6c1a4d-60.csv) gave 3.56× overall,
+17.30× on the original sample, 3.37× on the other 204 cases and 2.43×
+on the 106 hardest cases, with 76 of those solved. The [certificate
+audit](results/certificates-f6c1a4d.csv) verified 104 counterexamples
+and 196 proofs. The 30 timeouts cost 1800 s and the other cases took
+1310.24 s. The target total is 1106.23 s.
+
+Among 299 common solves with be8d97c only p256, p585 and p608 changed
+certificate hashes. Together these three account for 4.85 s of the 221.27 s
+difference in candidate totals. [Paired medians](results/parent-recheck-f6c1a4d-60.csv)
+went from 14.34 to 16.21 s, 11.68 to 7.87 s and 10.57 to 9.17 s,
+respectively. The p151 median rose from 30.56 to 31.19 s and p567 rose
+from 6.85 to 7.87 s. Attributing the aggregate difference to literal
+order would overstate the evidence.
+
+The new loss was xepic_a17-p0, from 55.22 s to timeout. [Repeats](results/history-recheck-f6c1a4d-60.csv)
+finished on both versions in every trial, with medians of 33.79 and 40.13 s.
+All three adaptive-off repeats timed out. The separate proof check passed.
+Fastfir p10 returned at 24.27 s. [Five other repeats](results/slow-recheck-f6c1a4d-60.csv)
+showed changes from 16.69 to 15.80 s for p18, 12.88 to 12.98 s for p568,
+18.77 to 17.51 s for Problem15_label46, 11.21 to 14.82 s for fastfir p45
+and 10.02 to 11.81 s for Ridecore SLL.
+
+Five of [21 cases slower than 036f363](results/recheck-all-f6c1a4d-60.csv)
+retained a higher median. Positive differences totalled 0.040 s. In [separate
+repeats](results/recheck-f6c1a4d-60.csv), cal86 went from 4.16 to 3.85 s and
+qspiflash_dualflexpress_divfive-p133 went from 2.52 to 2.35 s.
