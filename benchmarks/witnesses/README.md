@@ -56,6 +56,21 @@ gzip -dc benchmarks/witnesses/level_16.cex.gz > "$tmp/level_16.cex"
 SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_16.cex"
 ```
 
+## Level 20
+
+The [level 20 witness](level_20.cex.gz) reaches property 0 at depth 3,056.
+The destination initially holds five of the 18 set bits. The search
+temporarily transfers four out, then sends 17 back in. The two schedules
+share every crossing. The solver restores control transitions and obtains
+concrete inputs from the original circuit. Certifaiger independently
+replayed this trace, including all 11,669 constraints.
+
+```sh
+model="$data/bitlevel/safety/2025/ntu/sat/xsokoban/level_20.aig"
+gzip -dc benchmarks/witnesses/level_20.cex.gz > "$tmp/level_20.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/level_20.cex"
+```
+
 ## Level 27
 
 The [level 27 witness](level_27.cex.gz) reaches property 0 at depth 2,868.
