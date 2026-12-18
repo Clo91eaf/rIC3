@@ -38,6 +38,12 @@ pub trait Frontend: Send {
         None
     }
 
+    /// Transfer retained gate structure for searches that need the original
+    /// AND cones. Any candidate must still be checked against the returned TS.
+    fn take_aig(&mut self) -> Option<Aig> {
+        None
+    }
+
     fn bl_certificate(&mut self, cert: McBlCertificate) -> Box<dyn Display>;
 
     fn wl_certificate(&mut self, _cert: McWlCertificate) -> Box<dyn Display> {

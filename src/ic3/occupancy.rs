@@ -12,7 +12,7 @@ use crate::{
     BlProof, Engine, McResult,
     transys::{Transys, TransysIf, unroll::TransysUnroll},
 };
-use logicrs::{Lit, LitVec, Var, VarSymbols};
+use logicrs::{Lit, LitVec, Var, VarSymbols, satif::Satif};
 use rand::{RngExt, SeedableRng, rngs::SmallRng};
 
 // Two environment checks reading the same reset word suggest full and
@@ -249,10 +249,15 @@ fn verify(
     }
     errors.push(proof.rel.new_and(rejected));
     let bad = proof.rel.new_or(errors);
-    check_invariant(proof, bad, stop)
+    check_invariant(proof, bad, &[], stop)
 }
 
-fn check_invariant(mut proof: Transys, bad: Lit, stop: &impl Fn() -> bool) -> Option<BlProof> {
+fn check_invariant(
+    mut proof: Transys,
+    bad: Lit,
+    cases: &[LitVec],
+    stop: &impl Fn() -> bool,
+) -> Option<BlProof> {
     proof.bad[0] = bad;
     let mut base = cadical::CaDiCaL::new();
     proof.load_init(&mut base);
@@ -265,7 +270,28 @@ fn check_invariant(mut proof: Transys, bad: Lit, stop: &impl Fn() -> bool) -> Op
     let mut sat = cadical::CaDiCaL::new();
     u.load_trans(&mut sat, 0, true);
     u.load_trans(&mut sat, 1, true);
-    if stop() || sat.solve_limited(&[!bad, u.lit_next(bad, 1)], 200000)? {
+    let step = [!bad, u.lit_next(bad, 1)];
+    if !cases.is_empty() {
+        // Keep the same induction query throughout. A case is just a
+        // restriction on a possible violation, never an extra hypothesis.
+        for l in step {
+            sat.add_clause(&[l]);
+        }
+        for case in cases {
+            if stop() {
+                return None;
+            }
+            let next = LitVec::from_iter(case.iter().map(|&l| u.lit_next(l, 1)));
+            match sat.solve_limited(&next, 4096) {
+                Some(true) => return None,
+                Some(false) => sat.add_clause(&!next),
+                None => break,
+            }
+        }
+    }
+    // Cases need not cover all violations. Check the entire step even
+    // when every case was excluded or a local query ran out of budget.
+    if stop() || sat.solve_limited(&step, 200000)? {
         return None;
     }
     Some(BlProof::new(proof))

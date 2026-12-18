@@ -1,0 +1,17 @@
+model,proof_sha256,obligation,method,dimacs_units,result,wall_s,identities
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Base,kissat,,UNSAT,1.516,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Closure,kissat,,UNSAT,4.669,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Decrease,kissat,,UNSAT,4.666,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Inductive,kissat,-31 -32 -33,UNSAT,12.022,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Inductive,kissat,-31 -32 33,UNSAT,602.627,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Inductive,kissat,-31 32 -33,UNSAT,217.096,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Inductive,kissat,-31 32 33,UNSAT,413.076,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Inductive,kissat,31 -32 -33,UNSAT,297.43,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Inductive,kissat,31 -32 33,UNSAT,588.672,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Inductive,kissat,31 32 -33,UNSAT,459.124,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Inductive,kissat,31 32 33,UNSAT,13.038,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Liveness,kissat,,UNSAT,5.022,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Reset,kissat,,UNSAT,1.547,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Safety,kissat,,UNSAT,1.442,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Stable,kissat,,UNSAT,7.936,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f,Transition,check_transition,,UNSAT,10.013,425497

@@ -13,6 +13,18 @@ bool cadical_disable_inprocessing(void *s) {
   return static_cast<Solver *>(s)->set("inprocessing", 0);
 }
 
+bool cadical_disable_chrono(void *s) {
+  return static_cast<Solver *>(s)->set("chrono", 0);
+}
+
+bool cadical_disable_stabilization(void *s) {
+  return static_cast<Solver *>(s)->set("stabilize", 0);
+}
+
+bool cadical_disable_target_phases(void *s) {
+  return static_cast<Solver *>(s)->set("target", 0);
+}
+
 void cadical_solver_free(void *s) {
   Solver *slv = (Solver *)s;
   delete slv;
@@ -60,9 +72,8 @@ void cadical_solver_constrain(void *s, int *constrain, int len) {
   slv->constrain(0);
 }
 
-int cadical_solver_simplify(void *s) {
-  Solver *slv = (Solver *)s;
-  return slv->simplify();
+int cadical_solver_simplify(void *s, int rounds) {
+  return static_cast<Solver *>(s)->simplify(rounds);
 }
 
 int cadical_solver_fixed(void *s, int lit) {

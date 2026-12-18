@@ -164,6 +164,7 @@ mod tests {
     #[test]
     fn meet_after_two_chains_and_restore_the_control_move() {
         let mut enc = Encoding {
+            input_order: vec![],
             control: (0..6).collect(),
             data: (6..13).collect(),
             forward: vec![vec![]; 6],

@@ -370,7 +370,7 @@ impl DagCnfSolver {
         while let Some(t) = self.cdb.temporary.pop() {
             self.detach_clause(t);
         }
-        if !self.value.v(self.constrain_act.lit()).is_none() {
+        if !self.domain.v(self.constrain_act.lit()).is_none() {
             // A conflict under the activation assumption can leave its
             // negation at the root. Keep the first unpropagated assignment
             // aligned when removing that temporary unit.
@@ -386,47 +386,55 @@ impl DagCnfSolver {
                     self.propagated -= 1;
                 }
             }
-            self.value.set_none(self.constrain_act);
+            self.domain.set_none(self.constrain_act);
         }
     }
 
     #[inline]
     pub fn locked(&self, cref: CRef) -> bool {
         let cls = self.cdb.get(cref);
-        (self.value.v(cls[0]).is_true() && self.reason[cls[0]] == cref)
-            || (cref.binary() && self.value.v(cls[1]).is_true() && self.reason[cls[1]] == cref)
+        (self.domain.v(cls[0]).is_true() && self.assignment[cls[0]].reason == cref)
+            || (cref.binary()
+                && self.domain.v(cls[1]).is_true()
+                && self.assignment[cls[1]].reason == cref)
     }
 
+    #[inline]
     pub fn clean_learnt(&mut self, full: bool) {
         if (full && self.cdb.learnt.len() * 15 > self.cdb.trans.len())
             || self.cdb.learnt.len() > self.cdb.trans.len()
         {
-            let onum_learnt = self.cdb.num_learnt();
-            self.cdb.learnt.sort_unstable_by(|a, b| {
-                self.cdb
-                    .allocator
-                    .get(*b)
-                    .get_act()
-                    .partial_cmp(&self.cdb.allocator.get(*a).get_act())
-                    .unwrap()
-            });
-            let learnt = take(&mut self.cdb.learnt);
-            for i in 0..learnt.len() {
-                let l = learnt[i];
-                let cls = self.cdb.get(l);
-                if i > learnt.len() / 3 && !self.locked(l) && cls.len() > 2 {
-                    self.detach_clause(l);
-                } else {
-                    self.cdb.learnt.push(l);
-                }
-            }
-            debug!(
-                "gipsat reduced learnt clauses from {} to {}",
-                onum_learnt,
-                self.cdb.num_learnt()
-            );
-            self.garbage_collect();
+            self.reduce_learnt();
         }
+    }
+
+    #[cold]
+    fn reduce_learnt(&mut self) {
+        let onum_learnt = self.cdb.num_learnt();
+        self.cdb.learnt.sort_unstable_by(|a, b| {
+            self.cdb
+                .allocator
+                .get(*b)
+                .get_act()
+                .partial_cmp(&self.cdb.allocator.get(*a).get_act())
+                .unwrap()
+        });
+        let learnt = take(&mut self.cdb.learnt);
+        for i in 0..learnt.len() {
+            let l = learnt[i];
+            let cls = self.cdb.get(l);
+            if i > learnt.len() / 3 && !self.locked(l) && cls.len() > 2 {
+                self.detach_clause(l);
+            } else {
+                self.cdb.learnt.push(l);
+            }
+        }
+        debug!(
+            "gipsat reduced learnt clauses from {} to {}",
+            onum_learnt,
+            self.cdb.num_learnt()
+        );
+        self.garbage_collect();
     }
 
     #[inline]
@@ -446,10 +454,10 @@ impl DagCnfSolver {
         }
         let mut lazy_remove_map: GHashMap<LitOrdVec, u32> = GHashMap::new();
         for mut lr in take(&mut self.simplify.lazy_remove) {
-            if lr.iter().any(|l| self.value.v(*l).is_false()) {
+            if lr.iter().any(|l| self.domain.v(*l).is_false()) {
                 continue;
             }
-            lr.retain(|l| !self.value.v(*l).is_true());
+            lr.retain(|l| !self.domain.v(*l).is_true());
             let lr = LitOrdVec::new(lr);
             let entry = lazy_remove_map.entry(lr).or_default();
             *entry += 1;
@@ -492,8 +500,11 @@ impl DagCnfSolver {
             }
 
             for l in self.trail.iter() {
-                if self.reason[*l] != CREF_NONE {
-                    self.reason[*l] = self.cdb.allocator.reloc(self.reason[*l], &mut to)
+                if self.assignment[*l].reason != CREF_NONE {
+                    self.assignment[*l].reason = self
+                        .cdb
+                        .allocator
+                        .reloc(self.assignment[*l].reason, &mut to)
                 }
             }
 
@@ -504,7 +515,7 @@ impl DagCnfSolver {
     #[allow(unused)]
     pub fn verify(&self, assump: &[Lit]) -> bool {
         for l in assump.iter() {
-            if !self.value.v(*l).is_true() {
+            if !self.domain.v(*l).is_true() {
                 return false;
             }
         }
@@ -520,7 +531,7 @@ impl DagCnfSolver {
             if !cls
                 .slice()
                 .iter()
-                .any(|l| self.value.v(*l).is_true() || !self.domain.has(l.var()))
+                .any(|l| self.domain.v(*l).is_true() || !self.domain.has(l.var()))
             {
                 return false;
             }

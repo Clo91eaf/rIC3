@@ -1,0 +1,9 @@
+target_frame,query,release,unsat_rounds,remaining_pins,env,goal,elapsed_s
+46,env_then_goal,lane,4,7449,SAT,UNSAT,6.44126308
+47,env_then_goal,lane,4,7449,SAT,UNSAT,5.228746265
+46,joint,lane,109,5224,,UNKNOWN,67.351731701
+47,joint,lane,109,5224,,UNKNOWN,69.867839096
+46,joint,all_pins,180,6777,,UNKNOWN,71.878831085
+47,joint,all_pins,180,6756,,UNKNOWN,75.614576036
+46,joint,first_pin,1025,6613,,LIMIT,19.326700429
+47,joint,first_pin,1025,6613,,LIMIT,18.143556771

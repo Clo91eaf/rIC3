@@ -1,0 +1,9 @@
+build,model,cpu,variant,internal_limit_s,wall_s,range_targets,range_cases,result,sha256
+initial,Problem17_label22.aig,4,propagate,250,111.701133,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+initial,Problem17_label22.aig,6,prev,250,126.93596,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+initial,Problem17_label22.aig,8,prev,250,127.044009,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+initial,Problem17_label22.aig,10,propagate,250,114.207372,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+fixed,Problem17_label22.aig,4,propagate,250,110.908687,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+fixed,Problem17_label22.aig,6,prev,250,125.689596,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+fixed,Problem17_label22.aig,8,prev,250,125.444244,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+fixed,Problem17_label22.aig,10,propagate,250,112.873761,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3

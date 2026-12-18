@@ -39,6 +39,42 @@ impl Frame {
     pub fn new() -> Self {
         Self::default()
     }
+
+    // Look for two other cubes sharing all but the same one literal.
+    // Nearby variable numbers are only a hint that the differing bits
+    // belong to one word. Limit the scan on large frames.
+    pub(super) fn repeats_bit_pattern(&self, core: &LitVec) -> bool {
+        if core.len() < 8 || self.len() < 2 {
+            return false;
+        }
+        let cube = LitOrdVec::new(core.clone());
+        let mut pivot = None;
+        for other in self.iter().rev().take(128) {
+            if other.len() != cube.len() {
+                continue;
+            }
+            let mut missing = cube
+                .iter()
+                .copied()
+                .filter(|x| other.binary_search(x).is_err());
+            let Some(x) = missing.next() else { continue };
+            if missing.next().is_some() || pivot.is_some_and(|p| p != x) {
+                continue;
+            }
+            let Some(&y) = other.iter().find(|y| cube.binary_search(y).is_err()) else {
+                continue;
+            };
+            if x.polarity() == y.polarity()
+                && usize::from(x.var()).abs_diff(usize::from(y.var())) <= 32
+            {
+                if pivot.is_some() {
+                    return true;
+                }
+                pivot = Some(x);
+            }
+        }
+        false
+    }
 }
 
 pub struct Frames {
@@ -117,6 +153,17 @@ impl Frames {
 
     pub fn extend_to(&mut self, var: Var) {
         self.tmp_lit_set.extend_to(var);
+    }
+
+    // Borrow the frame's membership table for one operation on state
+    // literals. Release the marks before another query or nested MIC.
+    pub(super) fn with_lits<T>(&mut self, lits: &[Lit], f: impl FnOnce(&LitSet) -> T) -> T {
+        for &l in lits {
+            self.tmp_lit_set.insert(l);
+        }
+        let result = f(&self.tmp_lit_set);
+        self.tmp_lit_set.clear();
+        result
     }
 
     /// Check whether `lemma` is already syntactically subsumed by an existing lemma.
@@ -363,6 +410,39 @@ impl IC3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_bits_must_change_the_same_literal_twice() {
+        let core = LitVec::from_iter([8, 3, 7, 4, 5, 6, 1, 2].map(Lit::from));
+        let replace = |index: usize, value: i32| {
+            let mut v = core.clone();
+            v[index] = Lit::from(value);
+            FrameLemma::new(LitOrdVec::new(v), None)
+        };
+        let mut f = Frame::new();
+        f.push(replace(0, 9));
+        assert!(!f.repeats_bit_pattern(&core));
+        f.push(replace(0, -10));
+        f.push(replace(0, 41));
+        f.push(replace(0, 8));
+        assert!(!f.repeats_bit_pattern(&core));
+        f.push(replace(1, 11));
+        assert!(!f.repeats_bit_pattern(&core));
+        f.pop();
+        f.push(replace(0, 40));
+        assert!(f.repeats_bit_pattern(&core));
+    }
+
+    #[test]
+    fn short_cores_still_try_literal_deletion() {
+        let mut f = Frame::new();
+        for bit in [8, 9] {
+            let v = LitVec::from_iter([1, 2, 3, 4, 5, 6, bit].map(Lit::from));
+            f.push(FrameLemma::new(LitOrdVec::new(v), None));
+        }
+        let short = LitVec::from_iter((1..=7).map(Lit::from));
+        assert!(!f.repeats_bit_pattern(&short));
+    }
 
     #[test]
     fn new_clause_must_be_satisfied_by_a_known_literal() {

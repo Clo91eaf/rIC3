@@ -1,0 +1,9 @@
+model,binary,cpu,limit_s,vars,targets,split_word,range_retries,result,wall_s,proof_sha256,matches_previous
+2024/sosylab/eca-rers2012/Problem11_label08.aig,scheduled,10,120,220163,0,0,0,SAT,1.845,140542f9eeb3f54cecde1ee42d177a863a4b0a04b95c36dae49e576c42fd8f5c,1
+2024/sosylab/eca-rers2012/Problem13_label23.aig,scheduled,11,120,1287379,0,0,0,SAT,3.606,a495442e6080a366b97415314b8d04a457f54c5d4056c4b6dd50e91862856a86,1
+2024/sosylab/eca-rers2012/Problem15_label37.aig,scheduled,12,120,615042,0,0,0,SAT,1.213,6525d353e2d307a25ac84b91e37162fe25a2d853c58e45bf31accaf22f95d544,1
+2024/sosylab/eca-rers2012/Problem15_label58.aig,scheduled,13,120,615057,2,0,0,UNSAT,3.536,74f022c49386f3c1dabb3aaccfb4fc3ee2fb71c17e82009632edf0e49a8b4e02,1
+2024/sosylab/eca-rers2012/Problem17_label44.aig,scheduled,14,120,951489,11,0,0,UNSAT,13.993,70777a707e1806af6d43c1f6a18537dde8a662ab77999da0d1a426d017b8ef9c,1
+2024/sosylab/eca-rers2012/Problem19_label01.aig,scheduled,15,120,2209233,0,0,0,UNSAT,17.065,37a9ded83a899494f46d7610ec5a76c854a3e9de51017418c8c8e423566d0463,1
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,scheduled,16,120,615458,12,0,0,UNSAT,7.971,dc8b8257b243c3b03238ee3d5e9496671bafbb570fd004333e8369f2a6227fb6,1
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label58.aig,scheduled,17,120,615462,2,0,0,UNSAT,4.019,763fd3c6e3a5b18c4352b40fac0afc6c7aa5411a077d81b77fbab4622cc796fe,1

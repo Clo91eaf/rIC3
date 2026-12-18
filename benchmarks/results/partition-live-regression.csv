@@ -1,0 +1,8 @@
+model,cpu,timeout_s,wall_s,ranges,result,sha256
+2024/sosylab/eca-rers2012/Problem13_label56.aig,12,120,35.250784,0,UNSAT,c290052b51d6c4c7e4bd3cacaed421d58600dd15751d8fe9a9fe3dc9fc3e69f8
+2024/sosylab/eca-rers2012/Problem13_label59.aig,14,120,33.195342,0,UNSAT,76f0529f833dec91abefbf4f4b590ddecd5ae4a048eca4a98d1ee60bdf770cbd
+2024/sosylab/eca-rers2012/Problem15_label58.aig,16,120,3.325679,0,UNSAT,74f022c49386f3c1dabb3aaccfb4fc3ee2fb71c17e82009632edf0e49a8b4e02
+2024/sosylab/eca-rers2012/Problem17_label44.aig,18,120,12.997229,0,UNSAT,70777a707e1806af6d43c1f6a18537dde8a662ab77999da0d1a426d017b8ef9c
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,20,120,6.93169,0,UNSAT,3e96b5ccba8a0812520d4df794bb7325f4557c6eb063ec5270f8aeead7073b4e
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,22,120,8.884163,0,UNSAT,dc8b8257b243c3b03238ee3d5e9496671bafbb570fd004333e8369f2a6227fb6
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label58.aig,24,120,3.271693,0,UNSAT,763fd3c6e3a5b18c4352b40fac0afc6c7aa5411a077d81b77fbab4622cc796fe

@@ -1,0 +1,5 @@
+prefix,environment_from_frame_6,sat_vars,env,bad_46,bad_47
+reset,both,876881,UNSAT,UNSAT,UNSAT
+reset,odd,876881,UNSAT,UNSAT,UNSAT
+constants,both,875805,SAT,SAT,UNKNOWN
+constants,odd,875775,SAT,SAT,UNKNOWN

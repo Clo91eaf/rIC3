@@ -138,7 +138,7 @@ impl DagCnfSolver {
     }
 
     #[inline]
-    fn propagate_inner<const LOCAL: bool>(&mut self) -> CRef {
+    pub(super) fn propagate_inner<const LOCAL: bool>(&mut self) -> CRef {
         while self.propagated < self.trail.len() as u32 {
             let p = self.trail[self.propagated];
             self.propagated += 1;
@@ -150,8 +150,8 @@ impl DagCnfSolver {
                     clause: cid,
                     blocker,
                 } = self.watchers.pool[w as usize];
-                let v = self.value.v(blocker);
-                if v == Lbool::TRUE || (LOCAL && !self.domain.has(blocker.var())) {
+                let v = self.domain.watch::<LOCAL>(blocker);
+                if v.skip() {
                     w += 1;
                     continue;
                 }
@@ -174,8 +174,8 @@ impl DagCnfSolver {
                 }
                 let cref0 = cref[0];
                 if cref0 != blocker {
-                    let v = self.value.v(cref0);
-                    if v == Lbool::TRUE || (LOCAL && !self.domain.has(cref0.var())) {
+                    let v = self.domain.watch::<LOCAL>(cref0);
+                    if v.skip() {
                         self.watchers.pool[w as usize].blocker = cref0;
                         w += 1;
                         continue;
@@ -184,7 +184,7 @@ impl DagCnfSolver {
                 let cref_len = cref.len();
                 for i in 2..cref_len {
                     let lit = cref[i];
-                    if !self.value.v(lit).is_false() {
+                    if !self.domain.watch::<false>(lit).is_false() {
                         cref.swap(1, i);
                         end -= 1;
                         self.watchers.pool[w as usize] = self.watchers.pool[end as usize];
@@ -194,7 +194,7 @@ impl DagCnfSolver {
                     }
                 }
                 self.watchers.pool[w as usize].blocker = cref0;
-                if self.value.v(cref0).is_false() {
+                if self.domain.watch::<false>(cref0).is_false() {
                     self.watchers.lists[p].len = end - list.start;
                     return cid;
                 }
@@ -216,16 +216,16 @@ impl DagCnfSolver {
     }
 
     pub(super) fn flip_to_none_inner(&mut self, var: Var) -> bool {
-        if self.level[var] == 0 {
+        if self.assignment[var].level == 0 {
             return false;
         }
         let l = var.lit();
-        let l = match self.value.v(l) {
+        let l = match self.domain.v(l) {
             Lbool::TRUE => l,
             Lbool::FALSE => !l,
             _ => return true,
         };
-        self.value.set_none(var);
+        self.domain.set_none(var);
         let list = self.watchers.lists[!l];
         let mut w = list.start;
         'next_cls: while w < list.start + self.watchers.lists[!l].len {
@@ -236,7 +236,7 @@ impl DagCnfSolver {
             }
             debug_assert!(cref[1] == l);
             let new_watcher = Watcher::new(cid, cref[0]);
-            let v = self.value.v(cref[0]);
+            let v = self.domain.v(cref[0]);
             if v == Lbool::TRUE || (v != Lbool::FALSE && !self.domain.has(cref[0].var())) {
                 self.watchers.pool[w as usize].blocker = cref[0];
                 w += 1;
@@ -244,7 +244,7 @@ impl DagCnfSolver {
             }
             for i in 2..cref.len() {
                 let lit = cref[i];
-                let v = self.value.v(lit);
+                let v = self.domain.v(lit);
                 if v.is_true() || (v.is_none() && !self.domain.has(lit.var())) {
                     cref.swap(1, i);
                     self.watchers.swap_remove(!l, w);
@@ -252,7 +252,7 @@ impl DagCnfSolver {
                     continue 'next_cls;
                 }
             }
-            self.value.set(l);
+            self.domain.set(l);
             return false;
         }
         true
@@ -297,6 +297,28 @@ mod tests {
         assert_eq!(watches.pool[first].blocker, !b);
         assert_eq!(watches.pool[first + 1].blocker, b);
         assert_eq!(watches.pool[old_start as usize].blocker, !b);
+    }
+
+    #[test]
+    fn clearing_a_root_activation_preserves_the_last_decision_phase() {
+        let mut dc = DagCnf::default();
+        dc.new_var();
+        for polarity in [false, true] {
+            let mut s = DagCnfSolver::new(&dc);
+            let act = s.constrain_act;
+            s.new_level();
+            s.assign(Lit::new(act, polarity), super::CREF_NONE);
+            s.backtrack(0, false);
+
+            // A temporary conflict can leave a negative activation at level 0.
+            // Cleaning that unit is not a backtrack and must not resave it.
+            s.assign(!act.lit(), super::CREF_NONE);
+            s.clean_temporary();
+            s.domain.insert(act);
+            s.vsids.push(act);
+            assert!(s.decide());
+            assert_eq!(s.sat_value(act.lit()), Some(polarity));
+        }
     }
 
     #[test]
@@ -415,6 +437,44 @@ mod tests {
             fresh.add_clause(&c);
         }
         assert!(!fresh.solve(&[]));
+    }
+
+    #[test]
+    fn live_reason_moves_without_changing_the_decision_level() {
+        use super::CREF_NONE;
+        use crate::gipsat::ClauseKind;
+
+        let mut dc = DagCnf::default();
+        let [a, b, c] = std::array::from_fn(|_| dc.new_var().lit());
+        let mut s = DagCnfSolver::new(&dc);
+        // Leave a hole before the binary reason so collection must move it.
+        for _ in 0..4 {
+            s.attach_clause(&[a, b, c], ClauseKind::Temporary);
+        }
+        s.clean_temporary();
+        s.add_clause(&[!a, b]);
+        s.new_level();
+        s.assign(a, CREF_NONE);
+        assert_eq!(s.propagate(), CREF_NONE);
+        let old = s.assignment[b].reason;
+        assert!(old.binary() && old != CREF_NONE);
+        s.garbage_collect();
+        let moved = s.assignment[b];
+        assert_ne!(moved.reason, old);
+        assert!(s.locked(moved.reason));
+        assert_eq!(moved.level, 1);
+        assert_eq!(s.assignment[a].reason, CREF_NONE);
+
+        // Reuse the same slot for a decision at a different level.
+        s.backtrack(0, false);
+        s.new_level();
+        s.assign(c, CREF_NONE);
+        s.new_level();
+        s.assign(!b, CREF_NONE);
+        assert_eq!(s.propagate(), CREF_NONE);
+        assert_eq!(s.assignment[b].level, 2);
+        assert_eq!(s.assignment[b].reason, CREF_NONE);
+        assert_eq!(s.assignment[a].reason, moved.reason);
     }
 
     #[test]

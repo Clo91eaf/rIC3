@@ -1,0 +1,13 @@
+model,aig_max,inputs,latches,ts_vars,rows,constraints,proposed,answer
+2024/sosylab/eca-rers2012/Problem11_label08.aig,400039,483,261,220164,28,0,"[(1, 600000), (3, 600000)]",SAT
+2024/sosylab/eca-rers2012/Problem13_label23.aig,2348764,995,261,1287380,143,0,"[(2, 600000), (7, 600000)]",SAT
+2024/sosylab/eca-rers2012/Problem13_label56.aig,2348804,995,261,1287400,316,0,"[(2, 600000), (7, 600000)]",UNSAT
+2024/sosylab/eca-rers2012/Problem13_label59.aig,2348797,995,261,1287397,316,0,"[(2, 600000), (7, 600000)]",UNSAT
+2024/sosylab/eca-rers2012/Problem15_label37.aig,1122029,579,197,615043,32,0,"[(0, 600000), (1, 600000), (3, 600000)]",SAT
+2024/sosylab/eca-rers2012/Problem15_label58.aig,1122059,579,197,615058,61,0,"[(0, 600000), (1, 600000), (3, 600000)]",UNSAT
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1732841,611,229,951490,72,0,"[(0, 600000), (3, 600000), (6, 600000)]",UNSAT
+2024/sosylab/eca-rers2012/Problem19_label01.aig,4061286,1283,229,,,,,UNSAT
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,1126646,384,197,615137,0,1,[],UNSAT
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,1127322,579,197,615459,61,0,"[(0, 600000), (1, 600000), (3, 600000)]",UNSAT
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label58.aig,1127329,579,197,615463,61,0,"[(0, 600000), (1, 600000), (3, 600000)]",UNSAT
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,1742327,611,229,952312,72,0,"[(0, 600000), (3, 600000), (6, 600000)]",TIMEOUT

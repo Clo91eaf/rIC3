@@ -7,41 +7,21 @@
 //! All pattern matches, reset values and the projected fixed point are
 //! conjectures. Only the two-step check on the original system can prove
 //! the property. No input restrictions from the projection are exported.
-use super::{IC3, Schedule, phase, symbolic::*, validate};
+use super::{IC3, symbolic::*};
 use crate::transys::Transys;
 use aig::Aig;
-use logicrs::{Lit, LitVec, LitVvec, Var, satif::Satif};
+use logicrs::{Lit, Var, satif::Satif};
 
 mod recognize;
 mod sequence;
 use recognize::recognize;
 
-impl IC3 {
-    pub(in crate::ic3) fn queue_proof(&mut self) -> bool {
-        if self.clock_search == Schedule::Disabled || !self.cfg.adaptive || self.is_interrupted() {
-            return false;
-        }
-        let Some((ts, inv, size, kind)) = prove(self) else {
-            return false;
-        };
-        self.ots = ts;
-        self.clock_invariant = Some(inv);
-        log::info!("IC3 verified a two-step queue invariant over {size} {kind}");
-        true
-    }
-}
-
-fn prove(engine: &IC3) -> Option<(Transys, LitVvec, usize, &'static str)> {
+pub(super) fn project_queue(engine: &IC3) -> Option<(Transys, Lit, usize, &'static str)> {
     let ts = &engine.ots;
     let stop = || engine.is_interrupted();
-    if ts.bad.len() != 1
-        || ts.rel.num_var() > 80000
-        || ts.input.len() < 4
-        || ts.constraint.is_empty()
-    {
+    if ts.rel.num_var() > 80000 || ts.input.len() < 4 || ts.constraint.is_empty() {
         return None;
     }
-    let phase = phase(ts)?;
     let a = Aig::from(ts);
     if a.num_nodes() > 250000 {
         return None;
@@ -88,9 +68,7 @@ fn prove(engine: &IC3) -> Option<(Transys, LitVvec, usize, &'static str)> {
         inv = d.or(inv, k);
     }
     let pred = d.literal(&mut ts, inv)?;
-    validate(&ts, &[LitVec::from(!phase), LitVec::from(!pred)], stop)?;
-    let cube = LitVec::from_iter([phase, !pred]);
-    Some((ts, LitVvec::from_iter([cube]), size, kind))
+    Some((ts, pred, size, kind))
 }
 
 // A gated clock typically drives the most successor multiplexers. Only
@@ -201,18 +179,36 @@ impl Decoder {
     }
 }
 impl Circuit {
-    fn solver(&self, roots: impl IntoIterator<Item = Wire>) -> cadical::CaDiCaL {
+    // A high wire number makes CaDiCaL allocate every preceding variable.
+    // Keep the enumeration vocabulary local to the query, including any
+    // current control bits that occur only in the frontier assumptions.
+    pub(super) fn solver(
+        &self,
+        roots: Vec<Wire>,
+    ) -> (cadical::CaDiCaL, impl Fn(Wire) -> Lit + use<>) {
         let mut s = cadical::CaDiCaL::new();
-        s.new_var_to(Var::new(self.gates.len()));
+        s.new_var_to(Var::CONST);
         s.add_clause(&[Lit::TRUE]);
-        for h in self.cone(roots) {
-            let [x, y] = self.gates[h].map(lit);
-            let z = Var::new(h).lit();
+        let used = self.cone_mask(roots);
+        let mut map = vec![None; used.len()];
+        map[0] = Some(Lit::FALSE);
+        for v in 1..used.len() {
+            if used[v] {
+                map[v] = Some(s.new_var().lit());
+            }
+        }
+        let lit = move |e: Wire| map[index(e)].unwrap().not_if(e & 1 != 0);
+        for h in self.leaves + 1..used.len() {
+            if !used[h] {
+                continue;
+            }
+            let [x, y] = self.gates[h].map(&lit);
+            let z = lit(Self::leaf(h));
             s.add_clause(&[!z, x]);
             s.add_clause(&[!z, y]);
             s.add_clause(&[z, !x, !y]);
         }
-        s
+        (s, lit)
     }
     // Shannon expansion of the set of reachable control words.
     fn diagram(&mut self, x: &[usize], states: &mut [u64], j: usize) -> Wire {
@@ -264,10 +260,12 @@ fn project(
     let inv = model.matches(d, cur);
     let ok = model.matches(d, &w.next);
     let cons = f.cons.iter().chain(&w.cons).copied();
-    let mut s = d.solver(
+    let (mut s, lit) = d.solver(
         cons.clone()
             .chain([inv, ok, f.bad, w.bad])
-            .chain(target.iter().copied()),
+            .chain(target.iter().copied())
+            .chain(x.iter().map(|&v| cur[v]))
+            .collect(),
     );
     for e in cons.chain([inv]) {
         s.add_clause(&[lit(e)]);
@@ -392,6 +390,37 @@ mod tests {
                             row[24] = 0;
                         }
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn queue_query_renumbers_only_live_wires_and_preserves_signs() {
+        let mut d = Circuit::new(4096);
+        let a = Circuit::leaf(4096);
+        let b = Circuit::leaf(301);
+        let frontier = Circuit::leaf(77);
+        let unused = d.and(a, frontier);
+        let z = d.and(a ^ 1, b);
+        assert_ne!(unused, z);
+        let (mut sat, lit) = d.solver(vec![z ^ 1, frontier, b]);
+        // Constant, three leaves and a single gate.
+        assert_eq!(sat.num_var(), 5);
+        assert_eq!(lit(0), Lit::FALSE);
+        assert_eq!(lit(1), Lit::TRUE);
+        for x in [false, true] {
+            for y in [false, true] {
+                let inputs = [lit(a).not_if(!x), lit(b).not_if(!y)];
+                let expected = lit(z).not_if(x || !y);
+                assert!(!sat.solve(&[inputs[0], inputs[1], !expected]));
+                for bit in [false, true] {
+                    assert!(sat.solve(&[
+                        inputs[0],
+                        inputs[1],
+                        expected,
+                        lit(frontier).not_if(bit)
+                    ]));
                 }
             }
         }

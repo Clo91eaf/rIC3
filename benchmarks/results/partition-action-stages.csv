@@ -1,0 +1,9 @@
+model,mode,result,targets,cases,candidate_s,setup_s,enumeration_s,prepare_s,case_s,build_s,intermediate_s,final_s,samples_s,snapshot_s,seed_s
+Problem13_label59,prior,candidate,116,3574,57.495,2.014,6.975,13.072,30.362,6.653,8.984,11.917,0.015,4.244,2.555
+Problem13_label59,word,candidate,116,3574,55.004,2.049,6.994,10.568,30.286,6.65,8.955,11.888,0.015,1.743,2.675
+Problem13_label59,projection,candidate,116,3571,55.833,2.343,6.506,9.784,31.718,6.935,9.151,12.194,0.015,5.119,2.62
+Problem13_label59,first,candidate,116,3571,52.064,2.301,6.308,6.638,31.228,6.702,9.071,12.101,0.015,2.032,2.575
+Problem13_label59,focused,candidate,116,3571,51.158,2.395,7.179,7.687,27.607,6.939,8.844,8.715,0.015,2.116,3.141
+Problem17_label22,shared,stopped,31,2951,,1.969,5.308,4.766,70.936,22.281,15.602,10.62,17.07,0.895,2.224
+Problem17_label22,widen30000,stopped,29,2107,,1.806,3.759,3.578,43.379,14.085,9.332,7.694,9.032,0.734,1.644
+Problem17_label22,widen6000,stopped,37,1692,,1.679,3.219,2.502,51.413,13.758,8.182,20.517,6.542,0.469,1.144

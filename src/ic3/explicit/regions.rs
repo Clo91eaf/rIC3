@@ -1,5 +1,5 @@
 //! Search on data changes, closing over control moves before enqueueing.
-//! The final path is expanded back into single transitions for SAT replay.
+//! The final path is expanded back into single transitions for concrete replay.
 mod bridge;
 mod single;
 use super::{Costs, Encoding, INF, Move, State, matching::Matching};
@@ -158,6 +158,13 @@ pub(super) fn search(
     goals: &[State],
     interrupted: impl Fn() -> bool,
 ) -> Option<Vec<State>> {
+    // The two frontiers normally meet on a data change. If no change
+    // is needed, the control closure alone may reach the goal.
+    if goals.iter().any(|g| g.1 == start.1)
+        && let Some(path) = expand(enc, start, goals, &[start.1])
+    {
+        return Some(path);
+    }
     let dist = distances(enc);
     if start.1.count_ones() > 16
         && let Some(path) = bridge::search(enc, start, goals, &dist, &interrupted)
@@ -360,6 +367,7 @@ mod tests {
     #[test]
     fn restore_control_steps_in_both_directions() {
         let mut enc = Encoding {
+            input_order: vec![],
             control: (0..6).collect(),
             data: vec![6, 7, 8],
             forward: vec![vec![]; 9],

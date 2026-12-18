@@ -3,9 +3,10 @@
 //! evaluation visits only the gates needed by those clauses. Incomplete
 //! assignments are guesses and must pass a full independent replay.
 mod batch;
+mod burst;
 mod partition;
 mod slice;
-use super::{IC3, IC3Config};
+use super::{IC3, IC3Config, cycle, search::TraceSearch};
 use crate::{
     BlCex, BlProof, Engine, EngineBase, McBlCertificate, McCertificate, McResult, MpMcResult,
     transys::{Transys, TransysIf, unroll::TransysUnroll},
@@ -381,16 +382,18 @@ fn explore_word(
         for &l in nodes[parent].state.iter() {
             p.set(l);
         }
-        if ts.rel.num_var() >= 250_000 && (batch.is_some() || queue.len() >= 15) {
-            batch
-                .get_or_insert_with(|| batch::Batch::new(ts))
-                .seed(&mut p, &nodes, parent);
-        }
+        // Sample predicates only depend on registers. Skip states beyond
+        // the representative limit before loading their batch results.
         if depth >= 2
             && let Some(rows) = samples.as_mut()
             && !rows.observe(&mut p, &nodes[parent].state)
         {
             continue;
+        }
+        if ts.rel.num_var() >= 250_000 && (batch.is_some() || queue.len() >= 15) {
+            batch
+                .get_or_insert_with(|| batch::Batch::new(ts))
+                .seed(&mut p, &nodes, parent);
         }
         let word = if depth < 2 { 0 } else { offset };
         for v in ts.input().skip(word).take(29) {
@@ -558,11 +561,15 @@ impl IC3 {
 // A shallow counterexample on a wide constrained machine may cost less
 // than sequential correspondence even when it eliminates most latches.
 enum Probe {
+    Delayed,
+    Burst,
     Functional,
     Valid(Lit),
     Slice(Lit),
     Shallow,
+    ClockPrefix,
     Walk,
+    OriginalTrace,
 }
 
 // Keep just two frames resident. A locally legal input can lead to a
@@ -647,6 +654,7 @@ pub(super) fn shallow(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<Bl
 // Defer that work until the probe fails, retaining cancellation and tracers.
 #[derive(Deref, DerefMut)]
 struct Deferred {
+    source: Option<aig::Aig>,
     #[deref]
     #[deref_mut]
     base: EngineBase,
@@ -655,8 +663,34 @@ struct Deferred {
     renderer: Option<UiRenderer>,
 }
 
+// Deep simulation is cheap when few inputs drive many registers. Prefer
+// it on machines with a known reset or very little initialized state.
+// A saved-state monitor also admits a direct search for a short cycle.
+fn trace_first(ts: &Transys) -> bool {
+    let n = ts.latch.len();
+    cycle::eligible(ts)
+        || (!ts.constraint.is_empty()
+            && n >= 64
+            && ts.input.len() * 4 < n
+            && (ts.init.len() == n || ts.init.len() * 8 <= n)
+            && ts.init.values().all(|l| l.try_constant().is_some()))
+}
+
 pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn Engine> {
-    let probe = if cfg.adaptive && partition::Samples::functional(&ts) {
+    build_with_aig(cfg, ts, symbols, None)
+}
+
+/// Optionally retain the input gate structure as a guide to delayed writes.
+/// The transition system alone defines the verification problem.
+pub fn build_with_aig(
+    cfg: IC3Config,
+    ts: Transys,
+    symbols: VarSymbols,
+    source: Option<aig::Aig>,
+) -> Box<dyn Engine> {
+    let probe = if cfg.adaptive && burst::eligible(&ts) {
+        Some(Probe::Burst)
+    } else if cfg.adaptive && partition::Samples::functional(&ts) {
         Some(Probe::Functional)
     } else if cfg.adaptive
         && ts.rel.num_var() >= 250_000
@@ -690,6 +724,12 @@ pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn
         && ts.rel.num_var() <= 150_000
     {
         Some(Probe::Shallow)
+    } else if cfg.adaptive && trace_first(&ts) {
+        Some(Probe::OriginalTrace)
+    } else if cfg.adaptive && super::clock::prefix::eligible(&ts) {
+        Some(Probe::ClockPrefix)
+    } else if cfg.adaptive && source.is_some() {
+        Some(Probe::Delayed)
     } else {
         None
     };
@@ -699,6 +739,7 @@ pub(crate) fn build(cfg: IC3Config, ts: Transys, symbols: VarSymbols) -> Box<dyn
         options.adapt(&ts);
         if options.adaptive {
             return Box::new(Deferred {
+                source,
                 base: EngineBase::new(1),
                 pending: Some((cfg, ts, symbols, probe)),
                 engine: None,
@@ -722,9 +763,24 @@ impl Deferred {
 
 impl Engine for Deferred {
     fn check(&mut self) -> MpMcResult {
-        if let Some((mut cfg, ts, symbols, probe)) = self.pending.take() {
+        if let Some((mut cfg, mut ts, symbols, probe)) = self.pending.take() {
             let now = Instant::now();
-            let interrupted = || self.ctrl.is_terminated() || cfg.time_limit_hit(now);
+            let interrupted = || self.base.ctrl.is_terminated() || cfg.time_limit_hit(now);
+            if let Some(source) = self.source.take()
+                && let Some(stages) = super::delayed::prove(&ts, &source, &cfg, &self.base, now)
+            {
+                self.set_result(0, McResult::UNSAT);
+                if self.tracer.need_cert() {
+                    // Keep the original AND definitions for the external
+                    // transition check. The compact search relation has the
+                    // same inputs and latches but can absorb shared gates.
+                    let raw = Transys::from_aig(&source, false);
+                    let proof = super::delayed::proof(raw, stages);
+                    self.tracer
+                        .trace_cert(&McCertificate::Bl(McBlCertificate::UNSAT(proof)));
+                }
+                return self.finish_checking();
+            }
             // Different exits may belong to different programs. After
             // trying one loop symbolically, search the other loop using
             // concrete inputs before building a two-step proof over both.
@@ -777,12 +833,19 @@ impl Engine for Deferred {
                 {
                     return self.finish_trace(trace);
                 }
-                if let Some(proof) =
-                    samples.close(&ts, || interrupted() || now.elapsed().as_secs() >= 58)
-                {
+                // A user-supplied longer deadline can accommodate more
+                // backward obligations. Keep the default probe budget.
+                let limit = cfg.time_limit.unwrap_or(60).max(60);
+                let budget = limit - 2;
+                // The shared transition query is selected structurally.
+                // Separate queries can also fold gates on a longer deadline.
+                if let Some(()) = samples.close(&mut ts, limit > 60, || {
+                    interrupted() || now.elapsed().as_secs() >= budget
+                }) {
                     log::info!("IC3 proved a backward closure over word predicates");
                     self.set_result(0, McResult::UNSAT);
                     if self.tracer.need_cert() {
+                        let proof = BlProof::new(ts);
                         self.tracer
                             .trace_cert(&McCertificate::Bl(McBlCertificate::UNSAT(proof)));
                     }
@@ -805,7 +868,8 @@ impl Engine for Deferred {
                 return self.finish_checking();
             }
             let result = match probe {
-                Probe::Functional => None,
+                Probe::Burst => burst::search(&ts, interrupted),
+                Probe::Functional | Probe::Delayed => None,
                 Probe::Valid(valid) if dispatched => explore(&ts, valid, interrupted),
                 Probe::Valid(valid) => {
                     dispatch(&ts, valid, interrupted).or_else(|| explore(&ts, valid, interrupted))
@@ -813,7 +877,14 @@ impl Engine for Deferred {
                 Probe::Slice(valid) => slice::search(&ts, valid, interrupted)
                     .or_else(|| dispatch(&ts, valid, interrupted)),
                 Probe::Shallow => shallow(&ts, interrupted),
+                Probe::ClockPrefix => super::clock::prefix::search(&ts, interrupted),
                 Probe::Walk => walk(&ts, interrupted),
+                Probe::OriginalTrace => TraceSearch {
+                    ts: &ts,
+                    cfg: &cfg,
+                    interrupted,
+                }
+                .run(),
             };
             if let Some(trace) = result {
                 let depth = trace.len() - 1;
@@ -837,7 +908,9 @@ impl Engine for Deferred {
             if let Some(limit) = cfg.time_limit {
                 cfg.time_limit = Some(limit.saturating_sub(now.elapsed().as_secs()));
             }
-            self.engine = Some(Box::new(IC3::new(cfg, ts, symbols)));
+            let mut engine = Box::new(IC3::new(cfg, ts, symbols));
+            engine.tried_original_trace = matches!(probe, Probe::OriginalTrace);
+            self.engine = Some(engine);
         }
         let Some(engine) = self.engine.as_mut() else {
             return self.result.clone();
@@ -1007,9 +1080,48 @@ mod tests {
     }
 
     #[test]
+    fn original_trace_only_skips_frame_construction_on_a_hit() {
+        for enabled in [true, false] {
+            let mut ts = Transys::new();
+            let input = ts.new_var();
+            ts.add_input(input);
+            ts.constraint.push(input.lit().not_if(!enabled));
+            let mut signal = input.lit();
+            for _ in 0..64 {
+                let q = ts.new_var();
+                ts.add_latch(q, Some(Lit::FALSE), signal);
+                signal = q.lit();
+            }
+            ts.bad.push(signal);
+            assert!(trace_first(&ts));
+            let mut engine = Deferred {
+                source: None,
+                base: EngineBase::new(1),
+                pending: Some((
+                    IC3Config::default(),
+                    ts,
+                    VarSymbols::default(),
+                    Probe::OriginalTrace,
+                )),
+                engine: None,
+                renderer: None,
+            };
+            let result = engine.check()[0];
+            if enabled {
+                assert_eq!(result, McResult::SAT(64));
+                assert!(engine.engine.is_none());
+            } else {
+                assert_eq!(result, McResult::UNSAT);
+                assert!(engine.engine.as_ref().unwrap().tried_original_trace);
+            }
+        }
+    }
+
+    #[test]
     fn failed_probe_transfers_control_to_ic3() {
         let (ts, _) = circuit();
         let mut engine = Deferred {
+            source: None,
             base: EngineBase::new(1),
             pending: Some((
                 IC3Config::default(),

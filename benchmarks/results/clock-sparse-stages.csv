@@ -1,0 +1,9 @@
+model,result,first_latches,first_level,first_level_s,paired_start_s,paired_latches,paired_level,paired_level_s
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p114.aig,TIMEOUT,12663,15,2,,,,
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,TIMEOUT,12327,16,19,25,6192,9,33
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,TIMEOUT,12333,16,33,40,6195,9,42
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p228.aig,TIMEOUT,15025,16,23,30,7541,9,31
+2024/yosyshq/appnote_123/veer/yosyshq_appnote_123_veer-p7.aig,TIMEOUT,29209,9,1,18,14715,8,44
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,UNSAT,6877,8,1,1,3468,12,14
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,UNSAT,6075,8,1,1,2777,23,20
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,UNSAT,6101,12,0,1,3079,17,15

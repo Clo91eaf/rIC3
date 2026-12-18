@@ -1,0 +1,14 @@
+series,mode,cpu,first_targets,first_visits,first_widened,range_retry,total_visits,outcome,candidate_s,wall_s,proof_sha256,verified_digest
+skip,default,8,116,3571,0,False,3571,candidate,56.414669269,57.594,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849,True
+skip,0,9,192,3632,162,True,7980,stopped,,120.58,,
+skip,1500,10,186,3469,160,True,7749,stopped,,130.484,,
+skip,3000,11,188,3830,143,True,8232,stopped,,121.027,,
+skip,6000,12,169,4437,97,True,8769,stopped,,132.899,,
+skip,12000,13,118,3596,6,False,3596,candidate,52.909038914,54.165,abe3b55775b6d3bcd1d72f20e21cac9f7bd8b9b4c367b213d48a30f4a03d9742,False
+skip,c50,14,176,4462,118,True,8842,stopped,,131.624,,
+skip,c300,15,147,3905,55,False,3905,candidate,56.987822791,58.257,423b871748cbe9f1be4e0609a3eb9613aa46339592ac23210ee286fa26a66991,False
+skip,c1000,16,122,3410,31,False,3410,candidate,53.624222771,54.896,b49c593fc14a909a74b1d2858a56696c36c9dc2188cff44ff7774a56c45cd748,False
+member,ctrl,28,0,309,0,False,309,timeout,,210.042,,
+member,data,30,1,522,0,True,523,stopped,,203.593,,
+member,valid,32,0,13,0,False,13,timeout,,210.058,,
+member,validdata,34,0,37,0,False,37,timeout,,210.031,,

@@ -16,6 +16,12 @@ pub(super) struct Path {
     runs: Vec<Run>,
 }
 
+impl Path {
+    pub(super) fn depth(&self) -> usize {
+        self.runs.iter().map(|r| r.n as usize).sum::<usize>() - 1
+    }
+}
+
 impl InputSequence for Path {
     fn initial(&self) -> &[Lit] {
         &self.initial
@@ -37,7 +43,7 @@ impl InputSequence for Path {
 }
 
 impl IC3 {
-    pub(super) fn affine_trace(&self) -> Option<(usize, Path)> {
+    pub(super) fn affine_trace(&self) -> Option<Path> {
         let ts = &self.ots;
         if !self.cfg.adaptive
             || !ts.constraint.is_empty()
@@ -52,17 +58,13 @@ impl IC3 {
         }
         let valid = guided::validity_bit(ts)?;
         let runs = run(ts, valid, || self.is_interrupted())?;
-        let depth = runs.iter().map(|r| r.n as usize).sum::<usize>() - 1;
         let (state, _) = vars(ts);
         let initial = assign(&state, &runs[0].state);
-        Some((
-            depth,
-            Path {
-                initial,
-                inputs: ts.input.len(),
-                runs,
-            },
-        ))
+        Some(Path {
+            initial,
+            inputs: ts.input.len(),
+            runs,
+        })
     }
 }
 const BITS: usize = 25;
@@ -341,6 +343,7 @@ mod tests {
             let mut values = vec![];
             path.visit(&mut |row| values.push(row.iter().fold(0u32, |n, &b| 2 * n + u32::from(b))));
             assert_eq!(values.len(), 128);
+            assert_eq!(path.depth(), values.len() - 1);
             for (j, &v) in values[..127].iter().enumerate() {
                 assert_eq!(
                     v,

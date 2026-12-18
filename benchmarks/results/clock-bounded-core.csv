@@ -1,0 +1,9 @@
+model,selection,original_latches,original_gates,retained_latches,abstract_inputs,abstract_vars,core_s,search_started_s,candidate_s,abstract_result
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,latches,3074,49567,2161,803,42312,25.186142613,27.328972473,34.839875509,UNSAT
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,gates+latches,3074,49567,2327,827,35951,28.944753135,31.026722886,38.444431069,UNSAT
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,latches,2742,47032,309,1451,17340,6.284121861,7.264426033,8.107049433,SAT(42)
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,gates+latches,2742,47032,298,503,5082,8.068406505,8.879392516,9.164603735,SAT(45)
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,latches,5873,71426,64,1364,9762,1.950270859,7.977726543,8.085259791,SAT(28)
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,gates+latches,5873,71426,72,436,2795,2.541625779,8.588425249,8.5945821,SAT(29)
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,latches,2750,47071,564,2013,27110,5.251039414,6.526116296,7.59405525,SAT(17)
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,gates+latches,2750,47071,200,491,4085,7.773901603,8.821009966,9.041859926,SAT(16)

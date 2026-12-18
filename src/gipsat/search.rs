@@ -16,9 +16,11 @@ impl DagCnfSolver {
         #[cfg(target_arch = "x86_64")]
         self.watchers.prefetch(lit);
         self.trail.push(lit);
-        self.value.set(lit);
-        self.reason[lit] = reason;
-        self.level[lit] = self.highest_level() as u32;
+        self.domain.set(lit);
+        self.assignment[lit] = super::Assignment {
+            reason,
+            level: self.highest_level() as u32,
+        };
     }
 
     #[inline]
@@ -33,7 +35,7 @@ impl DagCnfSolver {
         }
         while self.trail.len() as u32 > self.pos_in_trail[level] {
             let bt = self.trail.pop().unwrap();
-            self.value.set_none(bt.var());
+            self.domain.set_none(bt.var());
             if vsids {
                 self.vsids.push(bt.var());
             }
@@ -59,7 +61,7 @@ impl DagCnfSolver {
                 self.vsids.enable_bucket = false;
                 self.vsids.heap.clear();
                 for d in self.domain.iter() {
-                    if self.value.v(d.lit()).is_none() {
+                    if self.domain.v(d.lit()).is_none() {
                         self.vsids.push(*d);
                     }
                 }
@@ -89,32 +91,8 @@ impl DagCnfSolver {
         }
         let mut num_conflict = 0.0_f64;
         'ml: loop {
-            let conflict = self.propagate();
-            if conflict != CREF_NONE {
-                num_conflict += 1.0;
-                if self.highest_level() == 0 {
-                    self.unsat_core.clear();
-                    return Some(false);
-                }
-                let (learnt, btl) = self.analyze(conflict);
-                self.backtrack(btl, true);
-                if learnt.len() == 1 {
-                    debug_assert!(btl == 0);
-                    self.assign(learnt[0], CREF_NONE);
-                } else {
-                    let kind = if learnt.iter().any(|l| self.constrain_act == l.var()) {
-                        ClauseKind::Temporary
-                    } else {
-                        ClauseKind::Learnt
-                    };
-                    let learnt_id = self.attach_clause(&learnt, kind);
-                    self.cdb.bump(learnt_id);
-                    let assign = self.cdb.get(learnt_id)[0];
-                    self.assign(assign, learnt_id);
-                }
-                self.vsids.decay();
-                self.cdb.decay();
-            } else {
+            let mut conflict = self.propagate();
+            if conflict == CREF_NONE {
                 if let Some(noc) = noc
                     && num_conflict >= noc
                 {
@@ -124,7 +102,7 @@ impl DagCnfSolver {
                 self.clean_learnt(false);
                 while self.highest_level() < assumption.len() {
                     let a = assumption[self.highest_level()];
-                    match self.value.v(a) {
+                    match self.domain.v(a) {
                         Lbool::TRUE => {
                             self.new_level();
                             if self.highest_level() == assumption.len() {
@@ -145,10 +123,44 @@ impl DagCnfSolver {
                         }
                     }
                 }
-                if !self.decide() {
-                    return Some(true);
+                self.prepare_temporary();
+                // After the assumptions are installed, only a conflict can
+                // change the restart budget or require another assumption.
+                loop {
+                    if !self.decide() {
+                        return Some(true);
+                    }
+                    conflict = self.propagate_inner::<true>();
+                    if conflict != CREF_NONE {
+                        break;
+                    }
+                    self.clean_learnt(false);
                 }
             }
+            num_conflict += 1.0;
+            if self.highest_level() == 0 {
+                self.unsat_core.clear();
+                return Some(false);
+            }
+            self.prepare_temporary();
+            let (learnt, btl) = self.analyze(conflict);
+            self.backtrack(btl, true);
+            if learnt.len() == 1 {
+                debug_assert!(btl == 0);
+                self.assign(learnt[0], CREF_NONE);
+            } else {
+                let kind = if learnt.iter().any(|l| self.constrain_act == l.var()) {
+                    ClauseKind::Temporary
+                } else {
+                    ClauseKind::Learnt
+                };
+                let learnt_id = self.attach_clause(&learnt, kind);
+                self.cdb.bump(learnt_id);
+                let assign = self.cdb.get(learnt_id)[0];
+                self.assign(assign, learnt_id);
+            }
+            self.vsids.decay();
+            self.cdb.decay();
         }
     }
 }

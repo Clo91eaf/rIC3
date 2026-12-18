@@ -7,6 +7,13 @@ from routes import classify, collect, report
 
 
 class RouteTest(unittest.TestCase):
+    def test_slot_projection_needs_a_checked_induction(self):
+        message = "proved an ordered pool of 4 transaction slots by 3-step induction"
+        log = "[13:42:07 INFO] IC3 projecting 4 transaction slots with 14 local bits\n"
+        self.assertEqual(classify(log), ("unclassified", ""))
+        self.assertEqual(classify(log + f"[13:42:11 INFO] IC3 {message}\n"),
+                         ("slot invariant", message))
+
     def test_partial_work_is_not_a_completion(self):
         self.assertEqual(classify(
             "[09:02:33 INFO] IC3 proved 20 simultaneous register equalities\n"
@@ -15,10 +22,20 @@ class RouteTest(unittest.TestCase):
         ), ("unclassified", ""))
 
     def test_select_the_specific_result_when_two_messages_apply(self):
+        message = "replayed a symbolic suffix after 65 initialization steps"
+        log = (f"[11:17:02 INFO] IC3 {message}\n"
+               "[11:17:02 INFO] IC3 replayed a concrete trace at depth 69 before preprocessing\n")
+        self.assertEqual(classify(log), ("symbolic suffix", message))
+
         message = "closed 10 control states over 8 stored words"
         log = (f"[12:27:01 INFO] IC3 {message}\n"
                "[12:27:01 INFO] IC3 proved a strengthened invariant\n")
         self.assertEqual(classify(log), ("control states", message))
+
+        message = "proved a ternary cover of 1404 cubes"
+        log = (f"[12:27:01 INFO] IC3 {message}\n"
+               "[12:27:01 INFO] IC3 proved a strengthened invariant\n")
+        self.assertEqual(classify(log), ("ternary cover", message))
 
     def test_certificate_producer_takes_priority_over_nested_search(self):
         for route, message in [

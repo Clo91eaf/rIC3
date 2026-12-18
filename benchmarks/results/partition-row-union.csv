@@ -1,0 +1,9 @@
+model,cpu,mode,timeout_s,resumed_bits,merges,finished_targets,visits,candidate_s,sha256,reference_only,candidate_only
+Problem17_label22,1,0,165,0,0,143,6777,118.296971604,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3,,
+Problem17_label22,3,1,165,1,4,22,1046,,,,
+Problem17_label22,7,3,165,1,13,56,2501,,,,
+Problem17_label22,11,5,165,1,8,51,2158,,,,
+Problem17_label22,15,7,165,1,19,100,4447,,,,
+Problem17_label22,17,8,165,0,0,140,6523,123.730590911,8d3782b2770593ca42b0545b3d03e480669d68e412c3115657a98ee9f01b050e,SAT,UNSAT
+Problem17_label22,23,11,165,1,23,99,4309,,,,
+Problem17_label22,31,15,165,1,22,94,3996,,,,

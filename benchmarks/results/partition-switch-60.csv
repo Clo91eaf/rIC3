@@ -1,0 +1,5 @@
+model,binary,cpu,limit_s,result,wall_s,binary_sha256
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,scheduled,20,60,TIMEOUT,60,39a493e4de9b1d4ec2074203b258b04e70169519ba0ffcc6c902106433971ad7
+2024/sosylab/eca-rers2012/Problem17_label44.aig,scheduled,21,60,UNSAT,14.165219634975074,39a493e4de9b1d4ec2074203b258b04e70169519ba0ffcc6c902106433971ad7
+2024/sosylab/eca-rers2012/Problem13_label56.aig,scheduled,22,60,UNSAT,57.77522317098919,39a493e4de9b1d4ec2074203b258b04e70169519ba0ffcc6c902106433971ad7
+2024/sosylab/eca-rers2012/Problem13_label59.aig,scheduled,23,60,UNSAT,55.444643283000914,39a493e4de9b1d4ec2074203b258b04e70169519ba0ffcc6c902106433971ad7

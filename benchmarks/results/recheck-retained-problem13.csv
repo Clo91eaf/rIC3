@@ -1,0 +1,9 @@
+model,trial,variant,cpu,result,seconds
+2024/sosylab/eca-rers2012/Problem13_label56.aig,0,sat-pgo,32,UNSAT,57.4933515409939
+2024/sosylab/eca-rers2012/Problem13_label56.aig,0,retained,33,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem13_label59.aig,0,sat-pgo,34,UNSAT,55.914727558993036
+2024/sosylab/eca-rers2012/Problem13_label59.aig,0,retained,35,TIMEOUT,60
+2024/sosylab/eca-rers2012/Problem13_label56.aig,1,sat-pgo,33,UNSAT,54.03562093200162
+2024/sosylab/eca-rers2012/Problem13_label56.aig,1,retained,32,UNSAT,54.48995649899007
+2024/sosylab/eca-rers2012/Problem13_label59.aig,1,sat-pgo,35,UNSAT,53.63064467298682
+2024/sosylab/eca-rers2012/Problem13_label59.aig,1,retained,34,UNSAT,52.828391667979304

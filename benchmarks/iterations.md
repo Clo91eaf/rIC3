@@ -123,6 +123,689 @@ in-suite comparisons. They cannot establish performance on unseen designs.
 | [f5e87fa](results/all-f5e87fa-60.csv) | 163 | 314 | 151 | 0 | 16 | 11101.52 | 2274.08 | 4.88× |
 | [34a00a5](results/all-34a00a5-60.csv) | 167 | 313 | 146 | 0 | 17 | 11171.90 | 2417.40 | 4.62× |
 | [e8327cc](results/all-e8327cc-60.csv) | 167 | 314 | 147 | 0 | 16 | 11100.65 | 2310.16 | 4.81× |
+| [Frame mapping and clock cache](results/all-frame-cache-60.csv) | 170 | 315 | 145 | 0 | 15 | 10831.90 | 1857.14 | 5.83× |
+| [Concrete initialization and symbolic suffix](results/all-burst-60.csv) | 173 | 316 | 143 | 0 | 14 | 10752.64 | 1711.02 | 6.28× |
+| [Data changes and direct input reconstruction](results/all-direct-60.csv) | 173 | 316 | 143 | 0 | 14 | 10728.00 | 1645.35 | 6.52× |
+| [Ordered transaction slots](results/all-slots-60.csv) | 173 | 317 | 144 | 0 | 13 | 10759.14 | 1630.47 | 6.60× |
+| [Ternary coverage and arithmetic depth](results/all-depth-60.csv) | 173 | 317 | 144 | 0 | 13 | 10749.85 | 1594.15 | 6.74× |
+| [In-place closure with mimalloc](results/all-inplace-mi-60.csv) | 172 | 317 | 145 | 0 | 13 | 10742.22 | 1451.35 | 7.40× |
+| [Shared backward search and profile-guided CaDiCaL](results/all-sat-pgo-60.csv) | 172 | 318 | 146 | 0 | 12 | 10765.43 | 1496.18 | 7.20× |
+| [Retained initial values](results/all-retained-60.csv) | 173 | 320 | 147 | 0 | 10 | 10746.95 | 1359.01 | 7.91× |
+| [SAT decisions and variable compaction](results/all-decision-loop-60.csv) | 173 | 320 | 147 | 0 | 10 | 10746.18 | 1323.59 | 8.12× |
+| [Input substitution in backward search](results/all-substitute-60.csv) | 173 | 320 | 147 | 0 | 10 | 10740.90 | 1316.67 | 8.16× |
+| [Restoring only writable regions](results/all-sparse-60.csv) | 173 | 321 | 148 | 0 | 9 | 10727.24 | 1327.29 | 8.08× |
+| [Paired trace search](results/all-paired-cone-60.csv) | 173 | 321 | 148 | 0 | 9 | 10733.26 | 1307.22 | 8.21× |
+| [Packed local watches](results/all-packed-watch-60.csv) | 172 | 322 | 150 | 0 | 8 | 10743.62 | 1290.91 | 8.32× |
+| [Three-valued simulation](results/all-ternary-batch-60.csv) | 173 | 322 | 149 | 0 | 8 | 10721.62 | 1229.81 | 8.72× |
+| [Limiting failed literal deletions](results/all-paired-mic-60.csv) | 173 | 322 | 149 | 0 | 8 | 10753.30 | 1268.68 | 8.48× |
+| [Keeping repeated SAT cores](results/all-clock-repeat-60.csv) | 173 | 322 | 149 | 0 | 8 | 10741.19 | 1218.59 | 8.81× |
+| [Replaying traces before IC3 initialization](results/all-early-trace-60.csv) | 172 | 322 | 150 | 0 | 8 | 10745.84 | 1173.00 | 9.16× |
+| [Profile-guided CaDiCaL with component splitting](results/all-profiled-parts-60.csv) | 173 | 322 | 149 | 0 | 8 | 10713.25 | 1150.52 | 9.31× |
+| [Sharing arithmetic gates across branches](results/all-partition-pool-60.csv) | 170 | 322 | 152 | 0 | 8 | 10796.47 | 1278.43 | 8.45× |
+| [Short clock prefixes](results/all-clock-prefix-60.csv) | 173 | 322 | 149 | 0 | 8 | 10756.28 | 1162.74 | 9.25× |
+| [Guarded XOR comparisons](results/all-guarded-xor-60.csv) | 173 | 322 | 149 | 0 | 8 | 10726.69 | 1147.08 | 9.35× |
+
+## Guarded XOR comparisons
+
+The [new build](results/guarded-xor-builds.csv) includes incremental
+simulation, delayed write search and a single XOR assumption for each
+comparison bit. It used the same 24 jobs on CPUs 0–39 and 60 s wall limit
+as the short prefix run. It solved the same 322 models. The 173 common
+solves took 75.147 s on the candidate and its 149 additional solves took
+591.934 s. Eight shared timeouts added 480 s. At 9.3513× the remaining
+gap to 10× was 74.412 s.
+
+The candidate took 15.659 s less than the short prefix run. Flute models
+accounted for 13.419 s of savings and xepic_a17-p0 for 11.286 s. Other
+models offset part of that gain. [Controlled pairs](results/guarded-xor-cli.csv)
+on xepic_a17-p0 show a much smaller difference of 1.133 s. The
+[three repeats](results/recheck-all-guarded-xor-60.csv) covered all
+12 models slower than the original baseline. Ten remained slower by
+median wall time. The largest median loss was 0.007 s.
+
+In the [certificate regression](results/guarded-xor-regression.csv)
+all 323 available hashes matched the delayed write regression, including
+the independently checked witness for Veer p7. The regression allowed
+120 s for these 323 models and 60 s for the other seven. It used ten jobs
+for the first ten models and twelve thereafter. Veer p7 took 57.192 s
+in that replay and timed out in the timed run. Only the 322 timed solves
+appear in the [certificate manifest](results/certificates-guarded-xor.csv).
+The manifest reuses the verification records for identical files.
+
+## Short clock prefixes
+
+The [pulse64 build](results/clock-prefix-builds.csv) reached **9.2508×**,
+87.112 s short of 10×. On CPUs 0–39 with 24 jobs, the 173 common
+answers took 75.998 s on the candidate, 149 additional answers took
+606.742 s and eight timeouts cost 480 s. The [certificate run](results/clock-prefix-regression.csv)
+matched all verdicts. Of [322 certificates](results/certificates-clock-prefix.csv),
+320 matched verified hashes. Both changed traces passed independent
+`aigsim -c` replay on the original circuits.
+
+The candidate used 115.693 s less than the previous run. The entire
+cv32e40x family accounted for only 2.216 s of that difference.
+In [four simultaneous pairs per solved cv32e40x model](results/clock-prefix-crossover.csv)
+with core swaps, p567 and p767 saved 6.556 s combined and the other
+24 models cost 1.058 s more. This comparison excludes the four
+shared timeouts. The original full timings stand.
+
+Of the 12 models slower than the fixed baseline, 11 remained slower
+in [three alternating repeats](results/recheck-all-clock-prefix-60.csv).
+The largest median increase was 7 ms. These short repeats ran on
+CPUs 24–31 during compilation of the next experiment.
+
+## Sharing arithmetic gates across branches
+
+The new build reached **8.4451×** with a 198.786 s gap to 10×. The 170
+common solves took 76.788 s and the 152 additional solves took 721.645 s.
+Eight shared timeouts cost 480 s per side. The candidate solved the same
+322 models as the previous build. The 106 hard models took 1,070.081 s.
+
+The build adds [a second substitution pass](results/partition-alias-cli.csv)
+and [solver reuse](results/partition-pool-cli.csv). Problem13_label56 and
+label59 together took 6.463 s less than in the previous full run. The
+candidate total rose by 127.910 s. The 37 models that slowed down by at
+least 20% and 0.5 s accounted for 125.374 s of that increase.
+
+On those 37 models we ran [two pairs per model](results/partition-pool-slow.csv)
+with both candidates starting together, swapping physical cores for the
+second pair. The sums of per-model medians were 118.482 s for the previous
+build and 115.931 s for the current build. Of the 20 that remained slower,
+the largest increase was 0.056 s. The cause of the first-run difference
+remains uncertain. Against the fixed baseline, 12 of 14 initially slower
+models remained slower in [three alternating pairs](results/recheck-all-partition-pool-60.csv).
+The median times across all 14 summed to 0.765 s and 0.928 s respectively.
+All repeats are diagnostic and leave the full-suite result unchanged.
+
+We also ran [both builds on all 322 shared candidate solves](results/partition-pool-crossover.csv)
+to avoid selecting only models that initially slowed down. Twelve pairs
+ran at a time on CPUs 0–23. Each pair started together on two cores of
+the same socket and swapped cores for the second trial. With the 90 s
+deadline charged for one timeout on Problem13_label56 in the previous
+build, sums of the per-model means were 977.949 s and 956.778 s. For the
+321 models that finished all four runs they were 904.044 s and 900.023 s,
+a difference of 0.44%. On the second trial alone the two builds differed
+by only 0.305 s across 322 models.
+
+The [pool62 build](results/partition-pool-builds.csv) used the same profile,
+compiler and allocator settings as the preceding run, with 24 jobs on
+CPUs 0–39. The [separate certificate run](results/partition-pool-regression.csv)
+matched all 330 outcomes. All [208 proofs and 114 traces](results/certificates-partition-pool.csv)
+matched previously checked digests.
+
+## Profile-guided CaDiCaL with component splitting
+
+The candidate reached **9.3116×** with a 79.198 s gap to 10×. It spent
+75.766 s on the 173 common solves and 594.757 s on the 149 additional
+solves. Eight shared timeouts cost 480 s per side. If all existing solves
+stay fixed, two additional solves would need to average at most 20.40 s
+or three at most 33.60 s. The [106 hard models](results/hard-models.txt)
+accounted for 963.181 s, including the eight timeouts.
+
+The candidate took 22.481 s less than the previous full run. The 26
+models used to compare builds accounted for 15.246 s of that difference.
+Both component splitting and compiler settings changed, and host load
+varies. For isolated comparisons, see the [component trials](results/partition-components-cli.csv)
+and [profile trials](results/profiled-parts-cross.csv). The first profile
+batch timed out on both Problem13 models in all three builds. All six
+timeouts remain in the file. Both models finished in every trial of a
+separate batch with fewer concurrent jobs.
+
+No model slowed down by both 20% and 0.5 s relative to the previous
+candidate. Against the fixed baseline, all 12 initially slower models
+remained slower on the median of [three alternating trials](results/recheck-all-profiled-parts-60.csv).
+Their medians summed to 0.491 s on the baseline and 0.529 s on the candidate.
+Only the original 330 pairs count toward the speedup.
+
+The run used 24 jobs on CPUs 0–39, Rust 1.99.1, Clang 21.1.8, LTO and
+incremental compilation disabled, and static mimalloc 3.3.2. The
+[sat build](results/profiled-parts-builds.csv) reused the CaDiCaL counts
+from the [earlier profile experiment](results/pgo-builds.csv).
+Its SHA-256 was
+`b8fe86a59d4c8dedbd9d4e1dcaf6d9bf2c168333476627b5a88f35ac6900d272`.
+The [separate certificate run](results/profiled-parts-regression.csv)
+matched all 330 outcomes. The [208 proofs and 114 traces](results/certificates-profiled-parts.csv)
+all matched previously checked digests.
+
+## Replaying traces before IC3 initialization
+
+The candidate retained all 322 answers and reached **9.1610×**. The 172
+common solves took 76.171 s and the 150 additional solves took 616.833 s.
+Eight shared timeouts cost 480 s per side. The gap to 10× is **98.420 s**.
+With existing solves unchanged, two additional solves would need to average
+at most 10.789 s, or three at most 27.193 s.
+
+The 42 models newly solved before preprocessing took 6.653 s in total,
+down from 27.069 s in the previous full run. They account for 20.417 s
+of the 45.586 s difference. Timing on other models also varied between
+runs. The [four paired trials](results/early-trace-cross.csv) isolate
+the change on all 48 models matching the structural filter, including
+the two misses and the four models handled by earlier searches.
+The [106 hard models](results/hard-models.txt) accounted for 982.872 s
+with 98 solved, the same 98 as before.
+
+Only pc_sfifo_3.cil+token_ring.10.cil-1 slowed by at least 20% and 0.5 s
+against the previous candidate. Its mean improved from 0.416 to 0.403 s
+in [two repeats swapping cores](results/recheck-early-trace-vs-clock-repeat.csv).
+Against the fixed baseline, 12 of 13 initially slower models remained
+slower on the median of [three alternating trials](results/recheck-all-early-trace-60.csv).
+Their medians summed to 0.502 s on the baseline and 0.536 s on the candidate.
+Only the original full run counts toward the speedup.
+
+The run used the previous build settings and 24 jobs on CPUs 0–39.
+The candidate SHA-256 was
+`0afec8518781965c527a6a5e638a2a5c3e3f89a588f91d80170ebec6718b82b6`.
+The [separate certificate run](results/early-trace-regression.csv)
+matched all 330 outcomes. Every digest in the [manifest](results/certificates-early-trace.csv)
+matched a previously checked certificate, covering 208 proofs and 114 traces.
+
+## Keeping repeated SAT cores
+
+The candidate retained all 322 answers and reached **8.8144×**. It took
+81.92 s on the 173 common solves and 656.67 s on 149 extra solves. The
+eight shared timeouts cost another 480 s. The gap to 10× is **144.471 s**.
+If the existing solves stay fixed, solving three timeouts in 11.84 s each
+or four in 23.88 s each would close the gap.
+
+The [106 hard models](results/hard-models.txt) accounted for 1,020.69 s
+of the candidate time, including all eight timeouts. Compared with the
+[previous fastest run](results/all-ternary-batch-60.csv), this group saved
+only 1.13 s. The other 224 models saved 10.09 s. All three recent runs
+solved the same 98 hard models.
+
+The candidate took 50.09 s less than in the previous full run. The three
+models with changed certificates accounted for 12.35 s of that difference.
+The build also changed propagation snapshots and guarded comparisons.
+Load varies between runs, so the full comparison cannot isolate any one
+change. See the [same-core comparison](results/clock-repeat-narrow-cli.csv)
+for the effect of retaining repeated cores on the tuning set.
+
+Only ILA_Rocket_AND_problem took at least 20% and 0.5 s longer than in
+the previous run. In [two repeats swapping cores](results/recheck-clock-repeat-vs-paired-mic.csv)
+its mean fell from 2.403 to 2.339 s. Against the fixed baseline all 11
+slower models remained slower on the median of [three alternating trials](results/recheck-all-clock-repeat-60.csv).
+Their medians summed to 0.482 s on the baseline and 0.516 s on the candidate.
+Only the original paired measurements count toward the speedup.
+
+The run used 24 jobs on CPUs 0–39 and the same baseline and build settings
+as the previous run. The candidate SHA-256 was
+`298baeaa3722e5654060867228de15119458e31f21eb293e3fcb8ecdbecb8776`.
+The [separate certificate run](results/clock-repeat-regression.csv)
+matched all 330 outcomes. Of the [208 proofs and 114 traces](results/certificates-clock-repeat.csv),
+319 matched previously checked digests. Both new proofs, cv32e40x-p144
+and p568, passed [nine checks each](results/clock-repeat-checks.csv).
+The veer_axi-p62 trace passed [40-frame replay](results/pipeline-refine-checks.csv).
+
+## Limiting failed literal deletions
+
+The candidate retained all 322 answers. Speedup fell to **8.4760×**,
+leaving **193.349 s** to reach 10×. The 173 common solves took 1,333.30 s
+on the baseline and 84.98 s on the candidate. The 149 extra solves took
+703.70 s. Eight shared timeouts cost 480 s per side.
+
+The inner IC3 solver for paired steps with internal signals tracks how
+often it can drop a literal from a lemma. After at least 32 attempts, a
+success rate below 20% limits the current pass to four consecutive failures.
+In a [direct comparison](results/clock-mic-cross.csv) against the build
+immediately before this change, the three affected models took 41.256 s
+versus 37.029 s, summing medians. The settings were tuned on these models.
+
+Since the previous full run the candidate also changed address comparisons,
+gate storage and the order of projection and SAT calls. In the full runs
+the three models above saved 3.69 s and the two address models saved 11.17 s.
+The other 325 models took 53.73 s longer, leaving a net increase of 38.86 s.
+The first part of the run overlapped separate proof checks and a test build
+on other CPUs. Load and code differences both limit attribution.
+
+Nine models took at least 20% and 0.5 s longer than in the previous run.
+In [two rounds swapping cores](results/recheck-paired-mic-vs-ternary-batch.csv)
+on CPUs 0–13, five still took longer on average and none met both thresholds.
+The sum of means rose from 58.925 s to 59.016 s. For example, xepic_a17-p0
+went from 26.943 s to 36.605 s in the full runs and from 20.553 s to 20.704 s
+in the repeats. Against the fixed baseline, 11 of 12 slowdowns persisted
+on the median of [three repeats](results/recheck-all-paired-mic-60.csv)
+on CPUs 24–31, adding 0.054 s. The two repeat sets ran concurrently.
+Only the original paired timings contribute to the totals.
+
+The run used 24 jobs on CPUs 0–39 and the same fixed baseline as below.
+Rust 1.99.1 built the candidate in release mode with static mimalloc 3.3.2,
+LTO and incremental compilation disabled. Its SHA-256 was
+`c7b72a7dc470558dbe652e8d41efbb6c32850765b7d2d63e746a2e9c9cf93ea3`.
+
+The [certificate run](results/clock-mic-regression.csv) regenerated
+[208 proofs and 114 traces](results/certificates-paired-mic.csv).
+We reused validation for 320 identical digests. Of the [18 obligations](results/clock-mic-checks.csv)
+for the two changed proofs, Kissat proved all nine for cv32e40x-p144 and
+eight for veer_axi-p71. The full checker for the latter reached its 420 s
+limit. ABC independently proved its remaining transition obligation in
+364.88 s.
+
+## Three-valued simulation of queued states
+
+The candidate retained all 322 previous answers. The 173 common solves
+took 1,301.62 s on the baseline and 82.01 s on the candidate. The other
+149 solves took 667.80 s. Eight shared timeouts cost 480 s per side.
+Overall speedup reached **8.7181×**, with **157.648 s** left to reach
+10×. The 106 hard models accounted for 1,021.82 s of candidate time
+and improved by 6.21× over the baseline.
+
+[Three-valued simulation](../src/ic3/guided/batch.rs) evaluates up to
+64 queued states before picking inputs. For example, a low register
+already forces an AND gate low even if the other input is unknown.
+This build also groups backward targets by data word and skips intervals
+excluded by known high bits. Time on seven backward closure proofs fell
+from 132.89 s to 108.37 s, including 23.31 s saved across the two
+Problem13 models. The other 323 models saved 36.59 s in aggregate.
+Timing on unrelated paths also varied, so the full 61.10 s difference
+cannot be attributed to these search changes alone.
+
+In a [direct comparison](results/partition-ternary-vs-packed-watch.csv)
+with the previous timed binary, the seven proofs took 128.910 s versus
+114.467 s, summing per-model medians. The candidate was faster in 13 of
+14 same-core pairs. Two single-threaded jobs per model started together
+on odd CPUs 1–27, swapping binaries for the second round. Each had 60 s
+and omitted certificate output. The last trace replay overlapped this test.
+
+The baseline solved Problem05_label42+token_ring.04.cil-2 in 47.09 s
+after timing out in the preceding run. It took 45.22 and 41.74 s in
+[two repeats](results/recheck-ternary-batch-baseline.csv).
+Of 12 slowdowns against the baseline, 11 persisted on the median of
+[three repeats](results/recheck-all-ternary-batch-60.csv), adding
+0.117 s in total. Two models took at least 20% and 0.5 s longer than
+in the preceding run. Both still had higher mean times after
+[swapping cores](results/recheck-ternary-batch-vs-packed-watch.csv),
+adding 0.218 s together. These repeats overlapped certificate generation.
+Only the initial paired timings contribute to the totals.
+
+The run used 24 jobs on CPUs 0–39. The fixed baseline had SHA-256
+`a46f6ce5011e7a015d19b3a5676139ac40238f0d5c40272c014ea7663a3578d2`.
+The candidate used Rust 1.99.1, release mode without LTO or incremental
+compilation, and static mimalloc 3.3.2. Its SHA-256 was
+`c1ecd0614aa77214d9615bf6abe81954ce9bd6635a2d0db7457d07cd2e7b1d24`.
+
+After timing we regenerated [all 322 certificates](results/certificates-ternary-batch.csv).
+Certifaiger replayed all 114 traces on the original circuits. We reused
+validation for 206 proofs with identical digests. The two Problem13
+proofs matched the [grouped target experiments](results/partition-row-merge-verify.csv).
+For each we reran [both directions of the equivalence check](compare_invariants.py)
+against the previous proof. The interfaces and latch equations matched,
+and Kissat ruled out both differences. This transfers validation from the
+[checked reference proofs](results/partition-shared-check.csv).
+All 322 [route classifications](results/routes-ternary-batch.csv) stayed the same.
+
+## Packing the local watch state
+
+The candidate retained all 321 previous solves and finished Problem13_label59
+in 53.97 s. The aggregate speedup was **8.3225×**. The 172 common solves
+took 1,263.62 s and 84.15 s. The 150 additional solves took 726.76 s,
+and eight shared timeouts cost 480 s on each side. The 106 hard models
+improved by 5.89× over the baseline. The gap to 10× fell to 216.551 s.
+
+GipSAT can now skip a satisfied or out-of-domain watch using one comparison.
+In the [26-model crossover](results/gipsat-watch.csv), packing the assignment
+and membership flag cut total time by 3.04%. This release also includes
+[parallel evaluation of restricted words](algorithm.zh-CN.md#固定大部分输入后直接计算剩下的所有情况)
+and propagation across their truth tables. The full run measures all changes
+together. Across the same 15 paired proofs, time fell from 129.01 s to
+114.16 s. The two Problem13 models saved 13.23 s including the previous
+timeout. The remaining 313 models took 11.77 s longer in total.
+
+The baseline timed out on Problem05_label42+token_ring.04.cil-2 after
+solving it in 54.32 s in the preceding run. It finished in 34.92 s and
+35.09 s in [two repeats](results/recheck-packed-watch-baseline.csv).
+The candidate took 0.40 s in the full run. The original times remain
+in the totals. Of 13 slowdowns against the baseline, 11 persisted on
+the median of [three repeats](results/recheck-all-packed-watch-60.csv),
+adding 0.095 s in total. Five solves took at least 20% and 0.5 s longer
+than in the previous run. After [swapping cores](results/recheck-packed-watch-vs-paired-cone.csv),
+two still had a higher mean, adding 0.122 s together.
+
+The run used 24 jobs on CPUs 0–39. The timed binary had SHA-256
+`5031456f336cd228f7f44dbd9caffa659bb8ec7bc4df1f38929671381d7b3e28`.
+After timing, we regenerated [208 proofs and 114 traces](results/certificates-packed-watch.csv).
+The 321 shared digests and [route records](results/routes-packed-watch.csv)
+matched the preceding run. The new proof matched the independently
+[checked Problem13_label59 proof](results/partition-shared-check.csv)
+with SHA-256 `e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849`.
+We reused prior validation for matching digests. The repeats overlapped
+certificate generation.
+
+## Searching for a wide trace in the paired model
+
+The candidate solved **321 of 330**, matching the preceding run exactly.
+The aggregate speedup was **8.2107×** and the median per-model speedup
+was 12.14×. The 173 common solves took 1,313.26 s and 86.00 s. The 148
+additional solves took 681.22 s. Nine shared timeouts cost 540 s on each
+side. The gap to 10× was 233.897 s. The 106 hard models improved by 5.82×
+over the baseline.
+
+On wide systems with a clock, a pending depth-25 probe could keep IC3
+waiting for level 16. The paired engine now searches the relevant logic
+at pair 12 after it has established the initial assignments. A failed
+probe leaves the engine ready for IC3. A successful probe still needs
+single-step replay on the original circuit.
+
+In [six rounds swapping CPUs 24 and 25](results/clock-cone-recheck.csv),
+the median time for cv32e40x-p767 fell from 7.26 s to 4.67 s including
+trace output. All 12 traces passed independent simulation. The trial
+build logged all paired traces as IC3 obligations. The full run used
+the same algorithm with a distinct log message for the paired probe.
+It used 24 jobs on CPUs 0–39. The candidate total fell by 20.07 s and
+baseline time rose by 6.01 s. The 2.91 s saving on p767 accounts for
+only part of that change. The other four hard cv32e40x models still
+timed out.
+
+Of 12 slowdowns against the baseline, ten remained slower on the median
+of [three alternating repeats](results/recheck-all-paired-cone-60.csv)
+on CPU 37. The positive differences totaled 0.037 s. Two models took
+at least 20% and 0.5 s longer than in the preceding run. Both were
+slightly faster on the mean of [two CPU-swapped repeats](results/recheck-paired-cone-vs-sparse.csv).
+Those repeats overlapped certificate generation.
+
+The timed build had SHA-256
+`5719e9750135394ab8e33b0654ec15a70fd4b9c0b729484abb2e8dad03828b1d`.
+The release test build overlapped the first 32 s of the run.
+After timing we regenerated 207 proofs and 114 counterexamples.
+Both the [certificate digests](results/certificates-paired-cone.csv)
+and the [routes](results/routes-paired-cone.csv) matched the preceding
+run on 320 models. We reused prior independent validation for those
+matching files. Certifaiger simulated the changed p767 trace on the
+original circuit and accepted it.
+
+## Restoring only writable regions
+
+The candidate solved **321 of 330** and kept all 320 previous answers.
+Aggregate speedup was **8.0821×**, with a median per-model speedup of
+12.30×. The 173 common solves took 1,307.24 s and 88.19 s. The candidate
+spent 699.10 s on the 148 additional solves. Nine shared timeouts cost
+540 s on each side. The remaining gap to 10× was 254.567 s.
+
+Each backward target can have hundreds of control branches. Only the
+variables in the propagation table can change between branches. We mark
+their 64-byte blocks after rebasing the second frame and restore adjacent
+blocks together. Each branch still gets fresh SAT variable numbers.
+The [four-round prototype crossover](results/partition-sparse-crossover.csv)
+separates partial restoration (`c`) from reusing the allocation for the
+variable map (`m`). The combination (`cm`) was faster in all eight pairs.
+
+The [CLI comparison](results/partition-sparse-cli.csv) names the previous
+build `final` and this candidate `sparse`. With both proof output and a
+60 s limit, the previous build finished two out of four Problem13 trials
+and the candidate timed out in all four. In a separate 105 s comparison
+on the same socket for each pair, both builds finished all four trials.
+The candidate was faster in every pair, with the sum falling from
+236.90 s to 226.65 s. Other experiments overlapped these local runs.
+
+The full run used 24 pairs on CPUs 0–39 after the local trials finished.
+Problem13_label56 finished in 56.05 s, saving 3.95 s against its previous
+timeout. The other 320 answers took 14.58 s longer in aggregate.
+The candidate total rose by 10.63 s while the baseline fell by 13.66 s.
+The full run provides evidence for an additional solve, with no aggregate
+speedup over the preceding run.
+
+Of 13 slowdowns against the original baseline, 11 remained slower on
+the median of [three alternating repeats](results/recheck-all-sparse-60.csv)
+on CPU 37. The positive differences totaled 0.045 s. We also ran
+[two rounds with CPU assignments swapped](results/recheck-sparse-vs-substitute.csv)
+against the preceding candidate during certificate generation.
+On Problem13_label56 the preceding candidate took 57.54 s and 46.43 s.
+The new build timed out once and then took 43.53 s. The five other models
+had slowed by at least 20% and 0.5 s each in the full run. None met both
+thresholds on the repeat means.
+
+We regenerated 207 proofs and 114 counterexamples after timing. The 320
+common answers had identical [certificate digests](results/certificates-sparse.csv)
+and [route records](results/routes-sparse.csv) to the preceding run.
+The proof for Problem13_label56 matched the digest previously checked
+against [nine obligations](results/partition-shared-check.csv). We reused
+independent validation for matching models, results and SHA-256 digests.
+The 106 hard models improved by 5.76× over the original baseline.
+
+## Input substitution in backward search
+
+The candidate solved **320 of 330** with an aggregate speedup of **8.1577×**
+and a median per-model speedup of 12.34×. The 173 common solves took
+1,320.90 s and 87.17 s. The 147 additional solves took 629.49 s against
+8,820 s in timeouts. Ten shared timeouts cost 600 s on each side.
+Reaching 10× requires another 242.575 s. If existing solve times stay
+fixed, five additional solves would have to average at most 11.485 s.
+
+The new search uses equalities between input literals and expressions
+to reduce the formula for one branch. An unsatisfiable reduced formula
+rules out the branch. When selecting bits to cover sampled states, the
+solver returns to the original formula. The [prototype measurements](results/partition-residual-filter.csv)
+compare this approach with expanding arithmetic earlier and sharing a
+local SAT solver across branches.
+
+We kept the previous build settings and used 24 pairs on CPUs 0–39.
+The [first two rounds](results/partition-residual-final.csv) and
+[two follow-up rounds](results/partition-residual-confirm.csv) identify
+the full-suite binary as `final` and the previous candidate as `combined`.
+At lower concurrency the two Problem13 models took 415.08 s and 398.98 s
+across eight pairs including proof output. Both still timed out in the
+full suite. The solved set was unchanged. Candidate time fell by 6.92 s
+and baseline time fell by 5.28 s between runs. The full-suite difference
+is too small to attribute to substitution alone.
+
+Of 13 slowdowns against the baseline, ten remained slower on the median
+of [three alternating repeats](results/recheck-all-substitute-60.csv)
+on CPU 37, with a total positive excess of 0.034 s. Against the previous
+candidate, Problem19_label01, Ridecore_BNE_sanity and fastfir_second-p10
+slowed by at least 20% and 0.5 s each. In [two CPU-swapped repeats](results/recheck-substitute-vs-decision-loop.csv)
+all three means were still higher, by 0.251 s in total. None still met
+both thresholds. These repeats overlapped certificate generation.
+
+The candidate regenerated 206 proofs and 114 counterexamples after timing.
+All [certificate digests](results/certificates-substitute.csv) and
+[route records](results/routes-substitute.csv) matched the previous
+run exactly. We reused the independent validation associated with each
+digest. The 106 hard models improved by 5.80× over the original baseline.
+
+## SAT decisions and variable compaction
+
+The candidate solved **320 of 330** for an aggregate **8.1190×** speedup.
+The 173 common solves took 1,326.18 s and 88.22 s. The 147 additional solves
+took 635.37 s against 8,820 s in timeouts. The median per-model speedup was
+12.19×. The 106 hard models improved by 5.79×. The ten remaining timeouts
+cost 600 s. With the other 320 times unchanged, saving the remaining
+248.968 s requires, for example, five new solves averaging at most 10.206 s.
+
+We kept the previous toolchains and build settings listed below. We ran
+24 pairs on CPUs 0–39 with a 60 s deadline per process. A short diagnostic
+build overlapped timing. The [combined binary](results/decision-loop-builds.csv)
+regenerated 206 proofs and 114 counterexamples after timing. All
+[certificate hashes](results/certificates-decision-loop.csv) matched the
+previously checked files, so we reused their independent check results.
+The [route records](results/routes-decision-loop.csv) also matched exactly.
+
+The candidate saved 35.42 s over the previous run on the same 320 solves,
+including 20.05 s on YosysHQ. In [four paired repeats](results/decision-loop-pairs.csv)
+on 17 two-step models, changing the SAT loop alone reduced the sum of medians
+from 153.32 s to 146.83 s. The combined build reduced it from 150.05 s to
+145.90 s in a separate comparison. In the [preprocessing comparison](results/dense-preprocess.csv),
+all 35 YosysHQ medians fell. These separate runs had different host loads.
+
+Of the 15 slowdowns against the original baseline, 13 remained slower in
+[three alternating repeats](results/recheck-all-decision-loop-60.csv) on
+CPU 37, with 0.057 s total positive median excess. Against the previous
+candidate, only Problem11_label08 slowed by at least 20% and 0.5 s.
+Its 2.637 s to 3.283 s change shrank to 1.874 s to 1.908 s on average in
+[two CPU-swapped pairs](results/recheck-decision-loop-vs-retained.csv).
+We also retested veer_axi-p73 after mixed results in the two-step group.
+Its median rose from 14.637 s to 15.507 s in [three alternating pairs](results/recheck-decision-loop-p73.csv)
+on CPU 36. All repeats are separate from the official timing rows.
+
+## Retained initial values
+
+The candidate solved **320 of 330** with a capped speedup of **7.9079×**
+and a per-model median of 11.52×. The 173 common solves took 1,326.95 s
+and 91.90 s. The other 147 solves cut 8,820 s to 667.10 s. The ten shared
+timeouts cost 600 s each side. Reaching 10× requires saving another
+284.313 s. Even reducing all 173 common solves to zero would leave
+192.41 s to save elsewhere.
+
+We used the same Rust 1.95.0 baseline with LTO as in the previous run.
+The workspace candidate used Rust 1.99.1, incremental release compilation,
+LTO off, static mimalloc 3.3.2 and no profile-guided optimization.
+The [binary digest](results/flute-retained.csv) also identifies the
+executable used for certificate generation. We ran 24 pairs on CPUs 0–39.
+Compilation, tests and a single-thread diagnostic overlapped part of the
+run. Differences between builds and host load affect the aggregate ratio.
+
+The [Flute ablation](results/flute-ablation.csv) separates two choices.
+Allowing a dedicated input to identify a register that may retain its
+initial value enabled all three new solves. Checking the first possible
+error reduced symbolic expansion. With the previous initial values,
+both query orders failed even with the higher input limit. These are
+restricted window queries and cannot establish safety. The three new
+solves took 18.423 s together, saving 161.577 s. Relative to the preceding
+run, the 317 common solves took 23.231 s longer. Problem13_label56 went
+from 58.823 s to a timeout. This leaves a net saving of 137.170 s.
+
+We repeated [all 17 slowdowns](results/recheck-all-retained-60.csv)
+against the baseline three times on CPU 37, alternating execution order.
+Thirteen medians remained slower, with 0.061 s combined excess. All
+repeats are separate from the full-suite measurements.
+
+Compared with the previous candidate, 12 common solves slowed down by
+at least 20% and 0.5 s. In [two additional pairs](results/recheck-retained-vs-sat-pgo.csv)
+with CPU assignments swapped, the sums of means were 69.06 and 71.86 s.
+Ten remained slower by mean time, none by both thresholds.
+In [separate pairs](results/recheck-retained-problem13.csv), the previous
+binary solved both Problem13 models twice. The new binary timed out on
+both in the first pair, then solved label56 in 54.49 s and label59 in
+52.83 s. These results show sensitivity to the deadline.
+
+We regenerated [206 proofs and 114 counterexamples](results/certificates-retained.csv).
+All 317 common solves matched the previous checked digests and
+[replay routes](results/routes-retained.csv). Certifaiger checked all
+three new traces on the original models. For a [numbering check](results/flute-shuffle.csv)
+we stripped names with `aigtoaig -s` and shuffled the input and latch
+definitions in ASCII order with a fresh Python `random.Random(17)` for
+each circuit, inputs first. All three renumbered circuits still switched
+after 513 steps and reached property 0 at depth 529. The traces passed
+`check_sat` on the new circuits and again after undoing the permutations
+on the original circuits. These checks reuse the same designs.
+
+## Shared backward search and profile-guided CaDiCaL
+
+The baseline was the same Rust 1.95.0 release binary of `036f363` with LTO
+as in the in-place run. The candidate was the [sat build](results/pgo-builds.csv)
+with Rust 1.99.1, LTO off, mimalloc 3.3.2 and Clang 21.1.8. Only the
+126-model development sample supplied [training counts](profile_sample.py).
+We ran 24 independent pairs on CPUs 0–39, alternating the starting binary.
+Each process ran single-threaded with a 60 s wall deadline. The changes in
+toolchain, search and host load prevent attributing the overall difference
+to profiling alone.
+
+The 172 common solves took 1,285.43 vs 87.66 s. The 146 candidate-only
+solves cost 8,760 vs 688.52 s. Twelve shared timeouts cost 720 s per side.
+The aggregate ratio was **7.1953×**, with a per-model median of 11.95×.
+The gap to 10× was 419.634 s. Problem13_label56 gained a solve in 58.823 s,
+saving 1.177 s against the timeout penalty. The previous 317 solves cost
+46.003 s more in aggregate. Problem13_label59 remained a timeout.
+
+[Three alternating repeats](results/recheck-all-sat-pgo-60.csv) of the 15
+slowdowns against the baseline left 14 slower medians with 0.102 s combined
+excess. Compared with the in-place candidate, seven solves slowed by at
+least 20% and 0.5 s. [Two more pairs per model](results/recheck-sat-pgo-vs-inplace.csv)
+swapped the two CPUs in the second round. The in-place binary took 160.37 s
+and the new one took 167.48 s. Four models remained slower by mean time.
+None remained above both thresholds. These repeats leave the original
+timings unchanged.
+
+All [207 proofs and 111 counterexamples](results/certificates-sat-pgo.csv)
+were regenerated outside the timed run. The 317 previous digests and
+[replay routes](results/routes-sat-pgo.csv) matched. In the 12-worker replay,
+Problem13_label56 reached the external 220 s limit. A [separate two-model
+replay](results/pgo-replay.csv) with debug logging took 44.166 s for that
+model and produced the exact proof from the [nine independent checks](results/partition-shared-check.csv).
+We reused those checks by digest. Problem13_label59 also reproduced its
+proof in 49.217 s, but its timed result remains a timeout.
+
+## In-place closure with mimalloc
+
+Rust 1.95.0 release builds with LTO ran 24 pairs on CPUs 0–39, alternating
+the starting binary by model index. The baseline was the regular build of
+`036f363`. The candidate used polarity-aware projection, disjunctive sample
+covers, in-place construction of the backward invariant and a static link
+to mimalloc 3.3.2. The normal Cargo build still uses the system allocator.
+The [allocator comparison](results/allocator-paired.csv) and [in-place
+comparison](results/partition-in-place.csv) use different builds and loads.
+Their effects cannot be added to predict this run.
+
+The 172 common solves cost 1,262.22 vs 81.73 s, and the 145 additional
+solves cost 8,700 vs 589.62 s. Shared timeouts cost 780 s on each side.
+The median ratio was 12.73×. The capped total improved by **7.4015×**.
+The 10× target leaves a gap of 377.130 s. At unchanged cost on the 317
+solves, this requires solving at least seven more models. With exactly
+seven new solves their mean must be at most 6.124 s.
+
+The [317 regenerated certificates](results/certificates-inplace-mi.csv)
+matched the previous verified SHA-256 digests, including 206 proofs and
+111 traces. All [replay routes](results/routes-inplace-mi.csv) matched.
+The solved set stayed the same. The baseline timed out this time on
+Problem05_label42+token_ring.04.cil-2, which the candidate solved in both runs.
+
+[Three alternating repeats](results/recheck-all-inplace-mi-60.csv) of
+all ten initial slowdowns against the baseline left eight slower medians
+with a combined excess of 0.018 s. Only p129 slowed by both 20% and 0.5 s
+against the previous candidate. Its [three repeats on CPU 37](results/recheck-inplace-mi-vs-depth.csv)
+gave medians of 1.611 vs 1.408 s. The table retains all first timings.
+
+## Ternary coverage and arithmetic depth
+
+Rust 1.95.0 release builds with LTO ran 24 pairs at a time on CPUs 0–39.
+Each pair alternated its starting binary by model index. The solved set
+matched the ordered slot run. Compared with `036f363`, common solves cost
+1,329.85 vs 95.74 s and the 144 additional solves cost 8,640 vs 718.41 s.
+The 13 shared timeouts cost 780 s per build. The median ratio was 10.55×.
+The aggregate ratio was 6.74×, leaving 519.165 s to save.
+
+The [317 regenerated certificates](results/certificates-depth.csv) included
+206 proofs and 111 counterexamples. 315 SHA-256 digests matched the previous
+verified records. Certifaiger checked both changed proofs. The [replay
+diagnostics](results/routes-depth.csv) changed for the same two models.
+Ternary coverage replaced frame propagation on counter_bit_width_small
+(11.483 to 0.071 s) and strengthening on gcd_2_3 (0.279 to 0.122 s).
+These differences compare separate runs. The overall 36.32 s decrease
+also includes host variation and changes to SAT, two-step construction,
+guarded comparisons and [word expansion order](results/partition-depth-orders.csv).
+
+All 11 initial slowdowns against `036f363` were [repeated three times](results/recheck-all-depth-60.csv)
+on CPU 37 in alternating order. Four higher medians remained, totaling
+0.023 s of excess. Against the ordered slot build, two increases reached
+both 20% and 0.5 s. In [three alternating pairs](results/recheck-depth-vs-slots.csv)
+on CPUs 34–35, p472 went from 4.265 to 4.100 s and mem_slave_tlm from
+7.129 to 6.696 s by median. Those pairs overlapped certificate replay.
+All first-run costs stand.
+
+## Ordered transaction slots
+
+The [recognizer](../src/ic3/induction/slots/recognize.rs) finds common
+latch enables, separates the request and response counters, and recovers
+the age matrix and the shared read position. It derives the total counter
+one carry stage at a time. Each slot contributes up to two pending responses.
+A single shared table grows from the initial projection through 32, 321,
+891 and 913 entries. The solver checks the resulting predicate on the
+original relation and emits a three-step induction proof.
+
+Against the direct reconstruction run, xepic_a12 moved from a timeout to
+a 9.54 s proof. All other answers were unchanged. The other 329 models
+together took 35.58 s more across the two runs. These separate runs also
+include host variation and changes to SAT domain traversal. The 14.88 s
+total saving cannot be attributed to slot projection alone.
+Of nine initial slowdowns against 036f363, [three alternating pairs](results/recheck-all-slots-60.csv)
+per model left five higher medians with 0.024 s total excess.
+First-run times are retained throughout.
+
+The [replay log summary](results/routes-slots.csv) identifies one completion
+through this method. The [certificate manifest](results/certificates-slots.csv)
+contains 206 proofs and 111 counterexamples. The 316 earlier digests matched.
+Certifaiger checked the new proof and [six additional variants](results/slots-variants.csv)
+outside the timed run. Two independent renamings of the inputs and latches
+still used the slot proof. Changing reset, the error update, the comparison
+or the low counter bit gave replayable failures at depths 0, 1, 3 and 6.
 
 ## Changes after the initial comparison
 

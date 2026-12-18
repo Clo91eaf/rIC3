@@ -1,0 +1,5 @@
+model,trial,binary,cpu,result,wall_s
+2024/sosylab/combinations/pc_sfifo_3.cil+token_ring.10.cil-1.aig,0,clock-repeat,0,SAT,0.40500449598766863
+2024/sosylab/combinations/pc_sfifo_3.cil+token_ring.10.cil-1.aig,0,early-trace,1,SAT,0.40304490900598466
+2024/sosylab/combinations/pc_sfifo_3.cil+token_ring.10.cil-1.aig,1,clock-repeat,1,SAT,0.4267369379813317
+2024/sosylab/combinations/pc_sfifo_3.cil+token_ring.10.cil-1.aig,1,early-trace,0,SAT,0.4027549409947824

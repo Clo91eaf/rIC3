@@ -8,6 +8,7 @@ pub mod nodep;
 mod others;
 pub(crate) mod pipeline;
 pub(crate) mod product;
+pub mod project;
 mod refactor;
 pub mod scorr;
 mod simp;

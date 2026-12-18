@@ -1,0 +1,17 @@
+model,cpu,order,variant,result,seconds
+2024/sosylab/eca-rers2012/Problem13_label56.aig,20,0,backjump,UNSAT,48.370742644998245
+2024/sosylab/eca-rers2012/Problem13_label56.aig,20,1,cheap,UNSAT,46.44219102800707
+2024/sosylab/eca-rers2012/Problem13_label56.aig,21,0,cheap,UNSAT,48.18212375199073
+2024/sosylab/eca-rers2012/Problem13_label56.aig,21,1,backjump,UNSAT,47.56471512099961
+2024/sosylab/eca-rers2012/Problem13_label59.aig,22,0,backjump,UNSAT,47.376368011988234
+2024/sosylab/eca-rers2012/Problem13_label59.aig,22,1,cheap,UNSAT,45.32621829700656
+2024/sosylab/eca-rers2012/Problem13_label59.aig,23,0,cheap,UNSAT,46.93654083501315
+2024/sosylab/eca-rers2012/Problem13_label59.aig,23,1,backjump,UNSAT,46.48010056701605
+2024/sosylab/eca-rers2012/Problem13_label56.aig,24,0,backjump,UNSAT,48.239772331988206
+2024/sosylab/eca-rers2012/Problem13_label56.aig,24,1,cheap,UNSAT,46.30716104299063
+2024/sosylab/eca-rers2012/Problem13_label56.aig,25,0,cheap,UNSAT,48.2752343879838
+2024/sosylab/eca-rers2012/Problem13_label56.aig,25,1,backjump,UNSAT,47.775776480004424
+2024/sosylab/eca-rers2012/Problem13_label59.aig,26,0,backjump,UNSAT,46.39516001698212
+2024/sosylab/eca-rers2012/Problem13_label59.aig,26,1,cheap,UNSAT,45.312107965000905
+2024/sosylab/eca-rers2012/Problem13_label59.aig,27,0,cheap,UNSAT,46.81034352898132
+2024/sosylab/eca-rers2012/Problem13_label59.aig,27,1,backjump,UNSAT,46.05618677198072

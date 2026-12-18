@@ -2,7 +2,7 @@
 //! system. In particular an error on the first transition need not have a
 //! legal continuation. A proof of the paired system alone is insufficient.
 
-use super::{IC3, IC3Config};
+use super::{Evidence, IC3, IC3Config};
 use crate::{
     Engine, McResult,
     transys::{Transys, TransysIf, certify::Restore, unroll::TransysUnroll},
@@ -11,7 +11,8 @@ use cadical::CaDiCaL;
 use logicrs::{Lit, LitVec, LitVvec, Var, VarLMap, VarSymbols, VarVMap, satif::Satif};
 
 mod fifo;
-mod symbolic;
+pub(super) mod prefix;
+pub(super) mod symbolic;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(super) enum Schedule {
@@ -73,9 +74,18 @@ fn paired(ts: &Transys, phase: Lit) -> Option<(Transys, VarLMap)> {
     for c in w.constraint() {
         values[idx(c)] = Some(c.polarity());
     }
+    // Follow both sets of constraints after substituting latch drivers.
+    // A second-phase constraint may force a first-phase input. Keep the
+    // original gate order and leave the full relation for the search.
+    let mut cone: Vec<_> = w
+        .rel
+        .fanins(w.constraint().map(|l| l.var()))
+        .into_iter()
+        .collect();
+    cone.sort_unstable();
     for _ in 0..8 {
         let mut changed = false;
-        'clause: for c in w.trans() {
+        'clause: for c in cone.iter().flat_map(|&v| &w.rel[v]) {
             let mut unit = None;
             for &l in c.iter() {
                 match values[idx(l)] {
@@ -229,6 +239,48 @@ fn state_predicates(ts: &Transys, paired: &Transys, cubes: &mut [LitVec]) -> Opt
         }
     }
     Some(extended)
+}
+
+// Keep the order of SAT assumptions and certificate literals stable for
+// both representations. A predicate is required, a cube is forbidden.
+enum PhaseInvariant {
+    Predicate(Lit),
+    Cubes(Vec<LitVec>),
+}
+
+impl PhaseInvariant {
+    // Every projection must discharge the same obligations on the original
+    // relation. Extra gates only define state predicates. The phase guards
+    // the exported invariant, never the safety property.
+    fn certify(
+        self,
+        original: &Transys,
+        extended: Option<Transys>,
+        phase: Lit,
+        stop: impl Fn() -> bool,
+    ) -> Option<Evidence> {
+        let ts = extended.as_ref().unwrap_or(original);
+        let cubes = match self {
+            Self::Predicate(pred) => {
+                validate(ts, &[LitVec::from(!phase), LitVec::from(!pred)], stop)?;
+                LitVvec::from_iter([LitVec::from_iter([phase, !pred])])
+            }
+            Self::Cubes(mut cubes) => {
+                cubes.push(LitVec::from(!phase));
+                validate(ts, &cubes, stop)?;
+                cubes.pop();
+                for cube in &mut cubes {
+                    cube.push(phase);
+                }
+                LitVvec::from_iter(cubes)
+            }
+        };
+        Some(Evidence::Induction {
+            depth: 2,
+            cubes,
+            extended: extended.map(Box::new),
+        })
+    }
 }
 
 // A cube is forbidden at every even state. Check initial exclusion,
@@ -446,9 +498,21 @@ impl IC3 {
         }
     }
 
-    pub(super) fn clock_due(&self) -> bool {
-        if self.clock_search != Schedule::AtStall || self.wide_probe.is_some() {
+    pub(super) fn clock_due(&mut self) -> bool {
+        if self.clock_search != Schedule::AtStall {
             return false;
+        }
+        if self.wide_probe.is_some() {
+            // Waiting for level 16 can consume the entire budget. If a
+            // clock is available the paired solver can run the probe itself.
+            if !self.cfg.inn || self.level() < 8 || self.statistic.num_mic < 128 {
+                return false;
+            }
+            if phase(&self.ots).is_none() {
+                self.clock_search = Schedule::Disabled;
+                return false;
+            }
+            return true;
         }
         // A wide input bus can make even a shallow frame expensive. If
         // generalization stalls there, try the clock pair before spending
@@ -472,14 +536,42 @@ impl IC3 {
                     || (wide && self.statistic.num_mic >= 192 && self.level() >= 8)))
     }
 
-    pub(super) fn try_clock(&mut self) -> Option<McResult> {
+    // Try building the phase predicate directly before invoking nested IC3.
+    pub(super) fn clock_projection(&self) -> Option<Evidence> {
+        let ts = &self.ots;
+        if self.clock_search == Schedule::Disabled
+            || !self.cfg.adaptive
+            || ts.bad.len() != 1
+            || self.is_interrupted()
+        {
+            return None;
+        }
+        let phase = phase(ts)?;
+        let stop = || self.is_interrupted();
+        if let Some((extended, pred, size, kind)) = fifo::project_queue(self)
+            && let Some(proof) =
+                PhaseInvariant::Predicate(pred).certify(ts, Some(extended), phase, stop)
+        {
+            log::info!("IC3 verified a two-step queue invariant over {size} {kind}");
+            return Some(proof);
+        }
+        if ts.input.len() * 32 >= ts.latch.len() || stop() {
+            return None;
+        }
+        let (extended, pred) = symbolic::project_constants(ts, stop)?;
+        let proof = PhaseInvariant::Predicate(pred).certify(ts, Some(extended), phase, stop)?;
+        log::info!("IC3 proved safety using constants preserved across a clock pair");
+        Some(proof)
+    }
+
+    pub(super) fn try_clock(&mut self) -> Option<Evidence> {
         if std::mem::take(&mut self.clock_search) == Schedule::Disabled {
             return None;
         }
         self.check_clock(true)
     }
 
-    fn check_clock(&mut self, allow_projection: bool) -> Option<McResult> {
+    fn check_clock(&self, allow_projection: bool) -> Option<Evidence> {
         if self.is_interrupted() {
             return None;
         }
@@ -493,9 +585,8 @@ impl IC3 {
             && let Some(trace) = paired_trace(ts, &w, &fixed, 15, || self.is_interrupted())
         {
             let depth = trace.len() - 1;
-            self.simulated = Some(trace);
             log::info!("IC3 replayed a paired clock path at depth {depth}");
-            return Some(McResult::SAT(depth));
+            return Some(Evidence::Trace(trace));
         }
         let mut cfg = IC3Config::default();
         cfg.adaptive = false;
@@ -504,8 +595,8 @@ impl IC3 {
         // Try a different generalization policy after a stalled search.
         // Fixing the clock can turn shared input logic into state-only
         // signals. On large arrays and wide buses learn directly over them.
-        let internal = ts.input.len() >= 1024
-            || (ts.latch.len() >= 65536 && ts.input.len() * 32 < ts.latch.len());
+        let wide = ts.input.len() >= 1024;
+        let internal = wide || (ts.latch.len() >= 65536 && ts.input.len() * 32 < ts.latch.len());
         let diversify = self.cfg.adaptive && !internal;
         let projected = allow_projection
             && !internal
@@ -533,6 +624,10 @@ impl IC3 {
                 .min(90)
         }));
         let mut inner = Self::new(cfg, w, VarSymbols::default());
+        inner.paired_internal = internal;
+        // On wide input buses, keeping even a few extra literals can
+        // delay convergence. Retain the usual deletion policy there.
+        inner.keep_repeated_cores = !wide;
         if diversify {
             // When the reduced pair still needs independent inputs from
             // both phases, try two shallow predecessor exclusions per literal.
@@ -551,6 +646,9 @@ impl IC3 {
             inner.lift.keep_binary_order();
         }
         inner.set_ctrl(self.ctrl.clone());
+        // Let the paired engine reuse its preprocessed system for both
+        // the depth-25 lookahead and the proof search on a miss.
+        inner.localabs.probe_pair = self.wide_probe.is_some() && allow_projection;
         match inner.check()[0] {
             McResult::UNSAT => (),
             McResult::SAT(_) => {
@@ -567,9 +665,12 @@ impl IC3 {
                     return self.check_clock(false);
                 };
                 let depth = trace.len() - 1;
-                self.simulated = Some(trace);
-                log::info!("IC3 replayed paired IC3 obligations at depth {depth}");
-                return Some(McResult::SAT(depth));
+                if matches!(inner.evidence, Some(Evidence::Trace(_))) {
+                    log::info!("IC3 replayed a paired clock path at depth {depth}");
+                } else {
+                    log::info!("IC3 replayed paired IC3 obligations at depth {depth}");
+                }
+                return Some(Evidence::Trace(trace));
             }
             McResult::Unknown(_) => return None,
         }
@@ -580,31 +681,56 @@ impl IC3 {
             None
         };
         drop(inner);
-        cubes.push(LitVec::from(!phase));
-        validate(extended.as_ref().unwrap_or(ts), &cubes, || {
-            self.is_interrupted()
-        })?;
-        if let Some(extended) = extended {
-            self.ots = extended;
-        }
-        log::info!(
-            "IC3 verified {} clauses across a two-step clock cycle",
-            cubes.len()
-        );
-        // Strengthen the original property only in the initial phase.
-        // This property is 2-inductive because the phase toggles.
-        cubes.pop();
-        self.clock_invariant = Some(LitVvec::from_iter(cubes.into_iter().map(|mut q| {
-            q.push(phase);
-            q
-        })));
-        Some(McResult::UNSAT)
+        let count = cubes.len() + 1;
+        let proof =
+            PhaseInvariant::Cubes(cubes).certify(ts, extended, phase, || self.is_interrupted())?;
+        log::info!("IC3 verified {count} clauses across a two-step clock cycle");
+        Some(proof)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_wide_probe_replays_each_half_of_pair_twelve() {
+        for depth in [24, 25] {
+            let mut ts = Transys::new();
+            let clock = ts.new_var();
+            ts.add_input(clock);
+            let phase = ts.new_var();
+            ts.add_latch(phase, Some(Lit::FALSE), !phase.lit());
+            ts.constraint
+                .push(ts.rel.new_xnor(phase.lit(), clock.lit()));
+            let mut delayed = Lit::TRUE;
+            for _ in 0..depth {
+                let bit = ts.new_var();
+                ts.add_latch(bit, Some(Lit::FALSE), delayed);
+                delayed = bit.lit();
+            }
+            ts.bad
+                .push(ts.rel.new_and([delayed, clock.lit().not_if(depth == 24)]));
+            let mut engine = IC3::new(IC3Config::default(), ts.clone(), VarSymbols::default());
+            engine.cfg.inn = true;
+            engine.clock_search = Schedule::AtStall;
+            engine.wide_probe = Some(Box::new(ts.clone()));
+            for _ in 0..8 {
+                engine.extend();
+            }
+            engine.statistic.num_mic = 128;
+            assert!(!engine.clock_due());
+            engine.extend();
+            engine.statistic.num_mic = 127;
+            assert!(!engine.clock_due());
+            engine.statistic.num_mic += 1;
+            assert!(engine.clock_due());
+            let evidence = engine.probe_blocking().unwrap();
+            assert_eq!(engine.accept(evidence), McResult::SAT(depth));
+            assert_eq!(engine.cex().replay_complete(&ts, true), Some(0));
+            assert_eq!(engine.clock_search, Schedule::Disabled);
+        }
+    }
 
     #[test]
     fn paired_ic3_recovers_errors_in_either_half_of_a_later_pair() {
@@ -629,11 +755,38 @@ mod tests {
             let mut engine = IC3::new(IC3Config::default(), ts.clone(), VarSymbols::default());
             engine.extend();
             engine.clock_search = Schedule::BeforeBlocking;
-            assert_eq!(engine.try_clock(), Some(McResult::SAT(depth)));
+            let evidence = engine.try_clock().unwrap();
+            assert_eq!(engine.accept(evidence), McResult::SAT(depth));
             let trace = engine.cex();
             assert_eq!(trace.len(), depth + 1);
             assert_eq!(trace.replay_complete(&ts, true), Some(0));
         }
+    }
+
+    #[test]
+    fn second_phase_constraint_can_fix_a_first_phase_input() {
+        let mut ts = Transys::new();
+        let clock = ts.new_var();
+        let data = ts.new_var();
+        let phase_bit = ts.new_var();
+        let delayed = ts.new_var();
+        ts.add_input(clock);
+        ts.add_input(data);
+        ts.add_latch(phase_bit, Some(Lit::FALSE), !phase_bit.lit());
+        ts.add_latch(delayed, None, !data.lit());
+        ts.constraint
+            .push(ts.rel.new_xnor(phase_bit.lit(), clock.lit()));
+        ts.constraint
+            .push(ts.rel.new_or([!phase_bit.lit(), delayed.lit()]));
+        ts.bad.push(ts.rel.new_and([data.lit(), delayed.lit()]));
+
+        let (w, fixed) = paired(&ts, phase(&ts).unwrap()).unwrap();
+        let mut u = TransysUnroll::new(&ts);
+        u.unroll_to(1);
+        let second = u.var_next(data, 1);
+        assert_eq!(fixed.get(&data), Some(&Lit::FALSE));
+        assert!(fixed.get(&second).is_none());
+        assert_eq!(w.input, vec![second]);
     }
 
     #[test]
@@ -706,7 +859,7 @@ mod tests {
         let mut engine = IC3::new(IC3Config::default(), ts.clone(), VarSymbols::default());
         engine.extend();
         engine.clock_search = Schedule::BeforeBlocking;
-        assert_eq!(engine.try_clock(), Some(McResult::UNSAT));
+        assert_eq!(engine.try_clock().unwrap().result(), McResult::UNSAT);
         ts.constraint.pop();
         assert!(replay_pairs(&ts, &fixed, &trace).is_some());
     }

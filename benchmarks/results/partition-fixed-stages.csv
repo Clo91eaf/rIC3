@@ -1,0 +1,7 @@
+model,variant,targets,cases,distinct_guard_choices,full_probes,probe_vars,setup_to_candidate_s,enumerate_ms,prepare_ms,case_ms,build_ms,partial_sat_ms,final_sat_ms
+2024/sosylab/eca-rers2012/Problem13_label56.aig,base,113,3671,962,533,2857757,45.805353669,6902,5647,24615,6663,6868,7895
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cheap,113,3671,962,482,2505481,44.990326301,6812,5587,23588,6612,5492,8327
+2024/sosylab/eca-rers2012/Problem13_label56.aig,weighted,113,3671,962,496,2605744,45.118646402,6906,5616,24080,6604,6204,8080
+2024/sosylab/eca-rers2012/Problem13_label59.aig,base,116,3571,908,515,2724486,44.635843705,6731,5391,23520,6208,6541,7419
+2024/sosylab/eca-rers2012/Problem13_label59.aig,cheap,116,3571,908,474,2438392,44.283638102,6946,5551,23069,6243,5702,7814
+2024/sosylab/eca-rers2012/Problem13_label59.aig,weighted,116,3571,908,487,2558277,44.916595506,6909,5482,23470,6309,6311,7563

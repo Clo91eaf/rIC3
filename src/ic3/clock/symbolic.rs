@@ -1,11 +1,10 @@
 //! Symbolic simulation at a fixed clock phase. Use known latch values
 //! and structural sharing to discover constants that survive two ticks.
 //! The resulting state predicate still needs an independent induction check.
-use super::{IC3, Schedule, phase, validate};
 use crate::transys::{Transys, TransysIf};
 use aig::Aig;
 use giputils::hash::GHashMap;
-use logicrs::{Lit, LitVec, LitVvec, Var};
+use logicrs::Lit;
 use std::collections::{BTreeSet, HashSet, VecDeque};
 
 pub(super) fn pair(a: &Aig, state: &[Wire]) -> (Circuit, Step, Step) {
@@ -15,31 +14,25 @@ pub(super) fn pair(a: &Aig, state: &[Wire]) -> (Circuit, Step, Step) {
     (d, f, w)
 }
 
-pub(super) type Wire = u32;
-pub(super) fn index(l: Wire) -> usize {
+pub(in crate::ic3) type Wire = u32;
+pub(in crate::ic3) fn index(l: Wire) -> usize {
     (l / 2) as usize
 }
-pub(super) fn get(m: &[Wire], l: Wire) -> Wire {
+pub(in crate::ic3) fn get(m: &[Wire], l: Wire) -> Wire {
     m[index(l)] ^ (l & 1)
 }
-fn edge(l: Lit) -> Wire {
+pub(in crate::ic3) fn edge(l: Lit) -> Wire {
     *l.var() * 2 + u32::from(!l.polarity())
 }
-pub(super) fn lit(l: Wire) -> Lit {
-    if l <= 1 {
-        return Lit::constant(l == 1);
-    }
-    Var::new(index(l)).lit().not_if(l & 1 == 1)
-}
 #[derive(Default)]
-pub(super) struct Circuit {
+pub(in crate::ic3) struct Circuit {
     coarse: bool,
-    pub(super) gates: Vec<[Wire; 2]>,
+    pub(in crate::ic3) gates: Vec<[Wire; 2]>,
     unique: GHashMap<[Wire; 2], Wire>,
     pub(super) leaves: usize,
 }
 impl Circuit {
-    pub(super) fn and(&mut self, mut a: Wire, mut b: Wire) -> Wire {
+    pub(in crate::ic3) fn and(&mut self, mut a: Wire, mut b: Wire) -> Wire {
         if self.coarse && a > 1 && b > 1 {
             return Wire::MAX;
         }
@@ -82,7 +75,7 @@ impl Circuit {
 }
 pub(super) type Set = BTreeSet<usize>;
 impl Circuit {
-    pub(super) fn new(leaves: usize) -> Self {
+    pub(in crate::ic3) fn new(leaves: usize) -> Self {
         Self {
             leaves,
             gates: vec![[0, 0]; leaves + 1],
@@ -113,7 +106,7 @@ impl Circuit {
     pub(super) fn support(&self, x: Wire) -> Set {
         self.distances([x]).iter().map(|p| p.0).collect()
     }
-    pub(super) fn leaf(v: usize) -> Wire {
+    pub(in crate::ic3) fn leaf(v: usize) -> Wire {
         v as Wire * 2
     }
 }
@@ -124,6 +117,14 @@ pub(super) struct Step {
 }
 // Propagate inputs fixed by the current constraints before simplifying fanout.
 pub(super) fn advance(a: &Aig, d: &mut Circuit, state: &[Wire], t: usize) -> Step {
+    simulate(a, d, state, t, &mut [])
+}
+
+// A widening round typically changes only a few cones. Retain the
+// previous evaluation for each pass of each tick in the same circuit.
+// The input of a forced clock changes between passes, so a pass must
+// save its values before the next round of constraint propagation.
+fn simulate(a: &Aig, d: &mut Circuit, state: &[Wire], t: usize, cache: &mut [Vec<Wire>]) -> Step {
     let n = a.latchs.len();
     let i = a.inputs.len();
     let mut m = vec![0; a.num_nodes() as usize];
@@ -135,10 +136,23 @@ pub(super) fn advance(a: &Aig, d: &mut Circuit, state: &[Wire], t: usize) -> Ste
         m[*r.input as usize] = v;
     }
 
-    for _ in 0..8 {
+    for pass in 0..8 {
+        let prev = cache.get_mut(pass);
+        let old = prev.as_deref().filter(|row| !row.is_empty());
         for j in i + n + 1..m.len() {
             let g = a.nodes[j as u32];
-            m[j] = d.and(get(&m, edge(g.fanin0)), get(&m, edge(g.fanin1)));
+            let (x, y) = (edge(g.fanin0), edge(g.fanin1));
+            m[j] = if let Some(last) = old
+                && last[index(x)] == m[index(x)]
+                && last[index(y)] == m[index(y)]
+            {
+                last[j]
+            } else {
+                d.and(get(&m, x), get(&m, y))
+            };
+        }
+        if let Some(prev) = prev {
+            prev.clone_from(&m);
         }
         let mut change = false;
         for &c in &a.constraints {
@@ -195,14 +209,27 @@ pub(super) fn steady(
     mode: Tracking,
     stop: &impl Fn() -> bool,
 ) -> Option<Vec<Wire>> {
+    let mut d = Circuit::new(a.latchs.len() + 2 * a.inputs.len());
+    d.coarse = matches!(mode, Tracking::Ternary);
+    // Reuse the two most common passes (before and after fixing the
+    // clock). Ternary evaluation does no hashing and needs no cache.
+    let passes = if d.coarse { 0 } else { 2 };
+    let mut left = vec![Vec::new(); passes];
+    let mut right = vec![Vec::new(); passes];
     for _ in 0..96 {
         if stop() {
             return None;
         }
-        let mut d = Circuit::new(a.latchs.len() + 2 * a.inputs.len());
-        d.coarse = matches!(mode, Tracking::Ternary);
-        let f = advance(a, &mut d, &state, 0);
-        let w = advance(a, &mut d, &f.next, 1);
+        // Widening carries only constants and leaves between rounds.
+        // Bound the retained arena and invalidate both caches together.
+        if d.gates.len() > 4 * a.num_nodes() as usize {
+            d = Circuit::new(d.leaves);
+            for row in left.iter_mut().chain(&mut right) {
+                row.clear();
+            }
+        }
+        let f = simulate(a, &mut d, &state, 0, &mut left);
+        let w = simulate(a, &mut d, &f.next, 1, &mut right);
         // Losing a constant during widening can also lose the safety
         // conjecture. Abandon just this attempt in that case.
         if matches!(mode, Tracking::Safety) && (f.bad != 0 || w.bad != 0) {
@@ -222,15 +249,18 @@ pub(super) fn steady(
     None
 }
 impl Circuit {
-    pub(super) fn cone(&self, roots: impl IntoIterator<Item = Wire>) -> Vec<usize> {
+    pub(super) fn cone_mask(&self, roots: impl IntoIterator<Item = Wire>) -> Vec<bool> {
         let mut mark = vec![false; self.gates.len()];
         let mut stack: Vec<_> = roots.into_iter().map(index).collect();
         while let Some(v) = stack.pop() {
-            if v > self.leaves && !mark[v] {
-                mark[v] = true;
+            if !std::mem::replace(&mut mark[v], true) && v > self.leaves {
                 stack.extend(self.gates[v].map(index));
             }
         }
+        mark
+    }
+    pub(super) fn cone(&self, roots: impl IntoIterator<Item = Wire>) -> Vec<usize> {
+        let mark = self.cone_mask(roots);
         (self.leaves + 1..mark.len()).filter(|&v| mark[v]).collect()
     }
     pub(super) fn or(&mut self, a: Wire, b: Wire) -> Wire {
@@ -299,11 +329,7 @@ fn initial_cube(a: &Aig, initial: &[Wire], fixed: &[Wire]) -> Vec<Wire> {
     row
 }
 
-fn prove_constants(
-    ts: &Transys,
-    phase: Lit,
-    stop: impl Fn() -> bool,
-) -> Option<(Transys, LitVvec)> {
+pub(super) fn project_constants(ts: &Transys, stop: impl Fn() -> bool) -> Option<(Transys, Lit)> {
     let a = Aig::from(ts);
     if a.num_nodes() > 1_000_000 || stop() {
         return None;
@@ -320,36 +346,19 @@ fn prove_constants(
     let root = d.or(reset, running);
     let mut ts = ts.clone();
     let pred = d.literal(&mut ts, root)?;
-    validate(&ts, &[LitVec::from(!phase), LitVec::from(!pred)], stop)?;
-    let cube = LitVec::from_iter([phase, !pred]);
-    Some((ts, LitVvec::from_iter([cube])))
-}
-
-impl IC3 {
-    pub(in crate::ic3) fn constant_clock_proof(&mut self) -> bool {
-        let ts = &self.ots;
-        if self.clock_search == Schedule::Disabled
-            || !self.cfg.adaptive
-            || ts.bad.len() != 1
-            || ts.input.len() * 32 >= ts.latch.len()
-            || self.is_interrupted()
-        {
-            return false;
-        }
-        let Some(phase) = phase(ts) else { return false };
-        let Some((ts, inv)) = prove_constants(ts, phase, || self.is_interrupted()) else {
-            return false;
-        };
-        self.ots = ts;
-        self.clock_invariant = Some(inv);
-        log::info!("IC3 proved safety using constants preserved across a clock pair");
-        true
-    }
+    Some((ts, pred))
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::{PhaseInvariant, phase};
     use super::*;
+
+    fn prove_constants(ts: &Transys, ph: Lit, stop: impl Fn() -> bool) -> Option<()> {
+        let (extended, pred) = project_constants(ts, &stop)?;
+        PhaseInvariant::Predicate(pred).certify(ts, Some(extended), ph, stop)?;
+        Some(())
+    }
 
     // The source is fixed at reset only. Its first value is copied into
     // a permanent register, so dropping its initial value loses the proof.
@@ -376,6 +385,28 @@ mod tests {
         ts.add_latch(delayed, Some(Lit::FALSE), reset.lit());
         ts.bad.push(stored.lit());
         ts
+    }
+
+    #[test]
+    fn cached_passes_track_both_clock_phases_and_changed_state() {
+        let ts = capture();
+        let a = Aig::from(&ts);
+        let mut d = Circuit::new(a.latchs.len() + 2 * a.inputs.len());
+        let mut cache = [Vec::new(), Vec::new()];
+        let mut state = prefix(&a, 0).pop().unwrap();
+        for round in 0..24 {
+            // Change the clock cofactor and alternate between concrete
+            // values and unknowns. Repeat some rows to exercise reuse.
+            state[1] = (round / 2) % 2;
+            state[2] = (round / 4) % 2;
+            state[3] = [0, 1, Circuit::leaf(3)][round as usize / 8];
+            let actual = simulate(&a, &mut d, &state, 0, &mut cache);
+            let expected = advance(&a, &mut d, &state, 0);
+            assert_eq!(actual.next, expected.next);
+            assert_eq!(actual.cons, expected.cons);
+            assert_eq!(actual.bad, expected.bad);
+        }
+        assert!(cache.iter().all(|pass| !pass.is_empty()));
     }
 
     #[test]

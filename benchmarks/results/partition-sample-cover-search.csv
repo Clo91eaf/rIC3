@@ -1,0 +1,11 @@
+model,run,result,targets,cases,wall_s
+2024/sosylab/eca-rers2012/Problem13_label56.aig,common,stopped,82,1359,
+2024/sosylab/eca-rers2012/Problem13_label56.aig,split,candidate,113,1587,
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cli-60,timeout,30,749,60.06
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cli-390,UNSAT,113,1587,158.578
+2024/sosylab/eca-rers2012/Problem13_label59.aig,common,stopped,14,439,
+2024/sosylab/eca-rers2012/Problem13_label59.aig,split,stopped,111,1492,
+2024/sosylab/eca-rers2012/Problem13_label59.aig,cli-60,timeout,29,718,60.07
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,common,stopped,2,137,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,split,stopped,26,1111,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,cli-60,timeout,22,850,60.05

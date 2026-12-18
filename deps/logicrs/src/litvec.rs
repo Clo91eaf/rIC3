@@ -106,7 +106,7 @@ impl LitFixedVec {
     /// tautological clause, and an empty slice for a falsified clause.
     #[inline]
     pub fn ordered_simp(mut self, v: &VarAssign) -> Option<Self> {
-        let len = ordered_simp_in_place(&mut self, v)?;
+        let len = ordered_simp_in_place(&mut self, |l| v.v(l))?;
         self.truncate(len as u32);
         Some(self)
     }
@@ -337,8 +337,14 @@ impl LitVec {
     /// Simplify sorted literals in place, reusing the existing buffer.
     /// Returns `None` for a satisfied or tautological clause.
     #[inline]
-    pub fn ordered_simp(mut self, v: &VarAssign) -> Option<Self> {
-        let len = ordered_simp_in_place(&mut self, v)?;
+    pub fn ordered_simp(self, v: &VarAssign) -> Option<Self> {
+        self.ordered_simp_by(|l| v.v(l))
+    }
+
+    /// Simplify against a caller-provided assignment without copying the clause.
+    #[inline]
+    pub fn ordered_simp_by(mut self, value: impl Fn(Lit) -> crate::Lbool) -> Option<Self> {
+        let len = ordered_simp_in_place(&mut self, value)?;
         self.truncate(len);
         Some(self)
     }
@@ -689,12 +695,12 @@ impl Debug for LitVec {
 }
 
 #[inline]
-fn ordered_simp_in_place(lits: &mut [Lit], v: &VarAssign) -> Option<usize> {
+fn ordered_simp_in_place(lits: &mut [Lit], value: impl Fn(Lit) -> crate::Lbool) -> Option<usize> {
     debug_assert!(lits.is_sorted());
     let mut len = 0;
     for i in 0..lits.len() {
         let lit = lits[i];
-        let lv = v.v(lit);
+        let lv = value(lit);
         if lv.is_true() {
             return None;
         } else if lv.is_false() {

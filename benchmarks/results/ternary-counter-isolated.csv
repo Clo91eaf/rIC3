@@ -1,0 +1,9 @@
+model,trial,cpu,order,version,status,wall_s,cpu_s
+2024/hkust/seq/counter_wrapper_1_3/counter_bit_width_small.aig,0,0,0,old,UNSAT,11.428233448998071,11.370123999999999
+2024/hkust/seq/counter_wrapper_1_3/counter_bit_width_small.aig,0,0,1,final,UNSAT,0.07379729099920951,0.072512
+2024/hkust/seq/counter_wrapper_1_3/counter_bit_width_small.aig,1,0,0,final,UNSAT,0.07287049602018669,0.07177399999999999
+2024/hkust/seq/counter_wrapper_1_3/counter_bit_width_small.aig,1,0,1,old,UNSAT,11.403086388978409,11.348873999999999
+2024/hkust/seq/counter_wrapper_1_3/counter_bit_width_small.aig,2,0,0,final,UNSAT,0.0738396699889563,0.072667
+2024/hkust/seq/counter_wrapper_1_3/counter_bit_width_small.aig,2,0,1,old,UNSAT,11.345137124008033,11.291572
+2024/hkust/seq/counter_wrapper_1_3/counter_bit_width_small.aig,3,0,0,old,UNSAT,11.373477104993071,11.317264
+2024/hkust/seq/counter_wrapper_1_3/counter_bit_width_small.aig,3,0,1,final,UNSAT,0.07336390801356174,0.07212299999999999

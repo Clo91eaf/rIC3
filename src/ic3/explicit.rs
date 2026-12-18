@@ -12,7 +12,7 @@ use crate::{
 };
 use giputils::hash::GHashMap;
 use logicrs::{LitVec, satif::Satif};
-use std::collections::{BTreeSet, BinaryHeap, hash_map::Entry};
+use std::collections::BTreeSet;
 
 mod closure;
 mod matching;
@@ -22,7 +22,6 @@ pub(super) mod words;
 use matching::Costs;
 
 type State = (usize, u128);
-type Parents = GHashMap<State, State>;
 
 #[derive(Clone, Copy)]
 struct Move {
@@ -33,6 +32,7 @@ struct Move {
 }
 
 struct Encoding {
+    input_order: Vec<usize>,
     control: Vec<usize>,
     data: Vec<usize>,
     forward: Vec<Vec<Move>>,
@@ -50,16 +50,30 @@ fn bits(mut mask: u128) -> impl Iterator<Item = usize> {
     })
 }
 
+// A complete successor fixes the entire input vector when the drivers
+// are a permutation of the primary inputs. Return latch indices in input
+// order. Removing entries also rejects a missing or repeated driver.
+pub(super) fn direct_inputs(ts: &Transys) -> Option<Vec<usize>> {
+    let n = ts.latch.len();
+    if !(12..=384).contains(&n)
+        || ts.constraint.len() < 4 * n
+        || ts.input.len() != n
+        || ts.rel.num_var() > 50000
+    {
+        return None;
+    }
+    let mut drivers: GHashMap<_, _> = ts
+        .latch()
+        .enumerate()
+        .map(|(i, v)| (ts.next(v.lit()), i))
+        .collect();
+    ts.input().map(|v| drivers.remove(&v.lit())).collect()
+}
+
 impl Encoding {
     fn infer(ts: &Transys) -> Option<Self> {
+        let input_order = direct_inputs(ts)?;
         let n = ts.latch.len();
-        if !(12..=384).contains(&n)
-            || ts.constraint.len() < 4 * n
-            || ts.input.len() != n
-            || ts.rel.num_var() > 50000
-        {
-            return None;
-        }
         // Low bit distinguishes a next-state input from its current latch.
         let mut support = vec![Vec::new(); ts.rel.num_var()];
         let mut vars = Vec::new();
@@ -67,9 +81,6 @@ impl Encoding {
             let next = ts.next(l.lit());
             let a = usize::from(l);
             let b = usize::from(next.var());
-            if !next.polarity() || !ts.input.contains(&next.var()) || !support[b].is_empty() {
-                return None;
-            }
             support[a].push(2 * i);
             support[b].push(2 * i + 1);
             vars.push((a, b));
@@ -201,6 +212,7 @@ impl Encoding {
             words[vars[j].1] = 0;
         }
         Some(Self {
+            input_order,
             control,
             data,
             forward,
@@ -223,51 +235,7 @@ impl Encoding {
     }
 }
 
-// Estimate remaining moves using shortest paths between data bits. Ignore
-// control and guards in this estimate. A minimum-cost assignment prevents
-// several set bits from competing for the same destination.
 const INF: i32 = 10000;
-fn distances(enc: &Encoding) -> Vec<Vec<i32>> {
-    let n = enc.data.len();
-    let mut dist = vec![vec![INF; n]; n];
-    for (i, row) in dist.iter_mut().enumerate() {
-        row[i] = 0;
-    }
-    for action in enc.forward.iter().flatten().filter(|a| a.flip != 0) {
-        let a = action.set.trailing_zeros() as usize;
-        let b = (action.set ^ action.flip).trailing_zeros() as usize;
-        dist[a][b] = 1;
-    }
-    for k in 0..n {
-        for i in 0..n {
-            for j in 0..n {
-                dist[i][j] = dist[i][j].min(dist[i][k] + dist[k][j]);
-            }
-        }
-    }
-    dist
-}
-
-#[derive(Default)]
-struct Frontier {
-    queue: BinaryHeap<(i32, i32, State)>,
-    parents: Parents,
-    costs: GHashMap<u128, i32>,
-}
-impl Frontier {
-    fn seed(&mut self, state: State) {
-        self.queue.push((0, 0, state));
-        self.parents.insert(state, state);
-    }
-    fn path(&self, mut state: State) -> Vec<State> {
-        let mut path = vec![state];
-        while self.parents[&state] != state {
-            state = self.parents[&state];
-            path.push(state);
-        }
-        path
-    }
-}
 
 impl IC3 {
     pub(super) fn explicit_cex(&self) -> Option<BlCex> {
@@ -284,9 +252,8 @@ impl IC3 {
         if start.1.count_ones() > 32 {
             return None;
         }
-        let mut front = Frontier::default();
-        let mut back = Frontier::default();
-        front.seed(start);
+        let mut goals = Vec::new();
+        let mut terminal = GHashMap::default();
         let mut solver = cadical::CaDiCaL::new();
         ts.load_trans(&mut solver, true);
         solver.add_clause(&ts.bad);
@@ -304,77 +271,40 @@ impl IC3 {
                 .zip(&values)
                 .map(|(v, &b)| v.lit().not_if(b))
                 .collect();
-            solver.add_clause(&block);
             if let Some(goal) = enc.pack(&values)
                 && goal.1.count_ones() == start.1.count_ones()
             {
-                back.seed(goal);
+                // Only the final state lacks a successor on the path.
+                // Keep its legal input before blocking this model.
+                let input = ts
+                    .input()
+                    .map(|v| solver.sat_value_lit(v))
+                    .collect::<Option<LitVec>>()?;
+                terminal.insert(goal, input);
+                goals.push(goal);
             }
+            solver.add_clause(&block);
         }
-        let goals: Vec<_> = back.queue.iter().map(|n| n.2).collect();
-        let target = back.queue.peek()?.2.1;
-        let dist = distances(&enc);
-        let forward_cost = Costs::new(&dist, target, false);
-        let backward_cost = Costs::new(&dist, start.1, true);
-        for step in 0..30000 {
-            if self.is_interrupted() || front.parents.len() + back.parents.len() > 750000 {
-                break;
-            }
-            let reverse = step % 2 != 0;
-            let (here, other, actions) = if reverse {
-                (&mut back, &front, &enc.backward)
-            } else {
-                (&mut front, &back, &enc.forward)
-            };
-            let Some((_, neg_g, first)) = here.queue.pop() else {
-                break;
-            };
-            // Close over control-only transitions before charging a move.
-            let mut stack = vec![first];
-            while let Some(state @ (i, z)) = stack.pop() {
-                for a in &actions[i] {
-                    if z & a.set != a.set || z & a.clear != 0 {
-                        continue;
-                    }
-                    let next = (a.to, z ^ a.flip);
-                    let Entry::Vacant(slot) = here.parents.entry(next) else {
-                        continue;
-                    };
-                    slot.insert(state);
-                    if other.parents.contains_key(&next) {
-                        let mut path = front.path(next);
-                        path.reverse();
-                        path.extend(back.path(next).into_iter().skip(1));
-                        return self.validate_path(&enc, path);
-                    }
-                    if a.flip == 0 {
-                        stack.push(next);
-                        continue;
-                    }
-                    let cost = *here.costs.entry(next.1).or_insert_with(|| {
-                        if reverse {
-                            backward_cost.build(next.1).cost
-                        } else {
-                            forward_cost.build(next.1).cost
-                        }
-                    });
-                    if cost < INF {
-                        here.queue.push((neg_g - 1 - 5 * cost, neg_g - 1, next));
-                    }
-                }
-            }
+        drop(solver);
+        if goals.is_empty() || self.is_interrupted() {
+            return None;
         }
-        drop((front, back, solver));
+        // Use a stable seed order independent of SAT model enumeration.
+        goals.sort_unstable_by(|a, b| b.cmp(a));
         let path = regions::search(&enc, start, &goals, || self.is_interrupted())?;
-        self.validate_path(&enc, path)
+        let last = terminal.remove(path.last()?)?;
+        self.validate_path(&enc, path, last)
     }
 
-    // Discard the inferred model. Ask for concrete inputs on the original
-    // relation, then check every clause, next state and final bad literal.
-    fn validate_path(&self, enc: &Encoding, path: Vec<State>) -> Option<BlCex> {
+    // Reconstruct inputs from the decoded state path. Only a complete
+    // replay on the original relation can certify the guessed moves.
+    fn validate_path(&self, enc: &Encoding, path: Vec<State>, last: LitVec) -> Option<BlCex> {
         let ts = &self.ots;
         let mut trace = BlCex::new();
         for (control, data) in path {
+            if self.is_interrupted() {
+                return None;
+            }
             let mut values = vec![false; ts.latch.len()];
             values[control] = true;
             for a in bits(data) {
@@ -387,27 +317,15 @@ impl IC3 {
                     .collect(),
             );
         }
-        let mut solver = cadical::CaDiCaL::new();
-        ts.load_trans(&mut solver, true);
-        for (i, state) in trace.state.iter().enumerate() {
-            if self.is_interrupted() {
-                return None;
-            }
-            let mut assumptions = state.clone();
-            if let Some(next) = trace.state.get(i + 1) {
-                assumptions.extend(ts.lits_next(next));
-            } else {
-                assumptions.push(ts.bad[0]);
-            }
-            if solver.solve_limited(&assumptions, 500) != Some(true) {
-                return None;
-            }
+        for next in trace.state.iter().skip(1) {
             trace.input.push(
                 ts.input()
-                    .map(|v| solver.sat_value_lit(v))
-                    .collect::<Option<LitVec>>()?,
+                    .zip(&enc.input_order)
+                    .map(|(v, &i)| v.lit().not_if(!next[i].polarity()))
+                    .collect(),
             );
         }
+        trace.input.push(last);
         (trace.replay_complete(ts, true) == Some(0)).then_some(trace)
     }
 }
@@ -427,8 +345,7 @@ mod tests {
         assert_eq!(Costs::new(&d, 4, false).build(3).cost, INF);
     }
 
-    #[test]
-    fn relational_ring_checks_paths_against_the_original_constraints() {
+    fn ring() -> Transys {
         let mut ts = Transys::new();
         let mut inputs = Vec::new();
         let mut states = Vec::new();
@@ -450,6 +367,38 @@ mod tests {
         }
         ts.constraint.push(!inputs[12]);
         ts.bad.push(states[5]);
+        ts
+    }
+
+    #[test]
+    fn direct_inputs_require_distinct_positive_drivers() {
+        let mut ts = ring();
+        let first = ts.latch[0];
+        ts.next.insert(first, ts.input[1].lit());
+        assert!(direct_inputs(&ts).is_none());
+        ts.next.insert(first, !ts.input[0].lit());
+        assert!(direct_inputs(&ts).is_none());
+        ts.next.insert(first, first.lit());
+        assert!(direct_inputs(&ts).is_none());
+    }
+
+    #[test]
+    fn initial_goal_keeps_the_sampled_terminal_input() {
+        let mut ts = ring();
+        ts.bad[0] = ts.rel.new_and([ts.latch[0].lit(), ts.input[1].lit()]);
+        let engine = IC3::new(IC3Config::default(), ts, VarSymbols::default());
+        let mut trace = engine.explicit_cex().unwrap();
+        assert_eq!(trace.len(), 1);
+        assert_eq!(trace.replay_complete(&engine.ots, true), Some(0));
+        trace.input[0][1] = !engine.ots.input[1].lit();
+        assert!(trace.replay_complete(&engine.ots, true).is_none());
+    }
+
+    #[test]
+    fn relational_ring_checks_paths_against_the_original_constraints() {
+        let mut ts = ring();
+        ts.input.rotate_left(3);
+        assert_eq!(direct_inputs(&ts).unwrap()[0], 3);
         let engine = IC3::new(IC3Config::default(), ts, VarSymbols::default());
         let trace = engine.explicit_cex().unwrap();
         assert_eq!(trace.len(), 6);
@@ -457,7 +406,11 @@ mod tests {
         let encoding = Encoding::infer(&engine.ots).unwrap();
         assert!(
             engine
-                .validate_path(&encoding, vec![(0, 0), (5, 0)])
+                .validate_path(
+                    &encoding,
+                    vec![(0, 0), (5, 0)],
+                    trace.input.last().unwrap().clone()
+                )
                 .is_none()
         );
     }

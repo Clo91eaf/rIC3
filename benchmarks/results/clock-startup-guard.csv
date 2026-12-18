@@ -1,0 +1,29 @@
+property,cpu,frames,paired_result,bound,wall_s
+114,0,none,candidate,2,5.15
+114,1,0,unknown,10,49.704
+114,2,2,unknown,11,50.194
+114,3,0 2,unknown,10,49.739
+114,4,0 2 4,unknown,10,50.2
+114,5,0 2 4 6,unknown,11,50.1
+114,6,all_even,unknown,10,50.012
+88,7,none,candidate,2,3.166
+88,8,0,unknown,11,50.912
+88,9,2,unknown,10,49.412
+88,10,0 2,unknown,10,50.066
+88,11,0 2 4,unknown,10,49.325
+88,12,0 2 4 6,unknown,11,50.211
+88,13,all_even,unknown,11,49.471
+189,14,none,candidate,2,4.807
+189,15,0,unknown,10,49.378
+189,16,2,unknown,12,50.379
+189,17,0 2,unknown,11,50.025
+189,18,0 2 4,unknown,13,50.491
+189,19,0 2 4 6,unknown,12,49.647
+189,20,all_even,unknown,13,50.24
+228,21,none,candidate,2,3.715
+228,22,0,unknown,10,50.337
+228,23,2,unknown,11,49.634
+228,24,0 2,unknown,12,50.24
+228,25,0 2 4,unknown,13,50.073
+228,26,0 2 4 6,unknown,12,51.112
+228,27,all_even,unknown,10,49.492

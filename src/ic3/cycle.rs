@@ -1,7 +1,7 @@
 //! Search for loops in a relational encoding of a safety property.
 //! A saved-state monitor can hide a short loop behind a long prefix.
 //! Discover the loop first, then try arming the monitor at its entry.
-use super::{IC3, guided::Proposals, sim::Simulation};
+use super::{guided::Proposals, search::TraceSearch, sim::Simulation};
 use crate::{
     BlCex,
     transys::{Transys, TransysIf},
@@ -97,18 +97,20 @@ fn close_loop(
     Simulation::new(ts).replay(&initial, &history, 1)
 }
 
-impl IC3 {
+pub(super) fn eligible(ts: &Transys) -> bool {
+    let n = ts.latch.len();
+    (64..=1024).contains(&n)
+        && ts.init.len() * 8 <= n
+        && !ts.constraint.is_empty()
+        && (33..=4 * n).contains(&ts.input.len())
+        && ts.rel.num_var() <= 250_000
+}
+
+impl<F: Fn() -> bool> TraceSearch<'_, F> {
     pub(super) fn cycle_cex(&self) -> Option<BlCex> {
-        let ts = &self.ots;
+        let ts = self.ts;
         let n = ts.latch.len();
-        if !self.cfg.adaptive
-            || !(64..=1024).contains(&n)
-            || ts.init.len() * 8 > n
-            || ts.constraint.is_empty()
-            || !(33..=4 * n).contains(&ts.input.len())
-            || ts.rel.num_var() > 250_000
-            || self.is_interrupted()
-        {
+        if !self.cfg.adaptive || !eligible(ts) || (self.interrupted)() {
             return None;
         }
         let trigger = monitor(ts)?;
@@ -149,7 +151,7 @@ impl IC3 {
         init: LitVec,
         units: &[Lit],
     ) -> Option<BlCex> {
-        let ts = &self.ots;
+        let ts = self.ts;
         let trigger = ts.input[index];
         let mut proposals = (!units.is_empty()).then(|| Proposals::new(ts));
         let mut nodes = vec![Step {
@@ -164,7 +166,7 @@ impl IC3 {
             // Fix a small positive word and leave auxiliary inputs open.
             for word in 1u32..=if parent == 0 { 1 } else { 6 } {
                 budget = budget.checked_sub(1)?;
-                if self.is_interrupted() {
+                if (self.interrupted)() {
                     return None;
                 }
                 let mut a = nodes[parent].state.clone();
@@ -231,7 +233,7 @@ impl IC3 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ic3::IC3Config;
+    use crate::ic3::{IC3, IC3Config};
     use logicrs::VarSymbols;
 
     #[test]
@@ -271,10 +273,14 @@ mod tests {
         let engine = IC3::new(IC3Config::default(), ts, VarSymbols::default());
         assert!(
             engine
+                .trace_search()
                 .find_cycle(&mut solver, index, init.clone(), &units)
                 .is_none()
         );
-        let trace = engine.find_cycle(&mut solver, index, init, &[]).unwrap();
+        let trace = engine
+            .trace_search()
+            .find_cycle(&mut solver, index, init, &[])
+            .unwrap();
         assert_eq!(trace.replay_complete(&engine.ots, true), Some(0));
     }
 
@@ -309,7 +315,7 @@ mod tests {
             }
             ts.bad.push(saved.lit());
             let engine = IC3::new(IC3Config::default(), ts, VarSymbols::default());
-            let trace = engine.cycle_cex();
+            let trace = engine.trace_search().cycle_cex();
             if forbid {
                 assert!(trace.is_none());
             } else {

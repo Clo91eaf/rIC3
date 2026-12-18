@@ -1,0 +1,193 @@
+model,route,variant,trial,result,shared_sha256,base_cpu,base_wall_s,candidate_cpu,candidate_wall_s
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,pop,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,5,18.94516,4,19.898635
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,pop,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,4,18.984597,5,18.864088
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,pop,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,7,14.412928,6,14.457322
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,pop,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,6,14.974149,7,14.518744
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,pop,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,9,11.798716,8,12.374164
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,pop,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,8,11.792716,9,11.672103
+2024/hkust/x-epic/a16-p75.aig,unclassified,pop,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,11,13.086951,10,13.175528
+2024/hkust/x-epic/a16-p75.aig,unclassified,pop,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,10,13.392173,11,13.121743
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,pop,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,13,4.294,12,4.268179
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,pop,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,12,4.253417,13,4.2267
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,pop,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,15,4.185915,14,4.263075
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,pop,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,14,4.251673,15,4.236637
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,pop,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,5,17.424579,4,17.160403
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,pop,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,4,15.778548,5,15.510948
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,pop,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,7,14.449472,6,14.697594
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,pop,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,6,16.386375,7,16.595794
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,pop,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,9,13.7333,8,13.068649
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,pop,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,8,10.994538,9,10.743993
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,pop,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,11,10.93154,10,10.999163
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,pop,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,10,11.636058,11,11.948941
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,pop,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,13,5.787416,12,5.737332
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,pop,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,12,4.329481,13,4.256413
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,pop,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,15,3.701575,14,3.781754
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,pop,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,14,4.879044,15,6.199704
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,defer,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,21,19.030759,20,19.184771
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,defer,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,20,20.517544,21,20.806815
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,defer,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,23,16.304576,22,16.351655
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,defer,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,22,14.632187,23,14.542455
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,defer,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,25,11.786168,24,11.970081
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,defer,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,24,14.192793,25,14.199357
+2024/hkust/x-epic/a16-p75.aig,unclassified,defer,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,27,13.880716,26,13.659966
+2024/hkust/x-epic/a16-p75.aig,unclassified,defer,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,26,13.158411,27,13.13055
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,defer,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,29,4.217387,28,4.245335
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,defer,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,28,5.41886,29,5.626106
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,defer,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,31,5.780603,30,5.472738
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,defer,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,30,4.247309,31,4.226717
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,defer,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,21,15.730664,20,15.638075
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,defer,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,20,15.751857,21,15.612127
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,defer,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,23,14.400022,22,15.406521
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,defer,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,22,14.308686,23,14.73432
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,defer,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,25,10.434319,24,10.381639
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,defer,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,24,10.603381,25,10.429721
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,defer,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,27,10.972082,26,11.073409
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,defer,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,26,10.917321,27,11.039098
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,defer,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,29,4.269221,28,4.292263
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,defer,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,28,4.38726,29,4.379297
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,defer,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,31,3.809503,30,3.810459
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,defer,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,30,3.758615,31,3.692119
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,phase,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,5,19.765876,4,20.244262
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,phase,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,4,19.379177,5,19.459917
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,phase,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,7,15.103075,6,14.77046
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,phase,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,6,15.73367,7,15.073079
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,phase,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,9,12.312705,8,12.594001
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,phase,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,8,12.098635,9,12.045178
+2024/hkust/x-epic/a16-p75.aig,unclassified,phase,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,11,14.857684,10,13.182434
+2024/hkust/x-epic/a16-p75.aig,unclassified,phase,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,10,13.942383,11,13.351513
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,phase,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,13,5.297311,12,4.9867
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,phase,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,12,4.340685,13,4.33871
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,phase,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,15,4.292501,14,4.315243
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,phase,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,14,4.736087,15,4.485451
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,phase,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,5,16.726925,4,16.910933
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,phase,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,4,17.267666,5,16.367093
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,phase,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,7,15.001102,6,15.558335
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,phase,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,6,15.492783,7,15.421895
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,phase,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,9,12.133829,8,12.403539
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,phase,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,8,11.990999,9,11.370932
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,phase,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,11,11.280943,10,11.581539
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,phase,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,10,11.465659,11,11.487831
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,phase,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,13,4.85603,12,4.921047
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,phase,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,12,5.139866,13,4.72635
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,phase,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,15,4.117346,14,4.556418
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,phase,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,14,4.406146,15,4.340568
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,packed,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,21,20.001762,20,20.503492
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,packed,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,20,20.168714,21,20.259166
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,packed,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,23,15.629146,22,16.389389
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,packed,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,22,16.030122,23,15.888494
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,packed,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,25,13.48662,24,13.615783
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,packed,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,24,13.888059,25,13.249435
+2024/hkust/x-epic/a16-p75.aig,unclassified,packed,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,27,13.634912,26,13.977842
+2024/hkust/x-epic/a16-p75.aig,unclassified,packed,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,26,13.72861,27,13.708235
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,packed,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,29,4.64375,28,4.881145
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,packed,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,28,4.345785,29,4.316848
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,packed,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,31,4.253998,30,4.321077
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,packed,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,30,4.862819,31,4.817336
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,packed,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,21,15.523308,20,15.713496
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,packed,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,20,15.620356,21,15.573423
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,packed,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,23,14.309682,22,14.496809
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,packed,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,22,14.404674,23,14.514808
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,packed,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,25,10.289502,24,10.424401
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,packed,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,24,10.368643,25,10.36087
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,packed,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,27,10.94288,26,11.175386
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,packed,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,26,10.951073,27,11.076924
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,packed,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,29,4.261989,28,4.320237
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,packed,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,28,4.263832,29,4.240362
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,packed,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,31,3.71278,30,3.819167
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,packed,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,30,3.772526,31,3.77378
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,spare,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,5,19.604222,4,19.708912
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,spare,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,4,19.100289,5,19.068576
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,spare,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,7,14.451639,6,14.555927
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,spare,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,6,14.876596,7,14.816588
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,spare,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,9,12.270775,8,12.463148
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,spare,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,8,12.009355,9,11.690869
+2024/hkust/x-epic/a16-p75.aig,unclassified,spare,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,11,13.113335,10,13.195057
+2024/hkust/x-epic/a16-p75.aig,unclassified,spare,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,10,13.584401,11,13.506084
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,spare,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,13,5.982339,12,4.8959
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,spare,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,12,4.259539,13,4.224745
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,spare,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,15,4.200951,14,4.228707
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,spare,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,14,4.588471,15,5.437683
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,spare,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,5,16.733898,4,16.560988
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,spare,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,4,16.565563,5,16.530817
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,spare,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,7,15.051581,6,15.11922
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,spare,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,6,15.439602,7,15.41365
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,spare,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,9,12.248561,8,12.218274
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,spare,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,8,11.563106,9,11.443006
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,spare,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,11,11.275267,10,11.323689
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,spare,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,10,11.494074,11,11.388607
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,spare,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,13,4.87344,12,4.907342
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,spare,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,12,4.908466,13,4.73357
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,spare,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,15,4.155109,14,4.237682
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,spare,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,14,4.336045,15,4.436011
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,reuse,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,21,20.190745,20,20.060135
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,reuse,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,20,19.881882,21,19.771614
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,reuse,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,23,15.714154,22,15.786136
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,reuse,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,22,15.942735,23,15.970758
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,reuse,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,25,13.658637,24,13.504418
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,reuse,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,24,13.475395,25,13.323963
+2024/hkust/x-epic/a16-p75.aig,unclassified,reuse,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,27,13.597534,26,13.547171
+2024/hkust/x-epic/a16-p75.aig,unclassified,reuse,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,26,13.636808,27,14.064782
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,reuse,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,29,4.691665,28,4.753021
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,reuse,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,28,4.390259,29,4.292221
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,reuse,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,31,4.250634,30,4.325393
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,reuse,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,30,4.833706,31,4.921916
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,reuse,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,21,15.640274,20,15.567224
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,reuse,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,20,15.641683,21,15.613835
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,reuse,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,23,14.301424,22,14.341708
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,reuse,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,22,14.316546,23,14.308098
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,reuse,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,25,10.32989,24,10.391434
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,reuse,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,24,10.396159,25,10.295491
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,reuse,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,27,10.890893,26,10.936478
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,reuse,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,26,10.93761,27,10.883993
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,reuse,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,29,4.23826,28,4.267533
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,reuse,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,28,4.353605,29,4.254818
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,reuse,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,31,3.759405,30,3.77686
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,reuse,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,30,3.766366,31,3.722278
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,csr,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,5,19.423466,4,19.290421
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,csr,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,4,19.214002,5,19.52587
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,csr,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,7,14.962382,6,14.789177
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,csr,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,6,15.217569,7,15.221264
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,csr,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,9,12.45832,8,12.492326
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,csr,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,8,12.160378,9,12.29956
+2024/hkust/x-epic/a16-p75.aig,unclassified,csr,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,11,13.409017,10,13.196968
+2024/hkust/x-epic/a16-p75.aig,unclassified,csr,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,10,13.315602,11,13.251852
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,csr,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,13,4.28192,12,4.314231
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,csr,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,12,4.262178,13,4.266772
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,csr,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,15,4.295396,14,4.218701
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,csr,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,14,4.315816,15,4.277466
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,csr,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,5,19.563717,4,17.231048
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,csr,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,4,16.888079,5,17.043495
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,csr,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,7,16.021731,6,15.820124
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,csr,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,6,16.585924,7,20.427848
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,csr,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,9,18.013268,8,13.507962
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,csr,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,8,12.427062,9,12.762774
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,csr,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,11,11.591723,10,11.653203
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,csr,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,10,11.742782,11,13.44496
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,csr,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,13,5.262308,12,5.256425
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,csr,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,12,5.069402,13,5.094925
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,csr,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,15,4.562205,14,4.716354
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,csr,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,14,4.652394,15,4.652241
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,pair,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,21,23.056238,20,20.839405
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,pair,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,20,20.402748,21,21.011086
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,pair,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,23,16.315847,22,16.241691
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,pair,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,22,16.241911,23,20.209411
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,pair,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,25,16.907009,24,14.286541
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,pair,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,24,13.871346,25,14.229038
+2024/hkust/x-epic/a16-p75.aig,unclassified,pair,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,27,16.033821,26,13.912992
+2024/hkust/x-epic/a16-p75.aig,unclassified,pair,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,26,13.772632,27,16.089868
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,pair,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,29,5.705669,28,5.406101
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,pair,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,28,4.798236,29,4.834765
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,pair,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,31,4.988871,30,5.023161
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,pair,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,30,5.31922,31,5.633416
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,pair,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,21,15.574199,20,15.706582
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,pair,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,20,15.709459,21,15.735548
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,pair,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,23,14.262472,22,14.547153
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,pair,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,22,14.381581,23,14.3513
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,pair,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,25,10.298422,24,10.458318
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,pair,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,24,10.399257,25,10.344734
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,pair,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,27,10.932618,26,11.108419
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,pair,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,26,10.965633,27,11.002367
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,pair,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,29,4.268528,28,4.327483
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,pair,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,28,4.369225,29,4.29597
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,pair,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,31,3.780724,30,3.834734
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,pair,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,30,3.792889,31,3.757746

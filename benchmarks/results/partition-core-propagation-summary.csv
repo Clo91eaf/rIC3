@@ -1,0 +1,10 @@
+model,include,queries,hits,solve_us,hit_solve_us,precheck_us,difference_us
+2024/sosylab/eca-rers2012/Problem13_label56.aig,both,536,54,16063443,749493,608119,141374
+2024/sosylab/eca-rers2012/Problem13_label56.aig,gates,536,34,16063443,391645,566572,-174927
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cores,536,4,16063443,122470,356815,-234345
+2024/sosylab/eca-rers2012/Problem13_label59.aig,both,454,28,15167164,444224,287173,157051
+2024/sosylab/eca-rers2012/Problem13_label59.aig,gates,454,13,15167164,221217,266922,-45705
+2024/sosylab/eca-rers2012/Problem13_label59.aig,cores,454,10,15167164,180752,128458,52294
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,both,761,150,49097921,5190549,2670907,2519642
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,gates,761,3,49097921,30141,1820399,-1790258
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,cores,761,30,49097921,704920,2124336,-1419416

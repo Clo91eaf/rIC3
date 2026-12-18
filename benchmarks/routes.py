@@ -23,10 +23,12 @@ MARKERS = (
     ("paired proof", r"verified \d+ clauses across a two-step clock cycle"),
     ("paired path", r"replayed (paired IC3 obligations|a paired clock path)"),
     ("clock constants", r"proved safety using constants preserved"),
+    ("slot invariant", r"proved an ordered pool of \d+ transaction slots by \d+-step induction"),
     ("queue invariant", r"verified a two-step queue invariant"),
     ("pipeline trace", r"replayed a pipeline trace"),
     ("lookahead", r"lookahead (found|replayed)|replayed a counterexample before restart"),
     ("segmented trace", r"verified a counterexample with affine segments"),
+    ("symbolic suffix", r"replayed a symbolic suffix after \d+ initialization steps"),
     ("guided trace", r"replayed a (branch exit|concrete branch|concrete trace)"),
     ("trace search", r"search found a concrete trace"),
     ("program locations", r"proved a composite invariant over program locations"),
@@ -40,6 +42,7 @@ MARKERS = (
     ("sampling", r"excluded errors with \d+ sampled transitions"),
     ("explicit states", r"found a closed set|closed \d+ live states"),
     ("control states", r"closed \d+ control states"),
+    ("ternary cover", r"proved a ternary cover of \d+ cubes"),
     ("strengthening", r"proved a strengthened invariant"),
 )
 

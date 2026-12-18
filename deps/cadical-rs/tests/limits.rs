@@ -45,3 +45,40 @@ fn repeated_bit_checks_can_reuse_a_solver_without_inprocessing() {
     assert!(!s.solve(&[a, !b]));
     assert!(s.solve(&[!a, !b]));
 }
+
+#[test]
+fn frozen_comparison_operands_survive_preprocessing() {
+    for rounds in [1, 3] {
+        let mut s = CaDiCaL::for_comparisons();
+        let a = s.new_var().lit();
+        let wire = s.new_var().lit();
+        let b = s.new_var().lit();
+        for (x, y) in [(a, wire), (wire, b)] {
+            s.add_clause(&[!x, y]);
+            s.add_clause(&[x, !y]);
+        }
+        s.set_frozen(a.var(), true);
+        s.set_frozen(b.var(), true);
+        assert_ne!(s.simplify_with_rounds(rounds), Some(false));
+        for (x, y) in [(a, !b), (!a, b)] {
+            assert_eq!(s.solve_limited(&[x, y], 100), Some(false));
+            s.add_clause(&[!x, !y]);
+        }
+        assert!(s.solve(&[a, b]));
+        assert!(s.solve(&[!a, !b]));
+    }
+}
+
+#[test]
+fn focused_search_returns_a_core_for_only_this_branch() {
+    let mut s = CaDiCaL::focused();
+    let a = s.new_var().lit();
+    let b = s.new_var().lit();
+    let c = s.new_var().lit();
+    s.add_clause(&[!a, b, c]);
+    s.add_clause(&[!a, b, !c]);
+    assert_eq!(s.solve_limited(&[a, !b], 100), Some(false));
+    assert!(s.unsat_has(a) && s.unsat_has(!b));
+    assert_eq!(s.solve_limited(&[!a, !b], 100), Some(true));
+    assert_eq!(s.solve_limited(&[a, b], 100), Some(true));
+}

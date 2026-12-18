@@ -10,8 +10,46 @@ fn normalize(c: &mut Vec<Lit>) -> bool {
     !c.windows(2).any(|a| a[0] == !a[1])
 }
 
-pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &mut [Lit], solver: &mut CaDiCaL) {
-    let count = solver.num_var();
+pub(super) fn load(cnf: Vec<Vec<Lit>>, pinned: &mut [Lit], solver: &mut CaDiCaL) {
+    eliminate(cnf, pinned, solver.num_var(), solver, 2, 16);
+}
+
+// The shared query pays for elimination once. Allow more resolvents and
+// reserve SAT numbers only for survivors, before appending any new gates.
+pub(super) fn shared(cnf: Vec<Vec<Lit>>, pinned: &mut [Lit], count: usize) -> Option<CaDiCaL> {
+    let mut solver = CaDiCaL::nonchronological(true);
+    eliminate(cnf, pinned, count, &mut solver, 28, 44);
+    if solver.num_var() == 0 {
+        return None;
+    }
+    for v in pinned
+        .iter()
+        .map(|l| l.var())
+        .collect::<std::collections::BTreeSet<_>>()
+    {
+        solver.set_frozen(v, true);
+    }
+    solver.simplify();
+    // Only the frozen interface is queried after projection. Keeping the
+    // simplifier would reconstruct every eliminated variable on the first
+    // model read of each case. Clause traversal includes the frozen units
+    // and emits the empty clause for a contradiction.
+    let mut projected = CaDiCaL::nonchronological(false);
+    projected.reserve(Var::new(solver.num_var() - 1));
+    for c in solver.clauses() {
+        projected.add_clause(&c);
+    }
+    Some(projected)
+}
+
+fn eliminate(
+    mut cnf: Vec<Vec<Lit>>,
+    pinned: &mut [Lit],
+    count: usize,
+    solver: &mut CaDiCaL,
+    growth: usize,
+    max_pairs: usize,
+) {
     let mut occ = vec![vec![]; count * 2];
     let mut frozen = vec![false; count];
     for &l in pinned.iter() {
@@ -35,7 +73,7 @@ pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &mut [Lit], solver: &mut CaDi
     }
     // Adjacent gates can become cheap to eliminate after other
     // definitions disappear. Revisit both directions a bounded number
-    // of times. Each eliminated variable creates at most two extra clauses.
+    // of times. Bound the number of extra clauses per variable.
     for i in (0..4).flat_map(|_| (1..count).rev().chain(1..count)) {
         if frozen[i] {
             continue;
@@ -46,7 +84,7 @@ pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &mut [Lit], solver: &mut CaDi
         occ[k + 1].retain(|&x| !cnf[x].is_empty());
         let (p, n) = (occ[k].len(), occ[k + 1].len());
         let pairs = p.saturating_mul(n);
-        if p + n == 0 || pairs > (p + n + 2).min(16) {
+        if p + n == 0 || pairs > (p + n + growth).min(max_pairs) {
             continue;
         }
         if pairs > 0 && occ[k].iter().chain(&occ[k + 1]).any(|&x| cnf[x].len() > 12) {
@@ -99,6 +137,7 @@ pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &mut [Lit], solver: &mut CaDi
             next += 1;
         }
     }
+    solver.new_var_to(Var::new(next - 1));
     let rename = |l: &mut Lit| *l = dense[idx(*l)].lit().not_if(!l.polarity());
     pinned.iter_mut().for_each(rename);
     for c in &mut cnf {
@@ -112,6 +151,30 @@ pub(super) fn load(mut cnf: Vec<Vec<Lit>>, pinned: &mut [Lit], solver: &mut CaDi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn projected_units_and_aliases_survive_new_targets() {
+        let [a, b, c, t] = [1, 2, 3, 4].map(|i| Var::new(i).lit());
+        let cnf = vec![
+            vec![a],
+            vec![!a, !b, t],
+            vec![b, !t],
+            vec![!t, !c],
+            vec![t, c],
+        ];
+        let mut pins = [a, !b, c];
+        let mut solver = shared(cnf, &mut pins, 5).unwrap();
+        let [fixed, x, y] = pins;
+        assert!(!solver.solve(&[!fixed]));
+        for l in [x, !x] {
+            let target = solver.new_var().lit();
+            solver.add_clause(&[!target, l]);
+            assert!(solver.solve(&[target]));
+            assert_eq!(solver.sat_value(y), Some(l == x));
+            assert!(!solver.solve(&[target, y.not_if(l == x)]));
+            solver.add_clause(&[!target]);
+        }
+    }
 
     #[test]
     fn elimination_preserves_every_guard_assignment() {
@@ -145,6 +208,8 @@ mod tests {
             solver.new_var_to(Var::new(6));
             let mut mapped = guards;
             load(cnf.clone(), &mut mapped, &mut solver);
+            let mut persistent = guards;
+            let mut outer = shared(cnf.clone(), &mut persistent, 7);
             for code in 0..8 {
                 let query: Vec<_> = mapped
                     .iter()
@@ -160,6 +225,16 @@ mod tests {
                         && cnf.iter().all(|c| c.iter().any(holds))
                 });
                 assert_eq!(solver.solve(&query), possible, "trial {trial}, code {code}");
+                let pinned: Vec<_> = persistent
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &l)| l.not_if(code & (1 << i) == 0))
+                    .collect();
+                assert_eq!(
+                    outer.as_mut().is_some_and(|s| s.solve(&pinned)),
+                    possible,
+                    "shared trial {trial}, code {code}"
+                );
             }
         }
     }

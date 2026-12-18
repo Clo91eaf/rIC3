@@ -1,6 +1,5 @@
 use crate::{
-    BlCex, BlProof, Engine, EngineBase, McBlCertificate, McCertificate, McResult, McState,
-    MpMcResult,
+    Engine, EngineBase, McResult, McState, MpMcResult,
     config::{EngineConfig, EngineConfigBase, PreprocConfig},
     gipsat::{SolverStatistic, TransysSolver},
     ic3::{block::BlockResult, localabs::LocalAbs, predprop::PredProp},
@@ -12,12 +11,14 @@ use crate::{
 use activity::Activity;
 use clap::{ArgAction, Args, Parser};
 use derive_more::{Deref, DerefMut};
+use evidence::Evidence;
 use frame::Frames;
 use giputils::{TerminateCtrl, logger::IntervalLogger, ptr::Grc};
 use log::{Level, debug, info, trace};
-use logicrs::{Lit, LitOrdVec, LitVec, LitVvec, Var, VarMap, VarSymbols, satif::Satif};
+use logicrs::{Lit, LitOrdVec, LitVec, Var, VarMap, VarSymbols, satif::Satif};
 use proofoblig::{ProofObligation, ProofObligationQueue};
 use rand::{SeedableRng, rngs::StdRng};
+use search::SearchPlan;
 use serde::{Deserialize, Serialize};
 use std::{ops::Deref, sync::Arc, time::Instant};
 use utils::Statistic;
@@ -30,6 +31,9 @@ mod bounds;
 mod clock;
 mod cofactor;
 mod cycle;
+pub mod delayed;
+pub use guided::build_with_aig;
+mod evidence;
 mod explicit;
 mod frame;
 mod group;
@@ -42,12 +46,14 @@ mod mab;
 mod mic;
 mod occupancy;
 mod offset;
+mod policy;
 mod predprop;
 mod proofoblig;
 mod propagate;
 mod reachable;
 mod reset;
 mod sampled;
+mod search;
 mod sim;
 mod solver;
 mod ternary;
@@ -151,191 +157,7 @@ impl Default for IC3Config {
     }
 }
 
-fn compact_input_relation(ts: &Transys) -> bool {
-    ts.constraint.is_empty()
-        && ts.rel.num_var() <= 16384
-        && ts.latch.len() >= 128
-        && ts.input.len() >= 4 * ts.latch.len()
-        && ts.init.len() * 8 < ts.latch.len()
-}
-
 impl IC3Config {
-    fn prefer_concrete_ctg(&mut self) {
-        self.ctg_limit = 8;
-        self.ctg_max = 5;
-        self.drop_po = false;
-        self.preproc.scorr = false;
-        self.preproc.frts = false;
-        self.adaptive = false;
-    }
-
-    fn adapt(&mut self, ts: &Transys) -> clock::Schedule {
-        self.adaptive &= self.end == usize::MAX
-            && self.prop.is_none()
-            && ts.bad.len() == 1
-            && ts.justice.is_empty()
-            && self.ctg
-            && !self.dynamic
-            && !self.mab
-            && !self.inn
-            && !self.pred_prop
-            && !self.abs_trans
-            && !self.abs_cst
-            && self.preproc.preproc
-            && self.preproc.scorr
-            && self.preproc.frts
-            && self.drop_po
-            && self.parent_lemma
-            && !self.ctp
-            && self.preproc.bve
-            && self.ctg_max == 3
-            && self.ctg_limit == 1;
-        if !self.adaptive {
-            return clock::Schedule::Disabled;
-        }
-        let latches = ts.latch.len();
-        let inputs = ts.input.len();
-        let constraints = ts.constraint.len();
-        if constraints > latches {
-            // Lifting a CTG requires justifying every constraint.
-            self.ctg = false;
-        } else if constraints == 0 {
-            // With a known reset and a property spanning most registers,
-            // blocking a predecessor can remove many literals at once.
-            // Keep these obligations in the original state variables.
-            if latches >= 64 && inputs >= latches && ts.init.len() == latches {
-                let bad = ts.rel.fanins([ts.bad[0].var()]);
-                if ts.latch().filter(|v| bad.contains(v)).count() * 2 >= latches
-                    && ts.init.values().all(|l| l.try_constant().is_some())
-                {
-                    self.prefer_concrete_ctg();
-                    return clock::Schedule::Disabled;
-                }
-            }
-            if inputs >= 128
-                && (inputs * 4 >= latches * 3
-                    || (ts.init.len() * 4 >= latches * 3 && inputs * 4 >= latches))
-            {
-                // In input-heavy circuits, reason directly about state-only gates.
-                self.inn = true;
-                // Keep CTG for substantial state cones. Removing it can
-                // replace a few expensive steps with many weaker lemmas.
-                // Compact relations with few known initial bits can also
-                // afford CTG. It often avoids many subsequent cubes.
-                self.ctg = inputs <= 2 * latches || compact_input_relation(ts);
-                // When a small fully initialized machine has as many
-                // inputs as latches, keep internal-signal cubes cheap.
-                if inputs >= latches && ts.init.len() == latches && ts.rel.num_var() <= 4096 {
-                    self.ctg_max = 1;
-                }
-            } else if ts.init.len() * 8 < latches || (latches <= 128 && ts.init.len() * 2 < latches)
-            {
-                // With a weak initial condition we have fewer literals to keep
-                // cubes disjoint from init. Spend more work blocking CTGs.
-                self.drop_po = false;
-                if latches >= 16384 && inputs * 32 < latches {
-                    // Repeated CTG attempts on large memories can dominate
-                    // lifting. Learn the effort per cube from past attempts.
-                    self.mab = true;
-                } else {
-                    self.ctg_limit = 15;
-                    self.ctg_max = 5;
-                }
-            }
-        } else if constraints * 16 > latches
-            // Avoid paying the refinement cost on small input-heavy cones.
-            && !(ts.rel.num_var() <= 1024 && inputs * 5 >= 2 * latches)
-        {
-            self.abs_cst = true;
-            self.abs_trans = true;
-            self.dynamic = true;
-            self.drop_po = false;
-        }
-        // On weakly initialized states with wide input vectors, lifting
-        // CTGs through the full transition relation can cost more than
-        // ordinary literal deletion. Start with the concrete strategy
-        // directly instead of rebuilding the same circuit after a retry.
-        if latches >= 4096
-            && inputs * 4 >= latches
-            && inputs < 4096 // Keep the wide-input reachability probe.
-            && ts.init.len() * 16 < latches
-            && constraints > 0
-            && constraints * 16 <= latches
-        {
-            self.ctg = false;
-            self.preproc.scorr = false;
-            self.preproc.frts = false;
-            // Retain the stage-history induction probe for pipelines.
-            self.adaptive = crate::transys::pipeline::Pipeline::read(ts).is_some();
-            return clock::Schedule::Disabled;
-        }
-        // When a narrow property expands to most registers in one step,
-        // restarting after a few difficult cubes loses much of the same
-        // work. Keep the path probes for properties that already read a
-        // large part of the state, e.g. data integrity checks on arrays.
-        if latches >= 4096
-            && inputs * 4 < latches
-            && inputs * 32 >= latches
-            && constraints > 0
-            && constraints * 16 <= latches
-        {
-            let bad = ts.rel.fanins([ts.bad[0].var()]);
-            let roots: Vec<_> = ts.latch().filter(|v| bad.contains(v)).collect();
-            if roots.len() * 4 < latches {
-                let previous = ts.rel.fanins(roots.iter().map(|v| ts.next(v.lit()).var()));
-                if ts.latch().filter(|v| previous.contains(v)).count() * 2 >= latches {
-                    self.prefer_concrete_ctg();
-                    // The very first predecessor can reach most registers.
-                    // Try eliminating a clock phase before that expansion.
-                    return clock::Schedule::BeforeBlocking;
-                }
-            }
-        }
-        // Eliminating gates shared by many data paths can turn a small
-        // fan-in into very long clauses on wide, sparsely constrained state.
-        if latches >= 1024 && inputs * 32 < latches && constraints > 0 && constraints * 64 < latches
-        {
-            // In large arrays with very little logic per bit the cone of
-            // influence can remove most of the array before elimination.
-            if inputs >= 128 && ts.rel.num_var() < 3 * latches {
-                self.inn = true;
-                self.ctg_max = 1;
-            } else {
-                self.preproc.bve = false;
-            }
-        }
-        if self.inn
-            || self.abs_cst
-            || latches >= 4096
-            // Sparse constraints on a wide input bus leave many independent
-            // next-state values. Try blocking before paying for sequential
-            // equivalence and functional reduction of the entire circuit.
-            || (latches >= 1024
-                && (512..latches).contains(&inputs)
-                && constraints > 0
-                && constraints * 64 < latches)
-            || explicit::words::candidate(ts)
-            || cofactor::mirror_candidate(ts)
-            || reachable::eligible(ts)
-            || (constraints > 0 && ts.rel.num_var() > 128 * latches && latches >= 128)
-            || (self.ctg_limit > 1 && ts.init.len() * 8 < latches && latches <= 512)
-            || (constraints > 0
-                && inputs * 4 < latches
-                && (latches > 2048 || inputs * 16 < latches || constraints * 64 >= latches))
-        {
-            // On small input-heavy cones, merging equivalent state bits
-            // before abstraction costs little. Avoid the same pass on wide
-            // datapaths where it changes the order of expensive refinements.
-            self.preproc.scorr = self.abs_cst && inputs * 3 >= latches && ts.rel.num_var() <= 1024;
-            self.preproc.frts = false;
-        }
-        debug!(
-            "adaptive IC3: inn={} ctg={} scorr={} frts={}",
-            self.inn, self.ctg, self.preproc.scorr, self.preproc.frts
-        );
-        clock::Schedule::AtStall
-    }
-
     fn validate(&self) {
         assert!(
             !(self.dynamic && self.drop_po),
@@ -391,15 +213,13 @@ pub struct IC3 {
     activity: Activity,
     statistic: Statistic,
     localabs: LocalAbs,
-    simulated: Option<BlCex>,
-    induction_depth: Option<usize>,
-    strengthened: Option<BlProof>,
-    reachable: Option<Vec<Vec<Lit>>>,
-    interleaved: Option<interleave::Closure>,
+    evidence: Option<Evidence>,
     retry: Option<(usize, Retry)>,
     down_at_extend: usize,
     clock_search: clock::Schedule,
-    clock_invariant: Option<LitVvec>,
+    paired_internal: bool,
+    keep_repeated_cores: bool,
+    tried_original_trace: bool,
     wide_probe: Option<Box<Transys>>,
     ots: Transys,
     rst: Restore,
@@ -423,7 +243,7 @@ impl IC3 {
     // internal gates. Move straight to sequential correspondence there.
     // For less concentrated work, try a short concrete lookahead before
     // discarding the prepared cone. All failed probes leave the retry intact.
-    fn retry_probe(&mut self) -> Option<usize> {
+    fn retry_probe(&mut self) -> Option<Evidence> {
         let (budget, Retry::InternalThenScorr) = self.retry? else {
             return None;
         };
@@ -440,9 +260,8 @@ impl IC3 {
             return None;
         }
         let trace = self.wide_lookahead((*self.ts).clone(), depth)?;
-        self.simulated = Some(trace);
         info!("IC3 replayed a counterexample before restart at depth {depth}");
-        Some(depth)
+        Some(Evidence::Trace(trace))
     }
 
     // Rebuild all search state when changing the variable mapping. Keep the
@@ -511,20 +330,6 @@ impl IC3 {
         Some(result)
     }
 
-    fn finish_with_result(&mut self, result: McResult) -> MpMcResult {
-        self.set_result(0, result);
-        if self.tracer.need_cert() && !result.is_unknown() {
-            let cert = match result {
-                McResult::UNSAT => McBlCertificate::UNSAT(self.proof()),
-                McResult::SAT(_) => McBlCertificate::SAT(self.cex()),
-                McResult::Unknown(_) => unreachable!(),
-            };
-            self.tracer.trace_cert(&McCertificate::Bl(cert));
-        }
-        self.finish_progress(result);
-        self.finish_checking()
-    }
-
     #[inline]
     pub fn level(&self) -> usize {
         self.solvers.len() - 1
@@ -567,31 +372,7 @@ impl IC3 {
     pub fn new(mut cfg: IC3Config, mut ts: Transys, symbols: VarSymbols) -> Self {
         cfg.validate();
         let clock_search = cfg.adapt(&ts).for_system(&ts);
-        // On wide constrained circuits, defer expensive sequential
-        // equivalence checks until both generalizers have been tried.
-        let retry = if cfg.adaptive
-            && !cfg.abs_cst
-            && !ts.constraint.is_empty()
-            && ts.latch.len() >= 4096
-            && ts.input.len() * 32 >= ts.latch.len()
-        {
-            cfg.dynamic = true;
-            cfg.drop_po = false;
-            if ts.input.len() * 4 < ts.latch.len() {
-                Some((1280, Retry::InternalThenScorr))
-            } else {
-                Some((256, Retry::BasicThenScorr))
-            }
-        } else if cfg.adaptive
-            && !cfg.inn
-            && ts.constraint.is_empty()
-            && ts.init.len() * 8 < ts.latch.len()
-            && ts.latch.len() < 4096
-        {
-            Some((3072, Retry::Basic))
-        } else {
-            None
-        };
+        let retry = cfg.retry_policy(&ts);
         let ots = ts.clone();
         if let Some(prop) = cfg.prop {
             if !cfg.local_proof {
@@ -653,15 +434,13 @@ impl IC3 {
             obligations: ProofObligationQueue::new(),
             frame,
             localabs,
-            simulated: None,
-            induction_depth: None,
-            strengthened: None,
-            reachable: None,
-            interleaved: None,
+            evidence: None,
             retry,
             down_at_extend: 0,
             clock_search,
-            clock_invariant: None,
+            paired_internal: false,
+            keep_repeated_cores: false,
+            tried_original_trace: false,
             cfg,
             wide_probe,
             auxiliary_var: Vec::new(),
@@ -702,104 +481,11 @@ impl Engine for IC3 {
             }
         }
         self.extend();
-        if self.queue_proof() || self.constant_clock_proof() {
-            return self.finish_with_result(McResult::UNSAT);
-        }
-        if self.clock_search == clock::Schedule::BeforeBlocking
-            && let Some(result) = self.try_clock()
-        {
-            return self.finish_with_result(result);
-        }
-        if let Some((depth, path)) = self.affine_trace() {
-            info!("IC3 verified a counterexample with affine segments at depth {depth}");
-            let result = McResult::SAT(depth);
-            self.set_result(0, result);
-            self.tracer.trace_sequence(&path);
-            self.finish_progress(result);
-            return self.finish_checking();
-        }
-        if let Some(proof) = self.product_proof() {
-            info!("IC3 proved a modular product invariant");
-            self.strengthened = Some(proof);
-            return self.finish_with_result(McResult::UNSAT);
-        }
-        if let Some(result) = self.guarded_induction() {
-            return self.finish_with_result(result);
-        }
-        let compact = self.cfg.adaptive && self.cfg.inn && compact_input_relation(&self.ots);
-        if let Some(trace) = self
-            .explicit_cex()
-            .or_else(|| self.cycle_cex())
-            .or_else(|| self.simulate_cex())
-            .or_else(|| self.search_initial_states())
-            .or_else(|| {
-                // Try every input symbolically before specializing words.
-                compact
-                    .then(|| guided::shallow(&self.ots, || self.is_interrupted()))
-                    .flatten()
-            })
-            .or_else(|| self.probe_words())
-            .or_else(|| self.probe_wide_inputs())
-            .or_else(|| {
-                if !compact && self.ots.rel.num_var() >= 8192 {
-                    self.probe_relational(6)
-                } else {
-                    None
-                }
-            })
-        {
-            let depth = trace.len() - 1;
-            info!("IC3 search found a concrete trace at depth {depth}");
-            self.simulated = Some(trace);
-            return self.finish_with_result(McResult::SAT(depth));
-        }
-        if self.cfg.adaptive
-            && let Some(closure) = interleave::prove(&self.ots, || self.is_interrupted())
-        {
-            self.interleaved = Some(closure);
-            return self.finish_with_result(McResult::UNSAT);
-        }
-        if self.cfg.adaptive
-            && !self.ts.latch.is_empty()
-            && (reachable::eligible(&self.ots) || reachable::compact(&self.ots))
-            && let Some(states) = self.reachable_states()
-        {
-            info!("IC3 found a closed set of {} states", states.len());
-            self.reachable = Some(states);
-            return self.finish_with_result(McResult::UNSAT);
-        }
-        // A few frames often settle small input-driven control loops.
-        // Delay the pairwise word range checks until that cheap search
-        // has had a chance. Very wide relations benefit immediately.
-        let defer_ranges = self.cfg.adaptive
-            && self.ots.init.len() == 2
-            && self.ots.constraint.is_empty()
-            && (compact || self.ots.input.len() > 8 * self.ots.latch.len())
-            && self.ots.input.len() <= 32 * self.ots.latch.len();
-        if let Some(proof) = self
-            .explicit_proof()
-            .or_else(|| self.word_partition_proof())
-            .or_else(|| self.cofactor_proof())
-            .or_else(|| self.ternary_proof())
-            .or_else(|| self.cut_proof())
-            .or_else(|| {
-                if defer_ranges {
-                    None
-                } else {
-                    self.bounds_proof()
-                }
-            })
-            .or_else(|| self.reset_proof())
-            .or_else(|| self.ring_proof())
-            .or_else(|| self.projected_proof())
-        {
-            info!("IC3 proved a strengthened invariant");
-            self.strengthened = Some(proof);
-            return self.finish_with_result(McResult::UNSAT);
+        let mut plan = SearchPlan::new(self);
+        if let Some(evidence) = plan.start(self) {
+            return self.finish_search(evidence);
         }
         self.render_progress();
-        let mut sampling = None;
-        let mut occupancy_pending = self.cfg.adaptive && !self.ots.constraint.is_empty();
         'frames: loop {
             let depth = self.level() + usize::from(self.predprop.is_some());
             if self.completed_depth.is_none_or(|d| depth > d) {
@@ -808,23 +494,14 @@ impl Engine for IC3 {
             let start = Instant::now();
             debug!("blocking phase begin");
             loop {
-                // Cheap properties often share a counter with hard ones.
-                // Let ordinary blocking finish them before building a second model.
-                if occupancy_pending && self.statistic.num_down >= 1024 {
-                    occupancy_pending = false;
-                    if let Some(proof) = self.occupancy_proof() {
-                        self.strengthened = Some(proof);
-                        return self.finish_with_result(McResult::UNSAT);
-                    }
+                if let Some(evidence) = plan.before_block(self) {
+                    return self.finish_search(evidence);
                 }
                 let terminal = match self.block(None) {
                     BlockResult::Restart => {
                         self.statistic.block.overall_time += start.elapsed();
-                        if let Some(depth) = self.retry_probe() {
-                            return self.finish_with_result(McResult::SAT(depth));
-                        }
-                        if let Some(result) = self.try_clock() {
-                            return self.finish_with_result(result);
+                        if let Some(evidence) = self.retry_probe().or_else(|| self.try_clock()) {
+                            return self.finish_search(evidence);
                         }
                         self.restart_concrete();
                         self.extend();
@@ -864,27 +541,8 @@ impl Engine for IC3 {
             if self.complete_depth(depth).is_some() {
                 return self.finish_checking();
             }
-            if let Some(trace) = self.probe_pipeline(depth) {
-                let end = trace.len() - 1;
-                info!("IC3 replayed a pipeline trace at depth {end}");
-                self.simulated = Some(trace);
-                return self.finish_with_result(McResult::SAT(end));
-            }
-            if defer_ranges
-                && depth == if compact { 8 } else { 5 }
-                && let Some(proof) = self.bounds_proof()
-            {
-                self.strengthened = Some(proof);
-                return self.finish_with_result(McResult::UNSAT);
-            }
-            if depth == 1 {
-                sampling = self.sample_schedule();
-            }
-            if self.sampled_induction(depth, &mut sampling).is_some() {
-                return self.finish_with_result(McResult::UNSAT);
-            }
-            if let Some(result) = self.try_induction(depth) {
-                return self.finish_with_result(result);
+            if let Some(evidence) = plan.after_depth(self, depth) {
+                return self.finish_search(evidence);
             }
             self.extend();
             self.render_progress();
@@ -922,88 +580,5 @@ impl Engine for IC3 {
             });
         info!("{statistic:#?}");
         info!("{:#?}", self.statistic);
-    }
-}
-
-impl IC3 {
-    pub fn proof(&mut self) -> BlProof {
-        if let Some(proof) = &self.strengthened {
-            return proof.clone();
-        }
-        if let Some(states) = &self.reachable {
-            return self.reachable_proof(states);
-        }
-        if let Some(closure) = &self.interleaved {
-            return closure.proof(&self.ots);
-        }
-        if let Some(cubes) = &self.clock_invariant {
-            return crate::kind::Kind::induction_proof(self.ots.clone(), 2, cubes.clone(), 0);
-        }
-        if let Some(k) = self.induction_depth {
-            return crate::kind::Kind::induction_proof(self.ots.clone(), k, LitVvec::new(), 0);
-        }
-        let mut proof = self.ots.clone();
-        if let Some(iv) = self.rst.init_var() {
-            let piv = proof.add_init_var();
-            self.rst.add_restore(iv, piv);
-        }
-        let mut invariants = self.inner_invariant();
-        for c in self.ts.constraint.clone() {
-            proof
-                .rel
-                .migrate(&self.ts.rel, c.var(), &mut self.rst.bvmap);
-            invariants.push(LitVec::from(!c));
-        }
-        let mut invariants: LitVvec = invariants
-            .iter()
-            .map(|l| LitVec::from_iter(l.iter().map(|l| self.rst.restore(*l))))
-            .collect();
-        invariants.extend(self.rst.eq_invariant());
-        let certifaiger_dnf: Vec<_> = invariants
-            .into_iter()
-            .map(|c| proof.rel.new_and(c))
-            .collect();
-        let invariants = proof.rel.new_or(certifaiger_dnf);
-        let bad = proof.rel.new_or(proof.bad);
-        proof.bad = LitVec::from(proof.rel.new_or([invariants, bad]));
-        BlProof {
-            proof,
-            prop: self.cfg.prop.unwrap_or(0),
-        }
-    }
-
-    pub fn cex(&mut self) -> BlCex {
-        if let Some(trace) = &self.simulated {
-            return trace.clone();
-        }
-        let mut res = if let Some(res) = self.localabs.cex() {
-            res
-        } else {
-            let mut res = BlCex::default();
-            let b = self.obligations.peak().unwrap();
-            assert!(b.frame == 0);
-            let mut b = Some(b);
-            while let Some(bad) = b {
-                res.state.push(bad.state.as_litvec().clone());
-                res.input.push(bad.input[0].clone());
-                for i in &bad.input[1..] {
-                    res.input.push(i.clone());
-                    res.state.push(LitVec::new());
-                }
-                b = bad.next.clone();
-            }
-            res
-        };
-        let iv = self.rst.init_var();
-        res = res.filter_map(|l| {
-            (iv != Some(l.var()))
-                .then(|| self.rst.try_restore(l))
-                .flatten()
-        });
-        for s in res.state.iter_mut() {
-            *s = self.rst.restore_eq_state(s);
-        }
-        res.exact_state(&self.ots, true);
-        res
     }
 }

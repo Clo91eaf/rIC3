@@ -182,6 +182,7 @@ mod tests {
     #[test]
     fn hidden_moves_are_free_and_visible_guards_survive() {
         let mut enc = Encoding {
+            input_order: vec![],
             control: (0..5).collect(),
             data: (5..133).collect(),
             forward: vec![vec![]; 133],

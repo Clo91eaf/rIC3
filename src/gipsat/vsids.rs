@@ -103,7 +103,7 @@ pub struct Activity {
     scores: VarMap<f64>,
     act_inc: f64,
     bucket_heap: BinaryHeap,
-    bucket_table: Gvec<u32>,
+    unranked: u32,
 }
 
 impl Index<Var> for Activity {
@@ -124,10 +124,10 @@ impl Activity {
 
     #[inline]
     fn bucket(&self, var: Var) -> u32 {
-        match self.bucket_heap.pos[var] {
-            OptionU32::NONE => self.bucket_table[self.bucket_table.len() - 1],
-            b => self.bucket_table[*b],
-        }
+        // A literal reserves one bit for polarity, so heap positions use at
+        // most 31 bits. NONE has width 32 and clamps to the unranked bucket.
+        let pos = *self.bucket_heap.pos[var];
+        (u32::BITS - pos.leading_zeros()).min(self.unranked)
     }
 
     #[inline]
@@ -136,10 +136,8 @@ impl Activity {
         if self.bucket_heap.pos[var].is_none() {
             // Insertion already sifts the new variable up to its final rank.
             self.bucket_heap.push(var, &self.scores);
-            let last = self.bucket_table.len() - 1;
-            let b = usize::BITS - last.leading_zeros();
-            *self.bucket_table.last_mut().unwrap() = b;
-            self.bucket_table.push(b + 1);
+            let last = self.bucket_heap.heap.len() - 1;
+            self.unranked = usize::BITS - last.leading_zeros() + 1;
         } else {
             self.bucket_heap.up(var, &self.scores);
         }
@@ -168,13 +166,11 @@ impl Activity {
 
 impl Default for Activity {
     fn default() -> Self {
-        let mut bucket_table = Gvec::new();
-        bucket_table.push(0);
         Self {
             act_inc: 1.0,
             scores: Default::default(),
             bucket_heap: Default::default(),
-            bucket_table,
+            unranked: 0,
         }
     }
 }
@@ -217,9 +213,9 @@ impl Vsids {
         if !self.enable_bucket {
             self.heap.up(var, &self.activity.scores);
         }
-        self.bucket.buckets.extend_to(
-            self.activity.bucket_table[self.activity.bucket_table.len() - 1] as usize + 1,
-        );
+        self.bucket
+            .buckets
+            .extend_to(self.activity.unranked as usize + 1);
     }
 
     #[inline]
@@ -312,7 +308,7 @@ impl DagCnfSolver {
     #[inline]
     pub fn decide(&mut self) -> bool {
         while let Some(decide) = self.vsids.pop() {
-            if self.value.v(decide.lit()).is_none() {
+            if self.domain.v(decide.lit()).is_none() {
                 let decide = if !self.cfg.phase_saving || self.phase_saving[decide].is_none() {
                     Lit::new(decide, self.rng.random_bool(0.5))
                 } else {
@@ -370,6 +366,26 @@ mod tests {
             if step % (count + 1) == count {
                 assert_eq!(vsids.pop(), None);
             }
+        }
+    }
+
+    #[test]
+    fn unranked_bucket_follows_the_last_occupied_rank() {
+        let mut vsids = Vsids::default();
+        let unseen = Var::new(4098);
+        vsids.extend_to(unseen);
+        assert_eq!(vsids.activity.bucket(unseen), 0);
+        for n in 1usize..=4097 {
+            let v = Var::new(n);
+            vsids.bump(v);
+            // Equal scores leave the new variable at the end of the heap.
+            let rank = n.next_power_of_two().ilog2();
+            assert_eq!(vsids.activity.bucket(v), rank);
+            assert_eq!(vsids.activity.bucket(unseen), rank + 1);
+            vsids.push(v);
+            vsids.push(unseen);
+            assert_eq!(vsids.pop(), Some(v));
+            assert_eq!(vsids.pop(), Some(unseen));
         }
     }
 

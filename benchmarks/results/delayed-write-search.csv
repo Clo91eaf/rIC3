@@ -1,0 +1,3 @@
+model,trial,cpu,timeout_s,result,wall_s
+yosyshq_appnote_123_veer-p7.aig,1,4,60,UNSAT,51.474305
+yosyshq_appnote_123_veer-p7.aig,2,4,60,UNSAT,50.381278

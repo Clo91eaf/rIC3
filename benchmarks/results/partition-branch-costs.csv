@@ -1,0 +1,9 @@
+restricted_target,sampled_row,excluded,visits,total_us,maximum_us
+false,false,false,69,1216200,43811
+false,false,true,380,1251012,41938
+false,true,false,43,11585519,1771025
+false,true,true,2246,22255989,568280
+true,false,false,5,74656,21122
+true,false,true,102,165038,21062
+true,true,false,47,15338166,1599012
+true,true,true,3885,21753716,1009849

@@ -1,4 +1,4 @@
-"""Reproduce queue regression cases from cv32e40x-p524 or p530 in ASCII AIGER.
+"""Reproduce queue regression cases from cv32e40x-p524, p530 or xepic_a12 in ASCII AIGER.
 
 Two cases permute primary inputs and latches independently. The other
 cases change a signal or add an error during reset release. The original
@@ -14,8 +14,9 @@ from pathlib import Path
 def variants(source):
     lines = source.read_text().splitlines()
     decoder = lines[0].split() == "aag 67761 487 6573 0 60701 1 18".split()
-    if not decoder and lines[0].split() != "aag 67770 488 6573 0 60709 1 18".split():
-        raise ValueError("expected the original cv32e40x-p524 or p530 AAG")
+    slots = lines[0].split() == "aag 13751 1022 1137 0 11592 1 71".split()
+    if not slots and not decoder and lines[0].split() != "aag 67770 488 6573 0 60709 1 18".split():
+        raise ValueError("expected the original cv32e40x-p524, p530 or xepic_a12 AAG")
     _, _, inputs, latches, _, gates, bad, constraints = lines[0].split()
     inputs, latches = int(inputs), int(latches)
     start = 1 + inputs
@@ -40,6 +41,20 @@ def variants(source):
             lhs, x, y = map(rename, map(int, lines[j].split()))
             out[j] = f"{lhs} {max(x, y)} {min(x, y)}"
         yield f"permuted-{seed}", out
+
+    if slots:
+        # Preserve the slot logic but break safety at reset, one step
+        # later, or when the guarded comparison first becomes active.
+        for label, old, new in [
+            ("reset-error", "3720 13125 1", "3720 13125"),
+            ("update-error", "3720 13125 1", "3720 13124 1"),
+            ("reversed-comparison", "13124 13123 10124", "13124 13122 10124"),
+            ("counter-error", "4178 26171", "4178 26170"),
+        ]:
+            out = lines.copy()
+            out[lines.index(old)] = new
+            yield label, out
+        return
 
     if decoder:
         # Keep the decoder intact but assert bad as reset is released.

@@ -41,7 +41,15 @@ impl IC3 {
             return self.add_lemma(po.frame - 1, po.state.as_litvec().clone(), false, Some(po));
         };
         let original_cube_size = mic.len();
-        mic = self.mic(po.frame, mic, &[], mic_type);
+        // The SAT core is already inductive. If this looks like another
+        // bit of a repeated condition, keep the core as proved. Never
+        // infer the value of an unchecked bit from its neighbors.
+        let keep_core = self.keep_repeated_cores
+            && po.frame >= 2
+            && self.frame[po.frame].repeats_bit_pattern(&mic);
+        if !keep_core {
+            mic = self.mic(po.frame, mic, &[], mic_type);
+        }
         let generalized_cube_size = mic.len();
         let (frame, mic) = self.push_lemma(po.frame, mic);
         if self.cfg.mab {
@@ -96,13 +104,8 @@ impl IC3 {
             }) {
                 return BlockResult::Restart;
             }
-            if let Some(depth) = self.probe_cex() {
-                return BlockResult::Failure(depth);
-            }
-            if self.clock_due()
-                && let Some(result) = self.try_clock()
-            {
-                match result {
+            if let Some(evidence) = self.probe_blocking() {
+                match self.accept(evidence) {
                     crate::McResult::UNSAT => return BlockResult::Proved,
                     crate::McResult::SAT(depth) => return BlockResult::Failure(depth),
                     crate::McResult::Unknown(_) => (),
@@ -124,7 +127,10 @@ impl IC3 {
                 if self.cfg.abs_cst || self.cfg.abs_trans {
                     self.add_obligation(po.clone());
                     match self.check_cex_by_bmc(po.depth) {
-                        Some(true) => return BlockResult::Failure(po.depth),
+                        Some(true) => {
+                            self.accept(super::Evidence::Bounded(po.depth));
+                            return BlockResult::Failure(po.depth);
+                        }
                         Some(false) => (),
                         None => return BlockResult::Restart,
                     }

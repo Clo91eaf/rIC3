@@ -1,0 +1,17 @@
+model,binary,cpu,result,wall_s,proof_sha256
+2024/sosylab/eca-rers2012/Problem15_label58.aig,focused,24,UNSAT,3.2053,74f022c49386f3c1dabb3aaccfb4fc3ee2fb71c17e82009632edf0e49a8b4e02
+2024/sosylab/eca-rers2012/Problem17_label44.aig,focused,25,UNSAT,13.21727,70777a707e1806af6d43c1f6a18537dde8a662ab77999da0d1a426d017b8ef9c
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,focused,26,UNSAT,6.1719,3e96b5ccba8a0812520d4df794bb7325f4557c6eb063ec5270f8aeead7073b4e
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,focused,27,UNSAT,8.831,dc8b8257b243c3b03238ee3d5e9496671bafbb570fd004333e8369f2a6227fb6
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label58.aig,focused,28,UNSAT,3.10514,763fd3c6e3a5b18c4352b40fac0afc6c7aa5411a077d81b77fbab4622cc796fe
+2024/hkust/refinement_checking/bv/ILA_Flute_BGEU_problem.aig,focused,,TIMEOUT,60,
+2024/hkust/refinement_checking/bv/ILA_Flute_BLT_problem.aig,focused,,TIMEOUT,60,
+2024/hkust/refinement_checking/bv/ILA_Flute_SRAI_problem.aig,focused,,TIMEOUT,60,
+2024/hkust/refinement_checking/bv/ILA_Ridecore_JAL_problem.aig,focused,,TIMEOUT,60,
+2024/sosylab/float-benchs/sqrt_Newton_pseudoconstant.aig,focused,,TIMEOUT,60,
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p114.aig,focused,,TIMEOUT,60,
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,focused,,TIMEOUT,60,
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p228.aig,focused,,TIMEOUT,60,
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,focused,,TIMEOUT,60,
+2024/yosyshq/appnote_123/veer/yosyshq_appnote_123_veer-p7.aig,focused,,TIMEOUT,60,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,focused,,TIMEOUT,60,

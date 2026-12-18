@@ -1,0 +1,7 @@
+proof,trial,mode,cpu,exit,wall_s
+proof,0,batch,8,0,19.839612
+proof,0,local,10,0,5.194475
+proof,1,batch,10,0,19.945204
+proof,1,local,8,0,5.165244
+wrong,2,batch,8,1,21.583429
+wrong,2,local,10,1,23.151445

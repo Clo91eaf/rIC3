@@ -1,0 +1,13 @@
+model,trial,variant,cpu,seconds,route,depth,sha256
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,0,sparse,24,7.30347770100343,lookahead replayed a wide circuit,25,e3696bdc9063fc5635d6f7afd07339a079ef3c07305076cf1970b12e6b555a42
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,0,clock,25,4.678817435982637,replayed paired IC3 obligations,25,223b9317ff6e9e4c382bac2d126c84cef63b5995296ef3fc8aa5ae202a234fe7
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,1,sparse,25,7.271523892006371,lookahead replayed a wide circuit,25,e3696bdc9063fc5635d6f7afd07339a079ef3c07305076cf1970b12e6b555a42
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,1,clock,24,4.714181069022743,replayed paired IC3 obligations,25,223b9317ff6e9e4c382bac2d126c84cef63b5995296ef3fc8aa5ae202a234fe7
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,2,sparse,24,7.286844096990535,lookahead replayed a wide circuit,25,e3696bdc9063fc5635d6f7afd07339a079ef3c07305076cf1970b12e6b555a42
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,2,clock,25,4.675997304992052,replayed paired IC3 obligations,25,223b9317ff6e9e4c382bac2d126c84cef63b5995296ef3fc8aa5ae202a234fe7
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,3,sparse,25,7.2078946890251245,lookahead replayed a wide circuit,25,e3696bdc9063fc5635d6f7afd07339a079ef3c07305076cf1970b12e6b555a42
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,3,clock,24,4.663770732993726,replayed paired IC3 obligations,25,223b9317ff6e9e4c382bac2d126c84cef63b5995296ef3fc8aa5ae202a234fe7
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,4,sparse,24,7.215111632016487,lookahead replayed a wide circuit,25,e3696bdc9063fc5635d6f7afd07339a079ef3c07305076cf1970b12e6b555a42
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,4,clock,25,4.647207641013665,replayed paired IC3 obligations,25,223b9317ff6e9e4c382bac2d126c84cef63b5995296ef3fc8aa5ae202a234fe7
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,5,sparse,25,7.258168589993147,lookahead replayed a wide circuit,25,e3696bdc9063fc5635d6f7afd07339a079ef3c07305076cf1970b12e6b555a42
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p767.aig,5,clock,24,4.665973033988848,replayed paired IC3 obligations,25,223b9317ff6e9e4c382bac2d126c84cef63b5995296ef3fc8aa5ae202a234fe7

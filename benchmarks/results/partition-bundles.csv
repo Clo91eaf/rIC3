@@ -1,0 +1,17 @@
+model,width,status,completed_queries,completed_targets,cases,predecessors,elapsed_s
+2024/sosylab/eca-rers2012/Problem13_label56.aig,1,timeout,29,29,720,46,60.086
+2024/sosylab/eca-rers2012/Problem13_label56.aig,5,timeout,5,17,557,34,60.078
+2024/sosylab/eca-rers2012/Problem13_label59.aig,1,stopped,14,14,440,43,36.904
+2024/sosylab/eca-rers2012/Problem13_label59.aig,5,stopped,4,12,302,41,46.123
+2024/sosylab/eca-rers2012/Problem15_label58.aig,1,closed,2,2,21,1,4.626
+2024/sosylab/eca-rers2012/Problem15_label58.aig,5,closed,2,2,21,1,4.223
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,closed,11,11,287,10,20.912
+2024/sosylab/eca-rers2012/Problem17_label44.aig,5,closed,5,11,279,10,35.696
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,1,closed,6,6,145,5,8.684
+2025/sosylab/safety-func/eca-rers2012/Problem15_label35.aig,5,closed,5,6,142,5,11.388
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,1,closed,12,12,324,11,12.496
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,5,stopped,3,7,109,10,15.099
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label58.aig,1,closed,2,2,28,1,4.173
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label58.aig,5,closed,2,2,28,1,4.172
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,1,stopped,2,2,134,6,12.044
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,5,stopped,2,2,134,6,18.809

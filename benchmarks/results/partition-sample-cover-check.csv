@@ -1,0 +1,17 @@
+obligation,method,dimacs_units,result,wall_s
+Base,kissat,,UNSAT,1.972
+Closure,kissat,,UNSAT,6.008
+Decrease,kissat,,UNSAT,5.781
+Liveness,kissat,,UNSAT,5.141
+Reset,kissat,,UNSAT,1.974
+Safety,kissat,,UNSAT,1.975
+Stable,kissat,,UNSAT,10.021
+Transition,check_transition,,UNSAT,9.488
+Inductive,kissat,-31 -32 -33,UNSAT,12.012
+Inductive,kissat,31 -32 -33,UNSAT,447.446
+Inductive,kissat,-31 32 -33,UNSAT,419.832
+Inductive,kissat,31 32 -33,UNSAT,498.196
+Inductive,kissat,-31 -32 33,UNSAT,10.856
+Inductive,kissat,31 -32 33,UNSAT,340.547
+Inductive,kissat,-31 32 33,UNSAT,357.837
+Inductive,kissat,31 32 33,UNSAT,12.409

@@ -18,7 +18,7 @@ use giputils::bitvec::BitVec;
 use giputils::gvec::Gvec;
 use giputils::ptr::Gptr;
 use logicrs::satif::Satif;
-use logicrs::{DagCnf, Lbool, VarAssign, VarRange};
+use logicrs::{DagCnf, Lbool, VarRange};
 use logicrs::{Lit, LitSet, LitVec, Var, VarMap};
 use propagate::Watchers;
 use rand::RngExt;
@@ -30,15 +30,21 @@ use std::time::Instant;
 pub use ts::*;
 use vsids::Vsids;
 
+// Both fields are written for each implication. Keep them in one slot
+// so propagation writes them to adjacent addresses with the same index.
+#[derive(Clone, Copy, Default)]
+struct Assignment {
+    reason: CRef,
+    level: u32,
+}
+
 #[derive(Clone)]
 pub struct DagCnfSolver {
     cdb: ClauseDB,
     watchers: Watchers,
-    value: VarAssign,
     trail: Gvec<Lit>,
     pos_in_trail: Vec<u32>,
-    level: VarMap<u32>,
-    reason: VarMap<CRef>,
+    assignment: VarMap<Assignment>,
     propagated: u32,
     vsids: Vsids,
     phase_saving: VarMap<Lbool>,
@@ -82,11 +88,9 @@ impl DagCnfSolver {
             dc: Gptr::new(dc),
             cdb: Default::default(),
             watchers: Default::default(),
-            value: VarAssign::new_with(constrain_act),
             trail: Default::default(),
             pos_in_trail: Default::default(),
-            level: VarMap::new_with(constrain_act),
-            reason: VarMap::new_with(constrain_act),
+            assignment: VarMap::new_with(constrain_act),
             propagated: Default::default(),
             vsids: Default::default(),
             phase_saving: Default::default(),
@@ -126,7 +130,7 @@ impl DagCnfSolver {
         assert!(self.highest_level() == 0);
         let mut clause = logicrs::LitVec::from(clause);
         clause.sort();
-        let clause = clause.ordered_simp(&self.value)?;
+        let clause = clause.ordered_simp_by(|l| self.domain.v(l))?;
         if clause.is_empty() {
             self.trivial_unsat = true;
             return None;
@@ -141,7 +145,7 @@ impl DagCnfSolver {
             }
             if clause.len() == 1 {
                 assert!(clause[0].var() != self.constrain_act);
-                match self.value.v(clause[0]) {
+                match self.domain.v(clause[0]) {
                     Lbool::TRUE | Lbool::FALSE => todo!(),
                     _ => {
                         self.assign(clause[0], CREF_NONE);
@@ -177,16 +181,17 @@ impl DagCnfSolver {
         constraint: Vec<LitVec>,
         bucket: bool,
     ) -> bool {
-        self.backtrack(0, self.temporary_domain);
+        // Consecutive queries in a temporary domain share one queue.
+        // There is nothing to reinsert until it has been populated.
+        self.backtrack(0, self.temporary_domain && self.prepared_vsids);
         self.clean_temporary();
-        self.prepared_vsids = false;
 
         for mut c in constraint {
             c.push(!self.constrain_act.lit());
             // Temporary clauses are already owned and are attached only for
             // this round. Simplify in place before installing their watches.
             c.sort();
-            if let Some(c) = c.ordered_simp(&self.value) {
+            if let Some(c) = c.ordered_simp_by(|l| self.domain.v(l)) {
                 assert!(!c.is_empty());
                 if c.len() == 1 {
                     return false;
@@ -196,7 +201,8 @@ impl DagCnfSolver {
         }
 
         if !self.temporary_domain {
-            self.domain.enable_local(domain, &self.dc, &self.value);
+            self.prepared_vsids = false;
+            self.domain.enable_local(domain, &self.dc);
             assert!(!self.domain.has(self.constrain_act));
             self.domain.insert(self.constrain_act);
             if bucket {
@@ -285,10 +291,10 @@ impl DagCnfSolver {
         assump: impl Iterator<Item = &'a Lit>,
     ) {
         self.reset();
-        self.domain.enable_local(domain, &self.dc, &self.value);
+        self.domain.enable_local(domain, &self.dc);
         self.new_level();
         for a in assump {
-            if let Lbool::FALSE = self.value.v(*a) {
+            if let Lbool::FALSE = self.domain.v(*a) {
                 panic!();
             }
             self.assign(*a, CREF_NONE);
@@ -300,7 +306,7 @@ impl DagCnfSolver {
     #[allow(unused)]
     pub fn assert_value(&mut self, lit: Lit) -> Option<bool> {
         self.reset();
-        self.value.v(lit).into()
+        self.domain.v(lit).into()
     }
 
     #[inline]
@@ -353,9 +359,7 @@ impl Satif for DagCnfSolver {
         self.reset();
         let v = self.constrain_act;
         let var = Var::new(self.num_var() + 1);
-        self.value.extend_to(var);
-        self.level.extend_to(var);
-        self.reason.extend_to(var);
+        self.assignment.extend_to(var);
         self.watchers.extend_to(var);
         self.vsids.extend_to(var);
         self.phase_saving.extend_to(var);
@@ -393,7 +397,7 @@ impl Satif for DagCnfSolver {
 
     #[inline]
     fn sat_value(&self, lit: Lit) -> Option<bool> {
-        match self.value.v(lit) {
+        match self.domain.v(lit) {
             Lbool::TRUE => Some(true),
             Lbool::FALSE => Some(false),
             _ => None,

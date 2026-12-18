@@ -15,6 +15,7 @@ struct Prediction {
     any: Lit,
     data: Vec<(Var, Lit)>,
     error: Lit,
+    mismatches: Vec<LitVec>,
 }
 
 // A property monitoring two address streams compares two
@@ -213,6 +214,8 @@ impl Layout {
         }
         let mut errors = vec![];
         let mut data = vec![];
+        let valid = read(w, self.valid.lit());
+        let mut mismatches = vec![];
         if let Observation::Ranked(r) = &self.observation {
             // A live slot stores the address shifted right by one.
             // Its distance from the back counts only older live slots.
@@ -232,6 +235,11 @@ impl Layout {
                         diffs.push(w.rel.new_xor(word[j + 1], bit));
                     }
                 }
+                // Check low bits first so the SAT solver can reuse facts
+                // about carries when it moves up the same word.
+                if matches!(view, View::Original) {
+                    mismatches.extend(diffs.iter().map(|&d| LitVec::from([pending[i], d, valid])));
+                }
                 let mismatch = w.rel.new_or(diffs);
                 errors.push(w.rel.new_and([pending[i], mismatch]));
             }
@@ -247,15 +255,18 @@ impl Layout {
             let bit = read(w, v.lit());
             diffs.push(w.rel.new_xor(x, bit));
         }
+        if matches!(view, View::Original) {
+            mismatches.extend(diffs.iter().map(|&d| LitVec::from([d, valid])));
+        }
         errors.push(w.rel.new_or(diffs));
         let different = w.rel.new_or(errors);
-        let valid = read(w, self.valid.lit());
         let error = w.rel.new_and([valid, different]);
         Prediction {
             front,
             any,
             data,
             error,
+            mismatches,
         }
     }
     // The alignment bits also feed control logic while the monitor
@@ -312,8 +323,8 @@ impl Layout {
         stop: &impl Fn() -> bool,
     ) -> Option<BlProof> {
         let mut proof = ts.clone();
-        let diff = self.prediction(&mut proof, View::Original).error;
-        let mut errors = vec![diff, ts.bad[0]];
+        let pred = self.prediction(&mut proof, View::Original);
+        let mut errors = vec![pred.error, ts.bad[0]];
         for c in cubes {
             let mut terms = vec![];
             for &x in c.iter() {
@@ -328,7 +339,7 @@ impl Layout {
             errors.push(proof.rel.new_and(terms));
         }
         let bad = proof.rel.new_or(errors);
-        check_invariant(proof, bad, stop)
+        check_invariant(proof, bad, &pred.mismatches, stop)
     }
 }
 
@@ -495,6 +506,39 @@ mod tests {
         ts.next.insert(high, high.lit());
         ts.bad[0] = layout.valid.lit();
         assert!(!prove(&ts));
+    }
+
+    #[test]
+    fn matching_addresses_do_not_excuse_a_broken_state_clause() {
+        let (mut ts, layout) = circuit();
+        let flag = ts.new_var();
+        ts.add_latch(flag, Some(Lit::FALSE), Lit::TRUE);
+        let (_, err) = layout.project(&ts).unwrap();
+        // All address bits stay correct, but the proposed clause !flag
+        // is only true initially. The unrestricted step must catch it.
+        assert!(layout.lift(&ts, err, vec![], &|| false).is_some());
+        let cubes = vec![LitVec::from(flag.lit())];
+        assert!(layout.lift(&ts, err, cubes, &|| false).is_none());
+    }
+
+    #[test]
+    fn an_inactive_slot_can_store_any_address() {
+        let (mut ts, mut layout) = circuit();
+        let mut reg = || {
+            let v = ts.new_var();
+            ts.add_latch(v, Some(Lit::FALSE), v.lit());
+            v
+        };
+        let data: Vec<Vec<_>> = (0..2).map(|_| (0..11).map(|_| reg()).collect()).collect();
+        let before = (0..2).map(|_| (0..2).map(|_| reg()).collect()).collect();
+        ts.next.insert(data[0][10], Lit::TRUE);
+        layout.observation = Observation::Ranked(Ranked { data, before });
+        let (_, err) = layout.project(&ts).unwrap();
+        // Ensure the first slot stays inactive for every predecessor,
+        // including states other than reset.
+        let active = layout.slots[0][0];
+        ts.constraint.push(!active);
+        assert!(layout.lift(&ts, err, vec![], &|| false).is_some());
     }
 
     #[test]

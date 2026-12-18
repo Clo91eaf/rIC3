@@ -1,0 +1,5 @@
+model,cpu,variant,internal_limit_s,wall_s,range_targets,range_cases,result,sha256
+Problem17_label22.aig,24,fixed,250,108.956488,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+Problem17_label22.aig,26,prev,250,111.333605,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+Problem17_label22.aig,28,prev,250,110.562126,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+Problem17_label22.aig,30,fixed,250,110.829366,143,6777,UNSAT,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3

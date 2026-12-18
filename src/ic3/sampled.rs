@@ -186,13 +186,42 @@ impl Window {
         stages: &[Vec<Lit>],
         stop: &impl Fn() -> bool,
     ) -> Option<()> {
+        if stop() {
+            return None;
+        }
         let ts = &self.ts;
+        // Eliminate internal gates once, before copying the frame into every
+        // history slot. Preserve all frame interfaces plus the derived sample
+        // condition. The certificate still uses the original definitions.
+        let reduced;
+        let rel = if stages.is_empty() {
+            &ts.rel
+        } else {
+            reduced = ts.simplified_relation([self.sample]);
+            &reduced
+        };
         solver.new_var_to(Var::new(ts.rel.num_var() * (self.depth + 1)));
         solver.add_clause(&[Lit::TRUE]);
+        // Share a single guard across all consequences of a final phase.
+        // A matching phase forces its guard. All guards may be false for
+        // phases outside the split, which the final query must still cover.
+        let mut guards = Vec::with_capacity(stages.len());
+        let mut clause = Vec::new();
+        for stage in stages {
+            let guard = solver.new_var().lit();
+            guards.push(guard);
+            clause.clear();
+            clause.extend(
+                stage[..self.phase.len()]
+                    .iter()
+                    .map(|&l| !self.at(l, self.depth)),
+            );
+            clause.push(guard);
+            solver.add_clause(&clause);
+        }
         // Build from the bad output backwards, exposing the mandatory
         // suffix before optional samples and their initial conditions.
         let mut younger = Lit::TRUE;
-        let mut clause = Vec::new();
         for k in (0..=self.depth).rev() {
             if stop() {
                 return None;
@@ -210,7 +239,7 @@ impl Window {
             for l in ts.constraint() {
                 solver.add_clause(&[!on, at(l)]);
             }
-            for c in ts.trans() {
+            for c in rel.clause() {
                 clause.clear();
                 clause.extend(c.iter().copied().map(at));
                 solver.add_clause(&clause);
@@ -233,17 +262,10 @@ impl Window {
             // implies at least x active samples. The verified predecessor
             // rule fixes the phase and forced inputs at each of those steps.
             let distance = self.depth - k;
-            for x in distance..stages.len() {
-                clause.clear();
-                clause.extend(
-                    stages[x][..self.phase.len()]
-                        .iter()
-                        .map(|&l| !self.at(l, self.depth)),
-                );
-                for v in std::iter::once(on).chain(stages[x - distance].iter().copied().map(at)) {
-                    clause.push(v);
-                    solver.add_clause(&clause);
-                    clause.pop();
+            for (&guard, stage) in guards.iter().skip(distance).zip(stages) {
+                solver.add_clause(&[!guard, on]);
+                for &l in stage {
+                    solver.add_clause(&[!guard, at(l)]);
                 }
             }
         }
@@ -338,10 +360,10 @@ impl IC3 {
     }
 
     pub(super) fn sampled_induction(
-        &mut self,
+        &self,
         depth: usize,
         pending: &mut Option<Schedule>,
-    ) -> Option<()> {
+    ) -> Option<BlProof> {
         if !pending.as_ref()?.due(depth, self.statistic.num_mic) {
             return None;
         }
@@ -354,8 +376,7 @@ impl IC3 {
             w.depth,
             w.keep.len()
         );
-        self.strengthened = Some(w.proof());
-        Some(())
+        Some(w.proof())
     }
 }
 
@@ -439,6 +460,46 @@ mod tests {
         w.phase.reverse();
         w.ts.add_init(lo, Lit::TRUE);
         assert!(w.stages(&|| false).is_none());
+    }
+
+    #[test]
+    fn split_preserves_derived_sample_and_the_unsplit_history() {
+        let mut ts = Transys::new();
+        let a = ts.new_var();
+        let b = ts.new_var();
+        ts.add_input(a);
+        ts.add_input(b);
+        ts.constraint.push(!b.lit());
+        let sample = ts.rel.new_xor(a.lit(), b.lit());
+        let phase = ts.new_var();
+        let stale = ts.new_var();
+        let toggle = ts.rel.new_xor(phase.lit(), sample);
+        let hold = ts.rel.new_and([stale.lit(), !sample]);
+        ts.add_latch(phase, Some(Lit::FALSE), toggle);
+        ts.add_latch(stale, Some(Lit::FALSE), hold);
+        ts.bad.push(Lit::FALSE);
+        let mut w = Window {
+            ts,
+            keep: vec![phase, stale],
+            phase: vec![phase.lit()],
+            controls: vec![a.lit(), b.lit()],
+            sample,
+            depth: 2,
+        };
+        let stop = || false;
+        let stages = w.stages(&stop).unwrap();
+        assert_eq!(stages[0], [!phase.lit(), a.lit(), !b.lit()]);
+        // Even from an arbitrary state, a sampled step clears stale.
+        // Without the sample definition a stuttering history could retain it.
+        for p in [false, true] {
+            for data in [false, true] {
+                w.ts.bad[0] =
+                    w.ts.rel
+                        .new_and([phase.lit().not_if(!p), stale.lit().not_if(!data)]);
+                assert_eq!(w.check_history(None, &stop), Some(data));
+                assert_eq!(w.check_history(Some(&stages), &stop), Some(data));
+            }
+        }
     }
 
     #[test]

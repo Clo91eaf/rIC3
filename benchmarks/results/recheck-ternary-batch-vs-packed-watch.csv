@@ -1,0 +1,9 @@
+model,trial,binary,cpu,result,wall_s
+2024/sosylab/combinations/pc_sfifo_3.cil+token_ring.10.cil-1.aig,0,packed-watch,18,SAT,0.5177265430102125
+2024/sosylab/combinations/pc_sfifo_3.cil+token_ring.10.cil-1.aig,0,ternary-batch,19,SAT,0.9362390189780854
+2024/sosylab/combinations/pc_sfifo_3.cil+token_ring.10.cil-1.aig,1,packed-watch,19,SAT,0.7132191590208095
+2024/sosylab/combinations/pc_sfifo_3.cil+token_ring.10.cil-1.aig,1,ternary-batch,18,SAT,0.5458657889976166
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p129.aig,0,packed-watch,16,UNSAT,1.3110797209956218
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p129.aig,0,ternary-batch,17,UNSAT,1.7237751850043423
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p129.aig,1,packed-watch,17,UNSAT,1.5163768590136897
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p129.aig,1,ternary-batch,16,UNSAT,1.288401134981541

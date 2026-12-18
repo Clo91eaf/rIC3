@@ -1,0 +1,13 @@
+model,retain_shared,probe_first,width_limit,retained,literal_inputs,first_k,first_sat,last_sat,earlier_sat,gate_slots,simulated_depth
+2024/hkust/refinement_checking/bv/ILA_Flute_BGEU_problem.aig,0,0,4096,2249,6929,,,UNSAT,UNSAT,3464790,
+2024/hkust/refinement_checking/bv/ILA_Flute_BGEU_problem.aig,0,1,4096,2249,6929,16,UNSAT,UNSAT,UNSAT,3464790,
+2024/hkust/refinement_checking/bv/ILA_Flute_BGEU_problem.aig,1,0,4096,2318,6998,,,SAT,,3470385,532
+2024/hkust/refinement_checking/bv/ILA_Flute_BGEU_problem.aig,1,1,4096,2318,6998,16,SAT,,,579108,529
+2024/hkust/refinement_checking/bv/ILA_Flute_BLT_problem.aig,0,0,4096,2249,6929,,,UNSAT,UNSAT,3462601,
+2024/hkust/refinement_checking/bv/ILA_Flute_BLT_problem.aig,0,1,4096,2249,6929,16,UNSAT,UNSAT,UNSAT,3462601,
+2024/hkust/refinement_checking/bv/ILA_Flute_BLT_problem.aig,1,0,4096,2318,6998,,,SAT,,3468195,532
+2024/hkust/refinement_checking/bv/ILA_Flute_BLT_problem.aig,1,1,4096,2318,6998,16,SAT,,,577569,529
+2024/hkust/refinement_checking/bv/ILA_Flute_SRAI_problem.aig,0,0,4096,233,45233,,,UNSAT,UNSAT,3326666,
+2024/hkust/refinement_checking/bv/ILA_Flute_SRAI_problem.aig,0,1,4096,233,45233,16,UNSAT,UNSAT,UNSAT,3326666,
+2024/hkust/refinement_checking/bv/ILA_Flute_SRAI_problem.aig,1,0,4096,2318,47318,,,SAT,,3628202,532
+2024/hkust/refinement_checking/bv/ILA_Flute_SRAI_problem.aig,1,1,4096,2318,47318,16,SAT,,,720528,529

@@ -1,0 +1,8 @@
+model,learned,unique_obligations,n_wide,reprocessed,median_state,median_core,median_learned,total_learned,identical,strict_superset
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p114.aig,3187,1558,3141,1629,218,13,9,39888,22,818
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,3266,1721,3218,1545,421.0,10.0,7.0,31867,18,777
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,2874,1521,2819,1353,526.0,11.0,8.0,30089,13,583
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p228.aig,3429,1750,3373,1679,358,11,9,39787,33,989
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,746,388,734,358,371.0,6.0,4.0,3582,102,126
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,1136,488,887,648,123.0,8.0,5.0,6669,102,187
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,3287,1805,3266,1482,319,15,13,52546,984,133

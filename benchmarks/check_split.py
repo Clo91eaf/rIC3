@@ -44,22 +44,31 @@ def phase_hints(proof):
     return controls[:len(controls) // 2] if len(controls) <= 96 else []
 
 
-def phase_cases(dimacs, hints):
+def phase_cases(dimacs, hints, *, exhaustive=False):
     header, body = dimacs.split(b"p cnf ", 1)
     sizes, clauses = body.split(b"\n", 1)
     variables, count = map(int, sizes.split())
+    wanted = set(hints)
     mapping = {}
     for line in header.splitlines():
         parts = line.split()
         if len(parts) == 4 and parts[0] == b"c" and parts[2] == b"->":
-            mapping[int(parts[1])] = int(parts[3])
+            key = int(parts[1])
+            if key in wanted:
+                mapping[key] = int(parts[3])
     indices = [mapping[x] for x in hints if 1 <= mapping.get(x, 0) <= variables]
-    if not indices:
+    if exhaustive:
+        if not 1 <= len(set(indices)) == len(hints) <= 6:
+            raise ValueError("expected one to six distinct mapped AIG literals")
+        units_list = [[x if mask & (1 << k) else -x for k, x in enumerate(indices)]
+                      for mask in range(1 << len(indices))]
+    elif not indices:
         yield None, dimacs
         return
-    # Every assignment either has a set bit or all bits clear. No
-    # assumption about exclusivity or reachability is needed.
-    for units in [[i] for i in indices] + [[-i for i in indices]]:
+    else:
+        # Every assignment either has a set bit or all bits clear.
+        units_list = [[i] for i in indices] + [[-i for i in indices]]
+    for units in units_list:
         prefix = f"p cnf {variables} {count + len(units)}\n".encode()
         prefix += b"".join(f"{i} 0\n".encode() for i in units)
         yield units, prefix + clauses
@@ -138,13 +147,17 @@ def check(tools, model, proof, work):
         if path.stem == "Inductive" and os.environ.get("CHECK_PRODUCTS") == "1":
             import check_product
             circuit = check_product.strengthen(tools, path)
-        cnf = subprocess.check_output([tools / "aigtocnf", "-m", "--no-pg", circuit])
+        bits = os.environ.get("SPLIT_BITS") if path.stem == "Inductive" else None
+        encoding = ["-m"] if bits is not None else ["-m", "--no-pg"]
+        cnf = subprocess.check_output([tools / "aigtocnf", *encoding, circuit])
         split = hint if path.stem in {"Inductive", "Transition"} else None
         trials = cases(cnf, split)
-        if path.stem == "Inductive" and os.environ.get("SPLIT_PHASES") == "1":
+        if bits is not None:
+            trials = phase_cases(cnf, list(map(int, bits.split(","))), exhaustive=True)
+        elif path.stem == "Inductive" and os.environ.get("SPLIT_PHASES") == "1":
             trials = phase_cases(cnf, phase_hints(proof))
         use_factors = None
-        if path.stem == "Inductive" and hints:
+        if path.stem == "Inductive" and hints and bits is None:
             import gzip
             import json
             import check_factors
@@ -166,7 +179,8 @@ def check(tools, model, proof, work):
                 check_factors.check(path, signal, hints)
                 print("Verified factored case", unit, flush=True)
                 continue
-            result = subprocess.run([tools / "kissat", "-q", trial])
+            options = ["--quiet", "--unsat"] if bits is not None else ["-q"]
+            result = subprocess.run([tools / "kissat", *options, trial])
             if result.returncode != 20:
                 return 1
     print("All nine Certifaiger obligations verified")

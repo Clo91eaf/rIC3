@@ -102,39 +102,54 @@ impl<'a> Simulation<'a> {
         reset.filter(|(_, _, s)| best >= 2 && best < s.len() && s.len() - best <= 128)
     }
 
-    // Estimate which data bits affect bad in the next few cycles with
-    // reset inactive. The horizon has no bearing on proof depth. Every
-    // forgotten bit ranges over both values during closure checking.
-    fn relevant(&mut self, state: &[i8], reset: &(Var, i8, Cube)) -> u128 {
+    // Start with the reset-controlled bits known in this cube. Retain
+    // exactly those that survive repeated weakening with reset inactive.
+    // E.g. a latched completion flag may stay set while a counter runs on.
+    fn relevant(&mut self, state: &[i8], reset: &(Var, i8, Cube)) -> Vec<bool> {
+        let ts = self.ts;
         self.values[usize::from(reset.0)] = -reset.1;
-        let mut data = 0;
-        for (i, v) in self.ts.latch().enumerate() {
-            let k = usize::from(v);
-            if reset.2[i] == 0 {
-                self.values[k] = 0;
-                self.deps[k] = 1 << data;
-                data += 1;
-            } else {
-                self.values[k] = state[i];
-                self.deps[k] = 0;
-            }
+        for (i, v) in ts.latch().enumerate() {
+            self.values[usize::from(v)] = if reset.2[i] == 0 { 0 } else { state[i] };
         }
-        let mut needed = 0;
-        for _ in 0..6 {
+        loop {
             self.eval();
-            needed |= self.deps[usize::from(self.ts.bad[0].var())];
-            let next = self.next();
-            let deps: Vec<_> = self
-                .ts
-                .latch()
-                .map(|v| self.deps[usize::from(self.ts.next(v.lit()).var())])
-                .collect();
-            for (i, v) in self.ts.latch().enumerate() {
-                self.values[usize::from(v)] = next[i];
-                self.deps[usize::from(v)] = deps[i];
+            let mut changed = false;
+            for v in ts.latch() {
+                let old = self.values[usize::from(v)];
+                if old != 0 && old != self.value(ts.next(v.lit())) {
+                    self.values[usize::from(v)] = 0;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
             }
         }
-        needed
+        // Trace bad through the residual logic, crossing a register by
+        // following its driver. Keep the stable bits used to cut this cone.
+        // This is only a projection hint. The main search checks each wider
+        // cube under all inputs, including an arbitrary return to reset.
+        let mut seen = vec![false; ts.rel.num_var()];
+        let mut todo = vec![ts.bad[0].var()];
+        while let Some(v) = todo.pop() {
+            let i = usize::from(v);
+            if seen[i] || self.values[i] != 0 {
+                continue;
+            }
+            seen[i] = true;
+            if ts.is_latch(v) {
+                todo.push(ts.next(v.lit()).var());
+            }
+            for c in &ts.rel[v] {
+                let (_, args) = c.as_slice().split_last().unwrap();
+                if !args.iter().any(|&l| self.value(l) > 0) {
+                    todo.extend(args.iter().map(|l| l.var()));
+                }
+            }
+        }
+        ts.latch()
+            .map(|v| seen[usize::from(v)] || self.value(v.lit()) != 0)
+            .collect()
     }
 }
 
@@ -164,15 +179,13 @@ fn cover(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<Vec<Cube>> {
         }
         head += 1;
         let start = steps;
-        let before = states.len();
         let mut todo = vec![(0u128, 0u128)];
         while let Some((fixed, bits)) = todo.pop() {
             steps += 1;
-            // Many distinct input assignments can lead to the same
-            // projected state. Cut off a wide split only if it discovers
-            // few successors. A productive split may still close quickly.
+            // A single deep input tree can exhaust the whole cover budget
+            // before any of its successors have been checked for closure.
             if steps > MAX_STEPS
-                || (steps - start > 512 && fixed.count_ones() > 16 && states.len() - before < 16)
+                || (steps - start > 512 && fixed.count_ones() > 16)
                 || interrupted()
             {
                 return None;
@@ -205,15 +218,12 @@ fn cover(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<Vec<Cube>> {
             if cache.len() > 128 {
                 return None;
             }
-            let mut live = *cache
+            let live = cache
                 .entry(key)
                 .or_insert_with(|| lookahead.relevant(&next, &reset));
-            for (x, &c) in next.iter_mut().zip(&reset.2) {
-                if c == 0 {
-                    if live & 1 == 0 {
-                        *x = 0;
-                    }
-                    live >>= 1;
+            for (i, x) in next.iter_mut().enumerate() {
+                if !live[i] {
+                    *x = 0;
                 }
             }
             if sim.value(bad) < 0
@@ -224,7 +234,10 @@ fn cover(ts: &Transys, interrupted: impl Fn() -> bool) -> Option<Vec<Cube>> {
             }
             let mut mask = sim.deps[usize::from(bad.var())];
             let mut shared = 0;
-            for v in ts.latch() {
+            for (i, v) in ts.latch().enumerate() {
+                if !live[i] {
+                    continue;
+                }
                 let d = sim.deps[usize::from(ts.next(v.lit()).var())];
                 shared |= mask & d;
                 mask |= d;
@@ -294,6 +307,7 @@ impl IC3 {
             return None;
         }
         let mut states = cover(ts, || self.is_interrupted())?;
+        log::info!("IC3 proved a ternary cover of {} cubes", states.len());
         let mut proof = ts.clone();
         let cols: Vec<_> = (0..ts.latch.len()).collect();
         let inv = encode(&mut proof, &mut states, &cols);
@@ -322,6 +336,58 @@ mod tests {
         ts.add_latch(z, None, z.lit());
         ts.bad.push(ts.rel.new_xor(x.lit(), y.lit()));
         ts
+    }
+
+    #[test]
+    fn projection_follows_delayed_data_until_the_result_is_latched() {
+        let mut ts = Transys::new();
+        let reset = ts.new_var();
+        let trigger = ts.new_var();
+        let data = ts.new_var();
+        for input in [reset, trigger, data] {
+            ts.add_input(input);
+        }
+        let done = ts.new_var();
+        let phase = ts.new_var();
+        let saved = ts.new_var();
+        let delay = [(); 8].map(|_| ts.new_var());
+        let complete = ts.rel.new_or([done.lit(), trigger.lit()]);
+        let next_done = ts.rel.new_and([!reset.lit(), complete]);
+        let toggle = ts.rel.new_and([!reset.lit(), !phase.lit()]);
+        let result = ts.rel.new_ite(done.lit(), saved.lit(), delay[7].lit());
+        ts.add_latch(done, Some(Lit::FALSE), next_done);
+        ts.add_latch(phase, Some(Lit::FALSE), toggle);
+        ts.add_latch(saved, None, result);
+        let mut driver = data.lit();
+        for v in delay {
+            ts.add_latch(v, None, driver);
+            driver = v.lit();
+        }
+        ts.bad.push(ts.rel.new_and([done.lit(), saved.lit()]));
+
+        let mut sim = Simulation::new(&ts).unwrap();
+        let reset = sim.reset().unwrap();
+        let mut state = reset.2.clone();
+        let live = sim.relevant(&state, &reset);
+        assert!(live[0] && !live[1] && live[2]);
+        assert!(live[3..].iter().all(|&x| x));
+        state[0] = 1;
+        let live = sim.relevant(&state, &reset);
+        assert!(live[0] && !live[1] && live[2]);
+        assert!(live[3..].iter().all(|&x| !x));
+    }
+
+    #[test]
+    fn projection_must_still_check_a_return_to_reset() {
+        let mut ts = pair(false);
+        let reset = ts.input[0].lit();
+        let x = ts.latch[0].lit();
+        // The initial and reset cubes have x low. A non-reset step can
+        // load a one, making the property fail only when reset returns.
+        ts.bad[0] = ts.rel.new_and([reset, x]);
+        assert!(cover(&ts, || false).is_none());
+        ts.constraint.push(!reset);
+        assert!(cover(&ts, || false).is_some());
     }
 
     #[test]

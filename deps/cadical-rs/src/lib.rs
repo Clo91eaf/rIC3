@@ -9,13 +9,16 @@ use std::ffi::{c_int, c_void};
 unsafe extern "C" {
     fn cadical_solver_new() -> *mut c_void;
     fn cadical_disable_inprocessing(s: *mut c_void) -> bool;
+    fn cadical_disable_chrono(s: *mut c_void) -> bool;
+    fn cadical_disable_stabilization(s: *mut c_void) -> bool;
+    fn cadical_disable_target_phases(s: *mut c_void) -> bool;
     fn cadical_solver_free(s: *mut c_void);
     fn cadical_solver_reserve(s: *mut c_void, max_var: c_int);
     fn cadical_solver_add_clause(s: *mut c_void, clause: *mut c_int, len: c_int);
     fn cadical_limit_conflicts(s: *mut c_void, conflicts: c_int) -> bool;
     fn cadical_solver_solve(s: *mut c_void, assumps: *mut c_int, len: c_int) -> c_int;
     fn cadical_solver_constrain(s: *mut c_void, constrain: *mut c_int, len: c_int);
-    fn cadical_solver_simplify(s: *mut c_void) -> c_int;
+    fn cadical_solver_simplify(s: *mut c_void, rounds: c_int) -> c_int;
     fn cadical_solver_fixed(s: *mut c_void, lit: c_int) -> c_int;
     fn cadical_solver_freeze(s: *mut c_void, lit: c_int);
     fn cadical_set_polarity(s: *mut c_void, lit: c_int);
@@ -71,6 +74,35 @@ impl CaDiCaL {
         let solver = Self::new();
         // SAFETY: the solver is fresh and still in its configuration phase.
         assert!(unsafe { cadical_disable_inprocessing(solver.solver) });
+        solver
+    }
+
+    /// Backjump directly to the asserting level after a conflict.
+    pub fn nonchronological(inprocessing: bool) -> Self {
+        let solver = if inprocessing {
+            Self::new()
+        } else {
+            Self::without_inprocessing()
+        };
+        // SAFETY: the solver is fresh and still in its configuration phase.
+        assert!(unsafe { cadical_disable_chrono(solver.solver) });
+        solver
+    }
+
+    /// Stay in focused search during short, incremental refutations.
+    pub fn focused() -> Self {
+        let solver = Self::nonchronological(false);
+        // SAFETY: the solver is fresh and still in its configuration phase.
+        assert!(unsafe { cadical_disable_stabilization(solver.solver) });
+        solver
+    }
+
+    /// For repeated comparisons on one preprocessed formula. Keep phase
+    /// saving but skip target phases from long trails in stable search.
+    pub fn for_comparisons() -> Self {
+        let solver = Self::nonchronological(false);
+        // SAFETY: the solver is fresh and still in its configuration phase.
+        assert!(unsafe { cadical_disable_target_phases(solver.solver) });
         solver
     }
 
@@ -170,11 +202,7 @@ impl Satif for CaDiCaL {
     }
 
     fn simplify(&mut self) -> Option<bool> {
-        match unsafe { cadical_solver_simplify(self.solver) } {
-            10 => Some(true),
-            20 => Some(false),
-            _ => None,
-        }
+        self.simplify_with_rounds(3) // CaDiCaL's default
     }
 
     fn set_frozen(&mut self, var: Var, frozen: bool) {
@@ -220,6 +248,17 @@ impl Satif for CaDiCaL {
 }
 
 impl CaDiCaL {
+    /// Run at most this many preprocessing rounds before incremental search.
+    pub fn simplify_with_rounds(&mut self, rounds: i32) -> Option<bool> {
+        assert!(rounds >= 0);
+        // SAFETY: the solver is live and the round limit is nonnegative.
+        match unsafe { cadical_solver_simplify(self.solver, rounds) } {
+            10 => Some(true),
+            20 => Some(false),
+            _ => None,
+        }
+    }
+
     /// Limit conflicts for this solve only. An exhausted budget returns None.
     pub fn solve_limited(&mut self, assumptions: &[Lit], conflicts: i32) -> Option<bool> {
         assert!(conflicts >= 0);

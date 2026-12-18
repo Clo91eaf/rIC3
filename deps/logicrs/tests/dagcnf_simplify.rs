@@ -4,6 +4,40 @@ use logicrs::{
 };
 use std::collections::BTreeSet;
 
+#[test]
+fn compaction_preserves_pins_and_rebuilds_replaced_dependencies() {
+    let mut dag = DagCnf::new();
+    let [low, unused, pin, high, alias] = std::array::from_fn(|_| dag.new_var());
+    let gate = dag.new_and([high.lit(), alias.lit()]).var();
+    let mut replace = logicrs::VarLMap::new();
+    replace.insert(alias, !low.lit());
+    dag.replace(&replace);
+    let map = dag.rearrange([pin, pin]);
+    assert_eq!(map[Var::CONST], Var::CONST);
+    assert!(!map.contains_key(&unused) && !map.contains_key(&alias));
+    assert_eq!(map[pin], Var::new(2));
+    let mut expected = DagCnf::new();
+    let [a, _, b] = std::array::from_fn(|_| expected.new_var());
+    let out = expected.new_and([b.lit(), !a.lit()]).var();
+    assert_eq!(map[gate], out);
+    assert_eq!(dag.dep(out), expected.dep(out));
+    assert!(
+        dag.clause()
+            .map(|c| c.as_slice())
+            .eq(expected.clause().map(|c| c.as_slice()))
+    );
+    assert_eq!(dag.max_var(), out);
+}
+
+#[test]
+fn compaction_of_an_empty_relation_keeps_the_constant() {
+    let mut dag = DagCnf::new();
+    let map = dag.rearrange([] as [Var; 0]);
+    assert_eq!(map[Var::CONST], Var::CONST);
+    assert_eq!(dag.max_var(), Var::CONST);
+    assert_eq!(dag.num_clause(), 1);
+}
+
 // Existentially quantify unfrozen variables and compare the truth tables over
 // the observable variables. BVE may remove internal gate variables entirely.
 fn projected_models(dag: &DagCnf, frozen: &[Var]) -> BTreeSet<u32> {

@@ -1,0 +1,105 @@
+model,route,trial,result,shared_sha256,base_cpu,base_wall_s,base_cpu_s,candidate_cpu,candidate_wall_s,candidate_cpu_s
+2019/beem/exit.3.prop1-back-serstep.aig,frame propagation,0,UNSAT,a1e3ee9d4b93037fd046dbbc47a77fcdbcef44c7e715ab3e544cb01c40819462,4,8.376452,8.335882,24,7.966744,7.927091
+2019/beem/exit.3.prop1-back-serstep.aig,frame propagation,1,UNSAT,a1e3ee9d4b93037fd046dbbc47a77fcdbcef44c7e715ab3e544cb01c40819462,24,8.195397,8.159681,4,7.792072,7.757513
+2019/beem/exit.3.prop1-back-serstep.aig,frame propagation,2,UNSAT,a1e3ee9d4b93037fd046dbbc47a77fcdbcef44c7e715ab3e544cb01c40819462,4,8.089132,8.053309,24,7.756401,7.721204
+2019/beem/exit.3.prop1-back-serstep.aig,frame propagation,3,UNSAT,a1e3ee9d4b93037fd046dbbc47a77fcdbcef44c7e715ab3e544cb01c40819462,24,8.044071,8.003330,4,7.614104,7.579365
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p76.aig,unclassified,0,UNSAT,075f02b1c507355ecb39f8b7c8a7f39386957bf68ca4bdd9eecc3af43988bd61,9,7.498672,7.445772,29,7.638958,7.580788
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p76.aig,unclassified,1,UNSAT,075f02b1c507355ecb39f8b7c8a7f39386957bf68ca4bdd9eecc3af43988bd61,29,7.867004,7.804261,9,8.409230,8.344413
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p76.aig,unclassified,2,UNSAT,075f02b1c507355ecb39f8b7c8a7f39386957bf68ca4bdd9eecc3af43988bd61,9,7.445172,7.387286,29,7.558708,7.501818
+2019/wolf/2019C/dblclockfft_butterfly_ck3_r0-p76.aig,unclassified,3,UNSAT,075f02b1c507355ecb39f8b7c8a7f39386957bf68ca4bdd9eecc3af43988bd61,29,7.442757,7.398417,9,7.382557,7.341077
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,0,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,11,14.191526,14.098132,31,14.270596,14.147935
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,1,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,31,13.564015,13.485212,11,13.430457,13.353217
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,2,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,11,13.787770,13.703224,31,13.696148,13.609673
+2019/wolf/2019C/qspiflash_dualflexpress_divfive-p121.aig,frame propagation,3,UNSAT,c370dece370717e13cb433f7c74023df8502b3742f1060482482e5a441f7c70c,31,14.692237,14.592814,11,14.645729,14.547320
+2024/hkust/branch_coverage/bv/rocket_1937.aig,frame propagation,0,UNSAT,8e22637aaab1f4dc8953d8b82ce05c7e38f797a53bfc86dd219ac31c6cbaf525,14,9.216785,9.130722,34,9.360638,9.272867
+2024/hkust/branch_coverage/bv/rocket_1937.aig,frame propagation,1,UNSAT,8e22637aaab1f4dc8953d8b82ce05c7e38f797a53bfc86dd219ac31c6cbaf525,34,7.194633,7.146118,14,7.056268,7.009439
+2024/hkust/branch_coverage/bv/rocket_1937.aig,frame propagation,2,UNSAT,8e22637aaab1f4dc8953d8b82ce05c7e38f797a53bfc86dd219ac31c6cbaf525,14,9.666851,9.536076,34,10.131993,10.004127
+2024/hkust/branch_coverage/bv/rocket_1937.aig,frame propagation,3,UNSAT,8e22637aaab1f4dc8953d8b82ce05c7e38f797a53bfc86dd219ac31c6cbaf525,34,8.879965,8.812046,14,8.964706,8.896157
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,frame propagation,0,UNSAT,da11ce84c190264b347a93a836f9253532ee1a9f5666265a9f1821fe70f3d77a,9,12.559688,12.468222,29,12.638727,12.540777
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,frame propagation,1,UNSAT,da11ce84c190264b347a93a836f9253532ee1a9f5666265a9f1821fe70f3d77a,29,11.381895,11.314343,9,11.192627,11.125223
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,frame propagation,2,UNSAT,da11ce84c190264b347a93a836f9253532ee1a9f5666265a9f1821fe70f3d77a,9,12.795681,12.716936,29,12.526195,12.446131
+2024/hkust/refinement_checking/bv/ILA_Piccolo_LUI_sanity.aig,frame propagation,3,UNSAT,da11ce84c190264b347a93a836f9253532ee1a9f5666265a9f1821fe70f3d77a,29,14.475197,14.355107,9,15.136347,15.011206
+2024/hkust/x-epic/a16-p75.aig,unclassified,0,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,12,15.059053,14.918740,32,15.132951,14.957432
+2024/hkust/x-epic/a16-p75.aig,unclassified,1,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,32,14.993016,14.884927,12,14.738146,14.637192
+2024/hkust/x-epic/a16-p75.aig,unclassified,2,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,12,15.339444,15.221507,32,15.525196,15.398363
+2024/hkust/x-epic/a16-p75.aig,unclassified,3,UNSAT,b3db9e034705032a88f006eac5f0246fba83f5581f9bedae28a16fe9ce8a64b5,32,15.818351,15.686459,12,15.672239,15.553094
+2024/hkust/x-epic/xepic_a18-p1.aig,unclassified,0,UNSAT,93d82f6e1e5860dc9cf028ae5aabd5510e02157182e51b3e1ac9420ed9619bf0,15,26.876959,13.354279,35,12.709774,12.555149
+2024/hkust/x-epic/xepic_a18-p1.aig,unclassified,1,UNSAT,93d82f6e1e5860dc9cf028ae5aabd5510e02157182e51b3e1ac9420ed9619bf0,35,12.353960,12.273165,15,26.338135,14.021032
+2024/hkust/x-epic/xepic_a18-p1.aig,unclassified,2,UNSAT,93d82f6e1e5860dc9cf028ae5aabd5510e02157182e51b3e1ac9420ed9619bf0,15,12.916997,12.826404,35,20.538645,20.327343
+2024/hkust/x-epic/xepic_a18-p1.aig,unclassified,3,UNSAT,93d82f6e1e5860dc9cf028ae5aabd5510e02157182e51b3e1ac9420ed9619bf0,35,19.558031,19.455484,15,12.203133,12.137103
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,0,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,5,4.395532,4.370297,25,4.373825,4.348214
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,1,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,25,4.180018,4.160667,5,4.214525,4.191615
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,2,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,5,4.179423,4.158423,25,4.166047,4.145241
+2024/sosylab/product-lines/elevator_spec2_product25.cil.aig,strengthening,3,UNSAT,fcdd9770582f4754e6537d12b13441d4cc7476b67bf85516ce50047d195b3d10,25,4.161395,4.078786,5,4.112693,4.093660
+2024/sosylab/product-lines/elevator_spec3_product18.cil.aig,frame propagation,0,UNSAT,9a8c730be58b0724252c324e65aea00b06e9e83788ec54dc035caaf2ad3f8c30,11,7.151709,7.104919,31,7.076284,7.028806
+2024/sosylab/product-lines/elevator_spec3_product18.cil.aig,frame propagation,1,UNSAT,9a8c730be58b0724252c324e65aea00b06e9e83788ec54dc035caaf2ad3f8c30,31,7.789900,7.729921,11,7.094170,7.044251
+2024/sosylab/product-lines/elevator_spec3_product18.cil.aig,frame propagation,2,UNSAT,9a8c730be58b0724252c324e65aea00b06e9e83788ec54dc035caaf2ad3f8c30,11,6.165475,6.129524,31,6.271157,6.232934
+2024/sosylab/product-lines/elevator_spec3_product18.cil.aig,frame propagation,3,UNSAT,9a8c730be58b0724252c324e65aea00b06e9e83788ec54dc035caaf2ad3f8c30,31,5.779056,5.745913,11,5.694745,5.664774
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,0,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,8,4.753240,4.727992,28,4.705094,4.679242
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,1,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,28,4.653739,4.627823,8,4.610991,4.584195
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,2,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,8,4.461197,4.437799,28,4.458889,4.435744
+2024/sosylab/seq-mthreaded/pals_lcr-var-start-time.6.1.ufo.UNBOUNDED.pals.aig,unclassified,3,SAT,89602179a30e379b875dece8fab789150afeaad6169e17f796fda078ca46a5eb,28,4.458933,4.437959,8,4.369399,4.347262
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,paired proof,0,UNSAT,8617d9472238d02e9391d7baf604b9b3d84ebb7d0dbb34ffe59035b1f13a37eb,13,10.864392,10.774711,33,10.684931,10.590283
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,paired proof,1,UNSAT,8617d9472238d02e9391d7baf604b9b3d84ebb7d0dbb34ffe59035b1f13a37eb,33,10.279986,10.210743,13,10.087884,10.024592
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,paired proof,2,UNSAT,8617d9472238d02e9391d7baf604b9b3d84ebb7d0dbb34ffe59035b1f13a37eb,13,10.162080,10.096139,33,10.094563,10.021974
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,paired proof,3,UNSAT,8617d9472238d02e9391d7baf604b9b3d84ebb7d0dbb34ffe59035b1f13a37eb,33,12.560755,12.466968,13,12.938144,12.840237
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,0,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,4,23.212715,23.015178,24,22.180503,21.989149
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,1,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,24,24.118696,23.936067,4,22.991255,22.822774
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,2,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,4,26.165470,25.885184,24,25.481340,25.220934
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,paired proof,3,UNSAT,6e481f0c9c50a6054d08b42e79912781709422a69e1e65c770f17845713739ba,24,22.603050,22.474501,4,21.639536,21.518340
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,0,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,5,27.143879,26.949176,25,29.728706,26.134879
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,1,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,25,29.001991,28.788017,5,28.302893,28.088986
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,2,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,5,27.396235,27.191197,25,27.492924,27.301460
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,paired proof,3,UNSAT,ab6e096428aad0755be2f6da766d2ce33be5a090fb394e203a45ea824221bf2d,25,23.164063,23.050300,5,22.516655,22.402964
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,paired proof,0,UNSAT,7c2a67bf9a107b662ace08e1728a3574c1dd62a3ab0d51afb006d8312c88f2cd,7,5.337697,5.310169,27,5.278549,5.249345
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,paired proof,1,UNSAT,7c2a67bf9a107b662ace08e1728a3574c1dd62a3ab0d51afb006d8312c88f2cd,27,5.340348,5.314207,7,5.256642,5.228730
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,paired proof,2,UNSAT,7c2a67bf9a107b662ace08e1728a3574c1dd62a3ab0d51afb006d8312c88f2cd,7,5.395488,5.365998,27,5.334197,5.305987
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,paired proof,3,UNSAT,7c2a67bf9a107b662ace08e1728a3574c1dd62a3ab0d51afb006d8312c88f2cd,27,5.414898,5.387092,7,5.309284,5.282261
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,0,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,4,4.120791,4.086310,24,4.066259,4.042674
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,1,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,24,4.150040,4.126465,4,4.712163,4.681249
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,2,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,4,4.048954,4.025312,24,3.989131,3.968126
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p256.aig,paired proof,3,UNSAT,ffcb2337f5eaa29bdd4162eb59516b58bb66ff31555635098dcf1b9484f941b3,24,4.067816,4.044905,4,3.947038,3.923175
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,0,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,10,5.105238,5.077907,30,5.012267,4.984423
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,1,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,30,5.144167,5.116960,10,4.972654,4.945553
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,2,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,10,5.340975,5.312751,30,5.246036,5.216983
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p568.aig,paired proof,3,UNSAT,e448fd523bba75069d11ef2a9f4867a65b4176ef7d54b7beab1521a62c806104,30,5.297943,5.268619,10,5.141675,5.115077
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p585.aig,paired proof,0,UNSAT,8978431a138d33787ff8596cd8e57eb357ab08b70ec96a673fe640ed8aa7da9f,14,13.722352,10.230123,34,10.349916,10.232660
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p585.aig,paired proof,1,UNSAT,8978431a138d33787ff8596cd8e57eb357ab08b70ec96a673fe640ed8aa7da9f,34,8.815370,8.756249,14,8.469237,8.412287
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p585.aig,paired proof,2,UNSAT,8978431a138d33787ff8596cd8e57eb357ab08b70ec96a673fe640ed8aa7da9f,14,10.331168,10.253761,34,10.160876,10.083294
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p585.aig,paired proof,3,UNSAT,8978431a138d33787ff8596cd8e57eb357ab08b70ec96a673fe640ed8aa7da9f,34,10.815602,10.729696,14,10.473100,10.387254
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,0,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,8,22.097741,21.905371,28,22.021956,21.793811
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,1,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,28,24.154282,23.967542,8,23.795837,23.613504
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,2,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,8,27.229517,26.962654,28,26.291436,25.995963
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,paired proof,3,UNSAT,b22d9c6bb219851ae9b8b7b25275c8d995d41f65b945f86cbeb282b2b57259e5,28,20.769642,20.641848,8,20.200631,20.079499
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,0,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,6,22.465373,22.300740,26,21.991958,21.808950
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,1,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,26,23.901768,23.728859,6,23.243329,23.071637
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,2,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,6,25.594100,25.355003,26,25.950246,25.706365
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,paired proof,3,UNSAT,601bafcd03b2324e3f6d4425a2c2179d81f87844819ab95fd0585f65ebf950dd,26,20.848127,20.725492,6,20.550609,20.426504
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,0,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,10,19.237283,19.076720,30,19.673034,19.531028
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,1,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,30,20.620561,20.479964,10,20.509913,20.370470
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,2,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,10,20.477532,20.324596,30,20.175899,20.031182
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,paired path,3,SAT,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399,30,22.584806,22.414013,10,22.608728,22.444764
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,strengthening,0,UNSAT,0dc1a1e7a64adb5673ff90fb0e2ee0dd2dd487651d86f705d48fe864bb5485d2,15,4.234577,4.211960,35,6.882705,6.844597
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,strengthening,1,UNSAT,0dc1a1e7a64adb5673ff90fb0e2ee0dd2dd487651d86f705d48fe864bb5485d2,35,6.729482,6.694080,15,4.239928,4.217704
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,strengthening,2,UNSAT,0dc1a1e7a64adb5673ff90fb0e2ee0dd2dd487651d86f705d48fe864bb5485d2,15,4.175560,4.151523,35,6.711671,6.679889
+2025/hkust/benchmarks_initial_output_btor2_example_10_miter_miter.aig,strengthening,3,UNSAT,0dc1a1e7a64adb5673ff90fb0e2ee0dd2dd487651d86f705d48fe864bb5485d2,35,6.730826,6.697037,15,4.218406,4.196443
+2025/hkust/benchmarks_initial_output_btor2_example_82_miter_miter.aig,strengthening,0,UNSAT,c9816dffaeabb068ba8bc39456dd6fd984240b4b2afba78400a21c58c3537e33,13,8.555494,8.487245,33,8.615699,8.544424
+2025/hkust/benchmarks_initial_output_btor2_example_82_miter_miter.aig,strengthening,1,UNSAT,c9816dffaeabb068ba8bc39456dd6fd984240b4b2afba78400a21c58c3537e33,33,6.487536,6.438835,13,6.322295,6.280025
+2025/hkust/benchmarks_initial_output_btor2_example_82_miter_miter.aig,strengthening,2,UNSAT,c9816dffaeabb068ba8bc39456dd6fd984240b4b2afba78400a21c58c3537e33,13,7.138419,7.083232,33,7.237257,7.182072
+2025/hkust/benchmarks_initial_output_btor2_example_82_miter_miter.aig,strengthening,3,UNSAT,c9816dffaeabb068ba8bc39456dd6fd984240b4b2afba78400a21c58c3537e33,33,5.478672,5.434305,13,5.672987,5.629619
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,0,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,7,18.436333,18.291744,27,19.741731,19.556421
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,1,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,27,17.782390,17.681116,7,18.929152,18.814211
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,2,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,7,20.388959,20.245205,27,20.439893,20.306990
+2025/hkust/benchmarks_initial_output_btor2_example_95_miter_miter.aig,strengthening,3,UNSAT,0d3569da7c3d6d5c1b2042bf72baef5a54bfd849bb79071ca4957d2ab3cac463,27,21.417368,21.273350,7,24.039812,23.876003
+2025/ntu/unsat/microban_143_2.aig,strengthening,0,UNSAT,ecf91a21bbf0b21b3f34b93b786d71ec5361b15642391e9ea3447e2a63bc34e2,12,6.390670,6.323419,32,6.785421,6.704267
+2025/ntu/unsat/microban_143_2.aig,strengthening,1,UNSAT,ecf91a21bbf0b21b3f34b93b786d71ec5361b15642391e9ea3447e2a63bc34e2,32,6.325422,6.265143,12,6.382969,6.326584
+2025/ntu/unsat/microban_143_2.aig,strengthening,2,UNSAT,ecf91a21bbf0b21b3f34b93b786d71ec5361b15642391e9ea3447e2a63bc34e2,12,5.846239,5.800174,32,5.888018,5.837515
+2025/ntu/unsat/microban_143_2.aig,strengthening,3,UNSAT,ecf91a21bbf0b21b3f34b93b786d71ec5361b15642391e9ea3447e2a63bc34e2,32,5.313124,5.282426,12,5.309428,5.276067
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,strengthening,0,UNSAT,60ff05684f7b4f6209d15a8a4f859f85631839fe4a9bbc690b947716f837f9e5,5,5.827334,5.798254,25,5.878357,5.852810
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,strengthening,1,UNSAT,60ff05684f7b4f6209d15a8a4f859f85631839fe4a9bbc690b947716f837f9e5,25,5.892464,5.866522,5,5.822734,5.796367
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,strengthening,2,UNSAT,60ff05684f7b4f6209d15a8a4f859f85631839fe4a9bbc690b947716f837f9e5,5,5.757602,5.725630,25,5.725901,5.697140
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,strengthening,3,UNSAT,60ff05684f7b4f6209d15a8a4f859f85631839fe4a9bbc690b947716f837f9e5,25,5.963506,5.932210,5,5.951839,5.914283
+2025/sosylab/safety-rel/eca-rers2012/Problem10_label27.aig,frame propagation,0,UNSAT,4e276c4e95c02cf8720af0923b15503c48365c6a9ea18280693232279005c429,6,7.427530,7.392607,26,7.271146,7.236400
+2025/sosylab/safety-rel/eca-rers2012/Problem10_label27.aig,frame propagation,1,UNSAT,4e276c4e95c02cf8720af0923b15503c48365c6a9ea18280693232279005c429,26,6.921807,6.891045,6,6.944487,6.913491
+2025/sosylab/safety-rel/eca-rers2012/Problem10_label27.aig,frame propagation,2,UNSAT,4e276c4e95c02cf8720af0923b15503c48365c6a9ea18280693232279005c429,6,6.735062,6.704486,26,6.686491,6.657884
+2025/sosylab/safety-rel/eca-rers2012/Problem10_label27.aig,frame propagation,3,UNSAT,4e276c4e95c02cf8720af0923b15503c48365c6a9ea18280693232279005c429,26,6.526395,6.498265,6,6.612058,6.583031

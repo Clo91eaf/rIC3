@@ -1,0 +1,3 @@
+label,sampled_s,candidate_s,targets,visits,case_ms,original_ms,reduced_ms,original_expand_ms,reduced_expand_ms,original_mid_ms,reduced_mid_ms,original_last_ms,reduced_last_ms,cover_ms,fold_ms,substitute_ms,lookup_ms,outer_ms,prepare_ms,proof_sha256
+56,4.354783687,42.822171716,113,3671,24227,489,21738,170,6300,130,6777,164,7760,11,1324,321,350,6156,5313,11c20b7265fd622d0ad56d014ec7334e5dfe9261614d96a051fa554bd68ca2b4
+59,4.39207142,41.71656092,116,3571,23405,759,20691,218,5924,214,6496,296,7352,15,1308,309,333,6085,5023,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849

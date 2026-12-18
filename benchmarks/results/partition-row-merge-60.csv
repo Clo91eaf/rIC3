@@ -1,0 +1,17 @@
+model,cpu,trial,variant,result,wall_s
+Problem13_label56.aig,1,0,merged,UNSAT,47.659505
+Problem13_label56.aig,1,1,prev,UNSAT,47.528284
+Problem13_label56.aig,3,0,prev,UNSAT,47.302639
+Problem13_label56.aig,3,1,merged,UNSAT,46.369408
+Problem13_label56.aig,5,0,merged,UNSAT,46.458985
+Problem13_label56.aig,5,1,prev,UNSAT,46.598809
+Problem13_label56.aig,7,0,prev,UNSAT,47.068341
+Problem13_label56.aig,7,1,merged,UNSAT,45.994433
+Problem13_label59.aig,9,0,merged,UNSAT,43.236021
+Problem13_label59.aig,9,1,prev,UNSAT,45.703971
+Problem13_label59.aig,11,0,prev,UNSAT,46.27722
+Problem13_label59.aig,11,1,merged,UNSAT,43.518992
+Problem13_label59.aig,13,0,merged,UNSAT,43.698603
+Problem13_label59.aig,13,1,prev,UNSAT,46.096009
+Problem13_label59.aig,15,0,prev,UNSAT,45.988232
+Problem13_label59.aig,15,1,merged,UNSAT,43.828165

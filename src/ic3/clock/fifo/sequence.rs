@@ -293,7 +293,11 @@ fn project_ts(
         map[j] = a.trivial_new_ands_node(d.gates[j].map(|x| read(&map, x)).into_iter())
     }
     for (i, &l) in latch.iter().enumerate() {
-        let b = control.get(i).map(|&v| init[v]).filter(|&v| v < 2).map(lit);
+        let b = control
+            .get(i)
+            .map(|&v| init[v])
+            .filter(|&v| v < 2)
+            .map(|v| Lit::constant(v == 1));
         a.add_latch(l, read(&map, next[i]), b);
     }
     a.bads.push(read(&map, bad));

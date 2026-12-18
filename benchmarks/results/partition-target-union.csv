@@ -1,0 +1,9 @@
+label,batch,max_missing,cpu,attempts,targets,visits,unique_pairs,outcome,candidate_s,sha256
+59,1,99,1,1,116,3571,908,matched,45.64657904,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849
+59,2,99,2,2,127,6133,1024,TIMEOUT,,
+59,4,99,3,1,31,2672,902,unverified,52.174364039,043a8b67faeb57313568ab82c01357913e017628f376b248103c7e9fe0c5f837
+59,8,99,4,2,11,1351,791,stopped,,
+59,4,3,5,2,74,5335,1048,TIMEOUT,,
+59,4,5,6,2,72,5149,1007,TIMEOUT,,
+59,8,7,7,2,11,1351,791,stopped,,
+59,12,9,8,2,10,1157,760,stopped,,

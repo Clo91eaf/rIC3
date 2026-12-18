@@ -1,0 +1,5 @@
+model,trial,variant,flags,result,seconds
+2024/sosylab/combinations/Problem05_label42+token_ring.04.cil-2.aig,0,base,,SAT,45.22157545000664
+2024/sosylab/combinations/Problem05_label42+token_ring.04.cil-2.aig,0,new,,SAT,0.2993107450020034
+2024/sosylab/combinations/Problem05_label42+token_ring.04.cil-2.aig,1,new,,SAT,0.29777397599536926
+2024/sosylab/combinations/Problem05_label42+token_ring.04.cil-2.aig,1,base,,SAT,41.74337599001592

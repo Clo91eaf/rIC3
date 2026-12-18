@@ -1,6 +1,6 @@
 //! Look for concrete counterexamples in 64 trajectories at once. The simulation
 //! is only a proposal mechanism. Replay checks every clause on the original TS.
-use super::IC3;
+use super::{IC3, search::TraceSearch};
 use crate::{
     BlCex,
     transys::{Transys, TransysIf},
@@ -280,9 +280,9 @@ fn cover_all_control_pairs() {
     assert!(seen.into_iter().all(|present| present));
 }
 
-impl IC3 {
+impl<F: Fn() -> bool> TraceSearch<'_, F> {
     pub(super) fn simulate_cex(&self) -> Option<BlCex> {
-        let ts = &self.ots;
+        let ts = self.ts;
         if !self.cfg.adaptive
             || ts.constraint.is_empty()
             || ts.latch.len() < 64
@@ -320,7 +320,7 @@ impl IC3 {
             let mut state = initial.clone();
             let mut alive = !0u64;
             for k in 0usize..if deep { 576 } else { 4 } {
-                if self.is_interrupted() {
+                if (self.interrupted)() {
                     return None;
                 }
                 for (&v, &b) in ts.latch.iter().zip(&state) {
@@ -397,7 +397,7 @@ impl IC3 {
                 }
             }
         }
-        sim.lookahead(&initial, &mut rng, || self.is_interrupted())
+        sim.lookahead(&initial, &mut rng, &self.interrupted)
     }
 }
 

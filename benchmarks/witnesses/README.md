@@ -404,3 +404,215 @@ gzip -dc benchmarks/witnesses/cv32e40x-p524.aag.gz > "$tmp/invariant.aag"
 python3 -B benchmarks/check_induction.py "$tmp/model.aag" "$checker/bin/kissat" 2 \
     --predicate "$tmp/invariant.aag"
 ```
+
+## Flute BGEU, BLT and SRAI
+
+The default IC3 search found counterexamples at depth 529 for
+[BGEU](ILA_Flute_BGEU_problem.cex.gz), [BLT](ILA_Flute_BLT_problem.cex.gz)
+and [SRAI](ILA_Flute_SRAI_problem.cex.gz). Each witness contains the initial
+register assignment and 530 input vectors. Certifaiger simulated all three
+on the original AIGER circuits. The [replay records](../results/flute-retained.csv)
+give SHA-256 digests for each model, solver binary and uncompressed trace.
+They also cover a fresh XORI trace from the same binary.
+
+```sh
+tmp=$(mktemp -d)
+for op in BGEU BLT SRAI; do
+    stem="ILA_Flute_${op}_problem"
+    model="$data/bitlevel/safety/2024/hkust/refinement_checking/bv/$stem.aig"
+    gzip -dc "benchmarks/witnesses/$stem.cex.gz" > "$tmp/$stem.cex"
+    "$checker/bin/check_sat" "$model" "$tmp/$stem.cex" || exit 1
+done
+```
+
+## Flute XORI
+
+[The counterexample](ILA_Flute_XORI_sanity.cex.gz) reaches property 0 at
+depth 532. A diagnostic search simulated the first 513 steps and searched
+the last 20 input frames symbolically. It allowed the SAT solver to choose
+unspecified initial values for registers that hold their values until reset.
+The witness includes the initial state and all 533 input vectors. Certifaiger
+checked it on the original circuit.
+
+This search used circuit-specific assumptions and ran outside the benchmark
+harness. The timed e8327cc result remains a timeout. The solver does not load
+the witness. To replay it independently, use the same data and checker
+directories as above.
+
+```sh
+model="$data/bitlevel/safety/2024/hkust/refinement_checking/bv/ILA_Flute_XORI_sanity.aig"
+tmp=$(mktemp -d)
+gzip -dc benchmarks/witnesses/ILA_Flute_XORI_sanity.cex.gz > "$tmp/flute.cex"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/flute.cex"
+```
+
+The SHA-256 of the uncompressed witness is
+`315366b8a4ad0e61cbdc3450ab0342af9e54f696b45b235aa5ba19978ad4e3fb`.
+
+## xepic_a12
+
+The default solver can now recover the slots and produce a standard
+certificate directly. It reads only the circuit. To reproduce the run
+and check the resulting proof, use the same data and checker as above.
+
+```sh
+model="$data/bitlevel/safety/2024/hkust/x-epic/xepic_a12.aig"
+tmp=$(mktemp -d)
+target/release/ric3 check "$model" --ui false --cert "$tmp/auto.proof" ic3
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/auto.proof"
+```
+
+To repeat the [variant checks](../results/slots-variants.csv), use the same
+build on two randomly renumbered circuits and four circuits with errors.
+The two renumberings should be safe. The remaining cases should give
+counterexamples, including a failure at reset.
+
+```sh
+"$checker/bin/aigtoaig" "$model" "$tmp/model.aag"
+python3 -B benchmarks/queue_variants.py "$tmp/model.aag" "$tmp/cases"
+for source in "$tmp/cases/"*.aag; do
+    variant="${source%.aag}"
+    "$checker/bin/aigtoaig" "$source" "$variant.aig"
+    target/release/ric3 check "$variant.aig" --ui false --cert "$variant.cert" ic3
+    SEQUENTIAL=true "$checker/bin/check" "$variant.aig" "$variant.cert"
+done
+```
+
+The following independent predicates record the earlier manual experiment.
+The [compact predicate](xepic_a12.aag.gz) proves safety by three-step
+induction. Its 1,137 inputs are the model latches in file order. It has
+938 AND gates, one output and no constraints. The check conjoins it with
+the original safety property. Kissat reported UNSAT for the first violation
+at depths 0, 1 and 2 from reset and for the step at depth 3 from arbitrary
+states. The original constraints apply at each frame of each query.
+
+```sh
+gzip -dc benchmarks/witnesses/xepic_a12.aag.gz > "$tmp/compact.aag"
+python3 -B benchmarks/check_induction.py "$tmp/model.aag" "$checker/bin/kissat" 3 \
+    --predicate "$tmp/compact.aag"
+```
+
+The [projection experiment](../../examples/project_invariant.rs) can derive
+a second predicate from the [global relations](xepic_a12.seed.aag.gz) and
+[slot layout](xepic_a12.groups.json). Both inputs were identified manually.
+Each row contains a one-based occupancy latch index followed by the same
+15 fields in the same order. The seed describes slot order, request and
+response counts, and read position. It fails the induction step on its own.
+
+```sh
+gzip -dc benchmarks/witnesses/xepic_a12.seed.aag.gz > "$tmp/seed.aag"
+cargo build --release --locked --example project_invariant
+target/release/examples/project_invariant "$model" "$tmp/seed.aag" \
+    benchmarks/witnesses/xepic_a12.groups.json "$tmp/derived.aag"
+python3 -B benchmarks/check_induction.py "$tmp/model.aag" "$checker/bin/kissat" 3 \
+    --predicate "$tmp/derived.aag"
+```
+
+The experiment enumerates distinct local states of occupied slots with
+CaDiCaL. It starts at reset and repeatedly adds projected successors to one
+shared table. At convergence it checks preservation of the seed, including
+steps with no occupied successor. The table grows through 0, 32, 321, 891
+and 953 entries. This yields a 1,951-gate predicate. The compact version
+uses 21 shared clauses per occupied slot obtained in a separate reduction
+experiment. Both versions passed all four independent checks. Neither
+proof contributes to the timed results. The default solver reads none of
+these files.
+
+## Veer p7
+
+The [two-step proof](veer-p7.cycle.gz) applies to the original bit-level
+safety model with SHA-256
+`7f2ba5d86418a24fdacb378731560939fa6bbe38ed23cf9c5310f4bb90cd3a00`.
+Its uncompressed SHA-256 is
+`ccb65780559f8f416a56d167b0b0ff788c3cc6d7777b585ecfc0547215bb2685`.
+The [checker](../../examples/check_cycle.rs) reads only the original AIG
+and the proposed clauses. It needs no knowledge of clock or reset signals.
+
+```sh
+model="$data/bitlevel/safety/2024/yosyshq/appnote_123/veer/yosyshq_appnote_123_veer-p7.aig"
+tmp=$(mktemp -d)
+export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_INCREMENTAL=false
+cargo build --locked --release --example check_cycle --example derive_cycle
+bin="${CARGO_TARGET_DIR:-target}/release"
+gzip -dc benchmarks/witnesses/veer-p7.cycle.gz > "$tmp/veer-p7.cycle"
+"$bin/examples/check_cycle" "$model" "$tmp/veer-p7.cycle"
+"$bin/examples/check_cycle" "$model" "$tmp/veer-p7.cycle" --local
+```
+
+A line containing `stage` starts a nonempty CNF. Each subsequent row is
+one clause of signed one-based latch positions in the original file.
+Negative numbers denote negated latches. Empty lines and lines beginning
+with `#` are ignored. The two stages here have 13,440 and 1,591 clauses.
+
+Each window starts at reset, at the first stage, or at the second stage.
+The checker excludes every bad property at both offsets and proves that
+two transitions establish the next stage. The second stage repeats.
+Only constraints up to the queried offset apply when checking a bad
+property. The endpoint implications use both transitions' constraints.
+This covers finite prefixes that have no legal continuation.
+
+The default check uses CaDiCaL for every obligation. The `--local` option
+uses the in-tree DAG solver to check final closure one clause at a time.
+An inconclusive local check falls back to CaDiCaL. For the negative
+control in the [paired checks](../results/veer-cycle-check.csv), append
+`-5708` on a new line to force the slot to stay empty. Both modes reject it.
+
+To search again, build the IC3 binary with the same
+[static allocator settings](../README.md#reproduce) as the timing run.
+Set `mi_lib` to the directory containing the static mimalloc archive.
+
+```sh
+cargo rustc --locked --release --bin ric3 -- -L "native=$mi_lib" -l static=mimalloc
+timeout 60 taskset -c 4 "$bin/examples/derive_cycle" "$model" \
+    "$bin/ric3" "$bin/examples/check_cycle" "$tmp/new.cycle"
+```
+
+The [search example](../../examples/derive_cycle.rs) infers the clock,
+reset guards, fields and delayed event from the circuit. It runs IC3 on
+a temporary auxiliary AIG. The child process's UNSAT verdict concerns
+only that auxiliary property. The example writes the requested output
+after the original-model check succeeds. It accepts no hint or proof file.
+This experimental format is separate from the ordinary rIC3 certificate
+path. The default solver has no dependency on the examples or witness.
+
+### Standard AIGER witness
+
+Use the same `checker` directory as above. The checker can export the
+archived clauses, or the search can export a fresh witness by appending
+`--export "$tmp/veer-p7.aag"` to the `derive_cycle` command.
+
+```sh
+"$bin/examples/check_cycle" "$model" "$tmp/veer-p7.cycle" --local \
+    --export "$tmp/veer-p7.aag"
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/veer-p7.aag"
+```
+
+The witness adds a phase bit and one cycle of input and latch history.
+On even steps it requires reset or one of the two predicates. On odd
+steps it requires the saved state to meet the same condition and the
+saved transition to justify the current state. Both phases retain the
+original bad property. The generated file is 16,606,218 bytes with SHA-256
+`22c1730d57e7dadfb9d98d01ba32388ac69efb4e06d4a70784d125bbd292fd52`.
+Certifaiger 10.4.1 reported `valid witness` after
+[all nine checks](../results/veer-cycle-certifaiger.csv).
+The 132.995 s external check is separate from the
+[57.279 s search and export](../results/veer-cycle-search.csv).
+
+### Default IC3 command
+
+The adaptive AIGER path now shares the [projection](../../src/ic3/delayed/project.rs)
+and [original-model checks](../../src/ic3/delayed/check.rs) with the examples.
+It runs the auxiliary IC3 search in memory and exports the usual two-step
+induction witness. The solver reads only the original circuit.
+
+```sh
+taskset -c 4 "$bin/ric3" check "$model" --ui false --cert "$tmp/default.aag" ic3
+SEQUENTIAL=true "$checker/bin/check" "$model" "$tmp/default.aag"
+```
+
+The integrated build produced a 16,957,786-byte AIGER file with SHA-256
+`0827a5d8a823fee3c43a57b6e6ea4cee67a3b7861b87c14f857f0fa33856979f`.
+Certifaiger reported `valid witness` after [all nine checks](../results/delayed-write-certifaiger.csv).
+The independent check took 105.603 s following the 56.230 s run with export.
+The example above adds its own phase latch. The integrated witness uses
+the existing toggling latch to identify the phase.

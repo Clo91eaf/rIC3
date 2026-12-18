@@ -1,0 +1,13 @@
+model,trial,cpu,status,targets,cases,part_unsat,misses,candidate_s,total_s,proof_sha256
+2024/sosylab/eca-rers2012/Problem13_label59.aig,prof13,,candidate,116,3571,,,46.639396253,47.867,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,prof17,,candidate,167,8080,,,145.678708886,146.637,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f
+2024/sosylab/eca-rers2012/Problem13_label59.aig,sub130,,stopped,58,2245,,,,37.721,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,sub170,,candidate,165,8244,,,147.897769184,148.844,f0736e6f100c012124bfc60e94871ae03356e89e35973b57dcc11db0a5cf7e3c
+2024/sosylab/eca-rers2012/Problem13_label59.aig,split13,,candidate,116,3571,604,346,56.213727851,57.466,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,split17,,candidate,162,8894,778,994,145.10410982,146.037,bdaf6205ae52aa8f2faf30de117e43c7beeef1280ad72ea19b22403a402990de
+2024/sosylab/eca-rers2012/Problem13_label59.aig,gip13,,candidate,116,3571,489,491,58.722051944,59.978,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,gip17,,candidate,164,8401,542,1194,159.985865074,160.957,09cd25d2c33f5b2fd18cbbfef5ee3646c898f625a6a1e0f03d9fb74571ede5d8
+2024/sosylab/eca-rers2012/Problem13_label59.aig,a_base,26,candidate,116,3571,,,52.041245877,53.314,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849
+2024/sosylab/eca-rers2012/Problem13_label59.aig,a_bulk,28,candidate,116,3571,,,51.87545669,53.151,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849
+2024/sosylab/eca-rers2012/Problem13_label59.aig,b_bulk,26,candidate,116,3571,,,56.487990937,57.807,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849
+2024/sosylab/eca-rers2012/Problem13_label59.aig,b_base,28,candidate,116,3571,,,56.590385286,57.873,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849

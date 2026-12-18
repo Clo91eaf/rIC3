@@ -71,6 +71,18 @@ def paired_costs(rows):
         yield label, len(subset), *totals(subset)
 
 
+def timeout_budget(rows):
+    """Maximum mean time for newly solved models if existing solves stay fixed."""
+    base, _ = totals(rows)
+    solved = [float(r["new_s"]) for r in rows if r["new"] != "TIMEOUT"]
+    count = len(rows) - len(solved)
+    available = base / 10 - math.fsum(solved)
+    for rescued in range(1, count + 1):
+        remaining = available - 60 * (count - rescued)
+        if remaining > 0:
+            yield rescued, min(60.0, remaining / rescued)
+
+
 def summarize(rows):
     groups = defaultdict(list)
     for row in rows:
@@ -81,6 +93,18 @@ def summarize(rows):
     print(f"{base:.3f} / {new:.3f} s = {base/new:.4f}x")
     print(f"10x budget {budget:.3f} s, candidate timeouts {timeouts} x 60 = {timeouts*60} s")
     print(f"At most {math.ceil(budget/60)-1} timeouts even with negligible solve times")
+    if new > budget:
+        print(f"Gap to 10x {new-budget:.3f} s")
+        options = list(timeout_budget(rows))
+        if options:
+            print("With existing solves unchanged, newly solved count and maximum mean time")
+            # Limit output for older runs with many timeouts.
+            if len(options) > 6:
+                options = [options[0], options[-1]]
+            for count, mean in options:
+                print(f"{count:5} {mean:8.3f} s")
+        else:
+            print("Existing solves alone exhaust the 10x budget")
     print("paired outcome  count    base(s)     new(s)   saved(s)")
     for label, count, b, n in paired_costs(rows):
         print(f"{label:15} {count:5} {b:10.2f} {n:10.2f} {b-n:10.2f}")

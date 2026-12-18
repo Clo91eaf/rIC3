@@ -171,6 +171,7 @@ pub fn check(mut chk: CheckConfig, cfg: EngineConfig) -> anyhow::Result<()> {
             chk.need_cert().then_some(frontend),
         )
     } else {
+        let source = frontend.take_aig();
         let ((ts, symbols), frontend) = if chk.need_cert() {
             (frontend.ts(), Some(frontend))
         } else {
@@ -179,6 +180,7 @@ pub fn check(mut chk: CheckConfig, cfg: EngineConfig) -> anyhow::Result<()> {
         info!("origin ts has {}", ts.statistic());
         let engine: Box<dyn Engine> = match cfg.clone() {
             EngineConfig::Portfolio(pcfg) => Box::new(Portfolio::new(ts, symbols, pcfg)?),
+            EngineConfig::IC3(options) => rIC3::ic3::build_with_aig(options, ts, symbols, source),
             _ => create_bl_engine(cfg.clone(), ts, symbols),
         };
         (engine, frontend)

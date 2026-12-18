@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p524.aig,0,base,,UNSAT,19.009848257992417
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p524.aig,0,new,,UNSAT,5.940978138009086
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p524.aig,1,new,,UNSAT,5.908386209004675
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p524.aig,1,base,,UNSAT,19.344199073006166
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p524.aig,2,base,,UNSAT,18.98029364401009
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p524.aig,2,new,,UNSAT,5.608794511994347
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p530.aig,0,base,,UNSAT,13.082735247997334
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p530.aig,0,new,,UNSAT,13.785559151991038
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p530.aig,1,new,,UNSAT,14.105170196999097
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p530.aig,1,base,,UNSAT,13.602187283002422
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p530.aig,2,base,,UNSAT,13.209677095990628
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p530.aig,2,new,,UNSAT,12.953532982995966

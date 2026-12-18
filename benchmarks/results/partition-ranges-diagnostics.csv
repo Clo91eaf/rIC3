@@ -1,0 +1,8 @@
+model,variant,status,targets,cases,predecessors,range_unsat,range_unknown,empty_projection,fixed_bits_refutation,candidate_s,total_s,proof_sha256
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,obs,stopped,31,2951,57,0,0,0,0,,,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,dom,stopped,26,2143,43,17,1,0,0,,105.671,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,soft0,stopped,64,3896,91,30,1,0,0,,121.378,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,early0,stopped,101,4559,137,82,6,0,0,,202.541,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,early2,stopped,100,5776,129,80,3,0,0,,173.537,
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,dense0,candidate,167,8080,166,96,28,22,6,140.096,141.048,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,rust0,candidate,167,8080,166,95,29,14,15,179.729,180.763,a2e809df56af597d9ae5b029eb2cbbc740c4a3efbd353ee80e8490631163607f

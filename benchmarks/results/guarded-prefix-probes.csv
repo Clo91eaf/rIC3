@@ -1,0 +1,12 @@
+model,step,links,unfixed,first_query_core,same_bit_reverse,next_bit,expanded_core_union
+2024/hkust/x-epic/xepic_a17-p0.aig,2,1883,1559,0,,,0
+2024/hkust/x-epic/xepic_a17-p0.aig,4,1883,1622,141,UNSAT,UNSAT,
+2024/hkust/x-epic/xepic_a17-p0.aig,6,1883,1706,302,UNSAT,UNSAT,
+2024/hkust/x-epic/xepic_a17-p0.aig,9,1883,1739,407,UNSAT,SAT,442
+2024/hkust/x-epic/xepic_a17-p0.aig,12,1883,1750,397,UNSAT,SAT,431
+2024/hkust/x-epic/xepic_a17-p0.aig,14,1883,1752,348,UNSAT,SAT,383
+2024/hkust/x-epic/xepic_a17-p0.aig,15,1883,1753,334,UNSAT,SAT,369
+2024/hkust/x-epic/xepic_a17-p0.aig,16,1883,1754,226,UNSAT,SAT,262
+2024/hkust/x-epic/xepic_a17-p0.aig,17,1806,1682,133,UNSAT,SAT,139
+2024/hkust/x-epic/xepic_a17-p0.aig,18,362,351,49,UNSAT,SAT,52
+2024/hkust/x-epic/xepic_a17-p0.aig,19,175,164,36,UNSAT,SAT,39

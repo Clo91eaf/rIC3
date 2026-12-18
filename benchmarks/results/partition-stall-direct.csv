@@ -1,0 +1,7 @@
+model,mode,cpu,limit_s,search_order,bit_targets,bit_visits,range_targets,range_visits,candidate_s,proof_sha256
+2024/sosylab/eca-rers2012/Problem17_label44.aig,0,26,220,bits,11,436,0,0,20.133252451,70777a707e1806af6d43c1f6a18537dde8a662ab77999da0d1a426d017b8ef9c
+2024/sosylab/eca-rers2012/Problem17_label44.aig,1,28,220,ranges-bits,11,436,15,875,74.071487656,70777a707e1806af6d43c1f6a18537dde8a662ab77999da0d1a426d017b8ef9c
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,0,30,220,bits-ranges,3,167,143,6777,131.95771925,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+2025/sosylab/safety-rel/eca-rers2012/Problem17_label22.aig,1,32,220,ranges,0,0,143,6777,125.491292037,749f9cfee34598a63986bfadccb63c4af182762d5ed5e8a6f5bf8684e931d3e3
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,0,34,220,bits,12,493,0,0,11.406716635,dc8b8257b243c3b03238ee3d5e9496671bafbb570fd004333e8369f2a6227fb6
+2025/sosylab/safety-rel/eca-rers2012/Problem15_label46.aig,1,36,220,ranges-bits,12,493,21,682,21.276777774,dc8b8257b243c3b03238ee3d5e9496671bafbb570fd004333e8369f2a6227fb6

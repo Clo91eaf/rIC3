@@ -1,0 +1,14 @@
+model,variant,configuration,limit_s,status,completed_targets,cases_in_completed_targets,wall_s
+2024/sosylab/eca-rers2012/Problem13_label59.aig,batch,2,175,stopped,15,878,130.679
+2024/sosylab/eca-rers2012/Problem13_label59.aig,batch,5,175,stopped,7,726,61.955
+2024/sosylab/eca-rers2012/Problem13_label59.aig,batch,16,175,stopped,4,605,131.218
+2024/sosylab/eca-rers2012/Problem13_label59.aig,batch,64,175,stopped,3,209,44.142
+2024/sosylab/eca-rers2012/Problem13_label59.aig,keep_inner,5000,155,stopped,58,2239,64.958
+2024/sosylab/eca-rers2012/Problem13_label59.aig,keep_inner,20000,155,stopped,92,3028,95.247
+2024/sosylab/eca-rers2012/Problem13_label59.aig,keep_inner,80000,155,stopped,92,3031,123.402
+2024/sosylab/eca-rers2012/Problem13_label59.aig,keep_inner,500000,155,timeout,31,1077,155.021
+2024/sosylab/eca-rers2012/Problem13_label59.aig,keep_outer,project,160,candidate,117,3584,87.073
+2024/sosylab/eca-rers2012/Problem13_label59.aig,keep_outer,project-no-inprocessing,160,candidate,117,3583,91.298
+2024/sosylab/eca-rers2012/Problem13_label59.aig,keep_outer,raw,160,candidate,117,3583,95.312
+2024/sosylab/eca-rers2012/Problem13_label59.aig,keep_outer,raw-no-inprocessing,160,candidate,117,3585,146.499
+2024/sosylab/eca-rers2012/Problem13_label59.aig,guard_support,,155,candidate,117,3140,83.055

@@ -1,4 +1,6 @@
-use super::IC3;
+mod refine;
+
+use super::{Evidence, IC3};
 use crate::{
     BlCex,
     ic3::IC3Config,
@@ -24,15 +26,19 @@ pub(super) enum ConeOrder {
 }
 
 pub struct LocalAbs {
+    // Lifting needs this set even when no bounded search will ever run.
     refine: GHashSet<Var>,
-    uts: TransysUnroll<Transys>,
-    solver: cadical::CaDiCaL,
     probe_at: usize,
     probe_small: bool,
+    pub(super) probe_pair: bool,
+    bounded: Option<Box<BoundedSearch>>,
+}
+
+struct BoundedSearch {
+    uts: TransysUnroll<Transys>,
+    solver: cadical::CaDiCaL,
     kslv: usize,
-    opt: GHashMap<Var, Var>,
     opt_rev: GHashMap<Var, Var>,
-    foundcex: bool,
 }
 
 impl LocalAbs {
@@ -46,6 +52,49 @@ impl LocalAbs {
         if !cfg.abs_trans {
             refine.extend(ts.next.values().map(|l| l.var()));
         }
+        let probe_at = if !cfg.adaptive
+            || cfg.inn
+            || cfg.abs_cst
+            || cfg.abs_trans
+            || ts.constraint.is_empty()
+            || ts.constraint.len() * 16 > ts.latch.len()
+            // Large shift-register designs already get a deep simulation.
+            || (ts.latch.len() >= 512 && ts.input.len() * 4 < ts.latch.len())
+        {
+            usize::MAX
+        } else if (128..512).contains(&ts.latch.len()) && ts.rel.num_var() < 2048 {
+            // A compact pipeline can discharge hundreds of cheap
+            // clauses in less time than one speculative unrolling.
+            8 * PROBE_INTERVAL
+        } else {
+            PROBE_INTERVAL
+        };
+        // Refinement and exponential lookahead are the only consumers of
+        // this incremental solver. Standalone probes use their own cones.
+        let bounded = (cfg.abs_cst || cfg.abs_trans || probe_at != usize::MAX)
+            .then(|| Box::new(BoundedSearch::new(ts, cfg, &refine)));
+        Self {
+            refine,
+            probe_at,
+            probe_small: cfg.adaptive && cfg.inn,
+            probe_pair: false,
+            bounded,
+        }
+    }
+
+    pub fn cex(&self) -> BlCex {
+        let search = self.bounded.as_ref().expect("bounded counterexample");
+        search.uts.cex(&search.solver)
+    }
+
+    #[inline]
+    pub fn refine_has(&self, x: Var) -> bool {
+        self.refine.contains(&x)
+    }
+}
+
+impl BoundedSearch {
+    fn new(ts: &Transys, cfg: &IC3Config, refine: &GHashSet<Var>) -> Self {
         let mut uts = TransysUnroll::new(ts);
         if cfg.abs_trans {
             uts.enable_optional_connect();
@@ -56,52 +105,18 @@ impl LocalAbs {
         let mut solver = cadical::CaDiCaL::new();
         uts.load_trans(&mut solver, 0, !cfg.abs_cst);
         uts.ts.load_init(&mut solver);
-        let opt = uts.opt.clone();
-        let opt_rev: GHashMap<Var, Var> = opt.iter().map(|(k, v)| (*v, *k)).collect();
+        let opt_rev: GHashMap<Var, Var> = uts.opt.iter().map(|(k, v)| (*v, *k)).collect();
         for r in refine.iter() {
-            if let Some(o) = opt.get(r) {
+            if let Some(o) = uts.opt.get(r) {
                 solver.add_clause(&[o.lit()]);
             }
         }
         Self {
-            refine,
             uts,
             solver,
             kslv: 0,
-            probe_small: cfg.adaptive && cfg.inn,
-            probe_at: if !cfg.adaptive
-                || cfg.inn
-                || cfg.abs_cst
-                || cfg.abs_trans
-                || ts.constraint.is_empty()
-                || ts.constraint.len() * 16 > ts.latch.len()
-                // Large shift-register designs already get a deep simulation.
-                || (ts.latch.len() >= 512 && ts.input.len() * 4 < ts.latch.len())
-            {
-                usize::MAX
-            } else if (128..512).contains(&ts.latch.len()) && ts.rel.num_var() < 2048 {
-                // A compact pipeline can discharge hundreds of cheap
-                // clauses in less time than one speculative unrolling.
-                8 * PROBE_INTERVAL
-            } else {
-                PROBE_INTERVAL
-            },
-            opt,
             opt_rev,
-            foundcex: false,
         }
-    }
-
-    pub fn cex(&self) -> Option<BlCex> {
-        if !self.foundcex {
-            return None;
-        }
-        Some(self.uts.cex(&self.solver))
-    }
-
-    #[inline]
-    pub fn refine_has(&self, x: Var) -> bool {
-        self.refine.contains(&x)
     }
 
     fn check(&mut self, mut assumps: LitVec, limited: bool) -> Refinement {
@@ -134,15 +149,23 @@ impl IC3 {
     // Sample exponentially spaced depths when blocking has accumulated work.
     // A failed or interrupted query says nothing about skipped depths. Only a
     // concrete trace can terminate IC3, leaving its frames untouched otherwise.
-    pub(super) fn probe_cex(&mut self) -> Option<usize> {
+    pub(super) fn probe_cex(&mut self) -> Option<Evidence> {
+        // Frame zero has propagated the known initial values. The last
+        // pair covers steps 24 and 25. The caller replays both phases.
+        const PAIR_DEPTH: usize = 12;
+        if std::mem::take(&mut self.localabs.probe_pair)
+            && self.ts.rel.num_var() <= 1_500_000 / (PAIR_DEPTH + 1)
+            && let Some(trace) = self.search_ordered_cone(PAIR_DEPTH, ConeOrder::ForwardPolarized)
+        {
+            return Some(Evidence::Trace(trace));
+        }
         if self.level() >= 16
             && let Some(cone) = self.wide_probe.take()
             && let Some(trace) = self.wide_lookahead(*cone, 25)
         {
             let depth = trace.len() - 1;
             info!("IC3 lookahead replayed a wide circuit at depth {depth}");
-            self.simulated = Some(trace);
-            return Some(depth);
+            return Some(Evidence::Trace(trace));
         }
         // Defer a longer unrolling on small relations until normal
         // generalization has had a chance to settle easy properties.
@@ -151,23 +174,21 @@ impl IC3 {
             if self.ots.rel.num_var() < 8192
                 && let Some(trace) = self.probe_relational(16)
             {
-                let depth = trace.len() - 1;
-                self.simulated = Some(trace);
-                return Some(depth);
+                return Some(Evidence::Trace(trace));
             }
         }
         if self.statistic.num_mic < self.localabs.probe_at {
             return None;
         }
         let level = self.level();
-        let abs = &mut self.localabs;
+        let abs = self.localabs.bounded.as_mut()?;
         let mut depth = (abs.kslv * 2).max(FIRST_DEPTH);
         // A proved prefix can cover the first sample but leave the
         // second one open. Do not disable both when skipping the first.
         if depth == FIRST_DEPTH && self.completed_depth.is_some_and(|d| d >= depth) {
             depth *= 2;
         }
-        abs.probe_at = usize::MAX;
+        self.localabs.probe_at = usize::MAX;
         // Keep shallow probes even if IC3 advances quickly. Deeper probes
         // are useful mainly when blocking stalls near the initial states.
         if self.completed_depth.is_some_and(|d| d >= depth)
@@ -200,52 +221,49 @@ impl IC3 {
         let bad = abs.uts.lit_next(abs.uts.ts.bad[0], depth);
         if abs.solver.solve_limited(&[bad], CONFLICT_BUDGET) == Some(true) {
             info!("IC3 lookahead found a counterexample at depth {depth}");
-            abs.foundcex = true;
-            return Some(depth);
+            return Some(Evidence::Bounded(depth));
         }
-        abs.probe_at = self.statistic.num_mic + PROBE_INTERVAL;
+        self.localabs.probe_at = self.statistic.num_mic + PROBE_INTERVAL;
         None
     }
 
     pub(super) fn check_cex_by_bmc(&mut self, depth: usize) -> Option<bool> {
         debug!("localabs: checking cex by bmc with depth {depth}");
+        let abs = self.localabs.bounded.as_mut()?;
         if self.cfg.adaptive
             && (depth > 64
-                || (depth > 32 && depth > self.localabs.kslv * 2)
+                || (depth > 32 && depth > abs.kslv * 2)
                 || self.ts.rel.num_var() > MAX_VARS / (depth + 1)
-                || depth < self.localabs.kslv)
+                || depth < abs.kslv)
         {
             return None;
         }
-        self.localabs.uts.unroll_to(depth);
-        for k in self.localabs.kslv + 1..=depth {
-            self.localabs
-                .uts
-                .load_trans(&mut self.localabs.solver, k, !self.cfg.abs_cst);
+        abs.uts.unroll_to(depth);
+        for k in abs.kslv + 1..=depth {
+            abs.uts.load_trans(&mut abs.solver, k, !self.cfg.abs_cst);
         }
-        self.localabs.kslv = depth;
+        abs.kslv = depth;
         let mut assump = LitVec::new();
-        for (k, v) in self.localabs.opt.iter() {
+        for (k, v) in abs.uts.opt.iter() {
             if !self.localabs.refine.contains(k) {
                 assump.push(v.lit());
             }
         }
         assump.shuffle(&mut self.rng);
-        match self.localabs.check(assump, self.cfg.adaptive) {
+        match abs.check(assump, self.cfg.adaptive) {
             Refinement::Concrete => None,
             Refinement::Core(assump) => {
                 for l in assump {
-                    let ln = self.localabs.opt_rev[&l.var()];
+                    let ln = abs.opt_rev[&l.var()];
                     assert!(!self.localabs.refine.contains(&ln));
                     self.localabs.refine.insert(ln);
-                    self.localabs.solver.add_clause(&[l]);
+                    abs.solver.add_clause(&[l]);
                 }
                 info!("localabs: refine size: {}", self.localabs.refine.len());
                 Some(false)
             }
             Refinement::Witness => {
                 info!("localabs: cex checking passed");
-                self.localabs.foundcex = true;
                 Some(true)
             }
         }
@@ -452,6 +470,10 @@ impl IC3 {
     // encountered at k only needs its driver at k-1. Constraints are roots
     // at every step, even when independent of the property.
     fn search_temporal_cone(&self, depth: usize) -> Option<BlCex> {
+        self.search_ordered_cone(depth, ConeOrder::Backward)
+    }
+
+    fn search_ordered_cone(&self, depth: usize, order: ConeOrder) -> Option<BlCex> {
         let ts = &*self.ts;
         if ts.init.values().any(|l| l.try_constant().is_none()) {
             return None;
@@ -460,9 +482,7 @@ impl IC3 {
         unroll.unroll_to(depth);
         let mut solver = kissat::Kissat::new();
         ts.load_init(&mut solver);
-        Self::load_temporal_cone(&unroll, &mut solver, ConeOrder::Backward, || {
-            self.is_interrupted()
-        })?;
+        Self::load_temporal_cone(&unroll, &mut solver, order, || self.is_interrupted())?;
         if !solver.solve_bounded(100_000, || self.is_interrupted())? {
             return None;
         }
@@ -598,6 +618,15 @@ impl IC3 {
         }
         let target = depth + depth / 4 + 1;
         if self.ts.rel.num_var() > 4_000_000 / (target + 1) {
+            return None;
+        }
+        if let Some(trace) = refine::search(&self.ts, target, || self.is_interrupted())
+            && let Some(path) = self.replay_cone(&self.rst.restore_cex(&trace))
+        {
+            log::info!("IC3 replayed a pipeline trace after refining gate definitions");
+            return Some(path);
+        }
+        if self.is_interrupted() {
             return None;
         }
         self.search_cone((*self.ts).clone(), target, None)
@@ -776,4 +805,33 @@ fn polarized_cone_tracks_shared_gates_and_inverted_latch_edges() {
             );
         }
     }
+}
+
+#[test]
+fn allocate_unrolling_only_for_refinement_or_scheduled_lookahead() {
+    use logicrs::Lit;
+    let mut ts = Transys::new();
+    let i = ts.new_var();
+    ts.add_input(i);
+    ts.constraint.push(i.lit());
+    for _ in 0..32 {
+        let v = ts.new_var();
+        ts.add_latch(v, Some(Lit::FALSE), v.lit());
+    }
+    ts.bad.push(ts.latch[0].lit());
+    let mut cfg = IC3Config::default();
+    assert!(LocalAbs::new(&ts, &cfg).bounded.is_some());
+    cfg.inn = true;
+    let independent = LocalAbs::new(&ts, &cfg);
+    assert!(independent.probe_small && independent.bounded.is_none());
+    cfg.inn = false;
+    cfg.adaptive = false;
+    let concrete = LocalAbs::new(&ts, &cfg);
+    assert!(concrete.bounded.is_none());
+    assert!(concrete.refine_has(i) && concrete.refine_has(ts.latch[1]));
+    cfg.abs_cst = true;
+    assert!(LocalAbs::new(&ts, &cfg).bounded.is_some());
+    cfg.abs_cst = false;
+    cfg.abs_trans = true;
+    assert!(LocalAbs::new(&ts, &cfg).bounded.is_some());
 }

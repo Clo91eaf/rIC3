@@ -117,6 +117,12 @@ pub(super) fn prove(ts: &Transys, stop: impl Fn() -> bool) -> Option<usize> {
 // complete bad predicate, an initial clause or any prefix constraint.
 // Removing other clauses can only weaken this UNSAT query.
 fn prove_at(ts: &Transys, depth: usize, pairs: &[(Lit, Lit)], stop: impl Fn() -> bool) -> bool {
+    if stop() {
+        return false;
+    }
+    // The two sides of each comparison must remain available as separate
+    // SAT assumptions even if the error output would absorb their gates.
+    let rel = ts.simplified_relation(pairs.iter().flat_map(|&(a, b)| [a, b]));
     let mut u = TransysUnroll::new(ts);
     u.unroll_to(depth);
     let id = |l: Lit| usize::from(l.var());
@@ -143,16 +149,17 @@ fn prove_at(ts: &Transys, depth: usize, pairs: &[(Lit, Lit)], stop: impl Fn() ->
         for l in ts.constraint() {
             needed[id(u.lit_next(l, k))] = true;
         }
-        for (v, _) in ts.rel.iter().rev() {
+        for (v, _) in rel.iter().rev() {
             if needed[id(u.lit_next(v.lit(), k))] {
-                for &d in ts.rel.dep(v) {
+                for &d in rel.dep(v) {
                     needed[id(u.lit_next(d.lit(), k))] = true;
                 }
             }
         }
     }
-    // Keep the original variable order among the surviving gates.
-    let mut s = cadical::CaDiCaL::new();
+    // All bit queries share the same window. Preprocess it once, then keep
+    // the resulting clauses and learned information across assumptions.
+    let mut s = cadical::CaDiCaL::for_comparisons();
     let map: Vec<_> = needed
         .iter()
         .map(|&use_it| use_it.then(|| s.new_var().lit()))
@@ -173,7 +180,7 @@ fn prove_at(ts: &Transys, depth: usize, pairs: &[(Lit, Lit)], stop: impl Fn() ->
         if stop() {
             return false;
         }
-        for (v, cs) in ts.rel.iter().skip(1) {
+        for (v, cs) in rel.iter().skip(1) {
             if !needed[id(u.lit_next(v.lit(), k))] {
                 continue;
             }
@@ -195,14 +202,40 @@ fn prove_at(ts: &Transys, depth: usize, pairs: &[(Lit, Lit)], stop: impl Fn() ->
         s.add_clause(&clause);
     }
     s.add_clause(&[remap(bad)]);
-    for &(x, y) in pairs {
-        let (a, b) = (remap(u.lit_next(x, depth)), remap(u.lit_next(y, depth)));
-        for test in [[!a, b], [a, !b]] {
-            if stop() || s.solve_limited(&test, 120000) != Some(false) {
-                return false;
-            }
-            s.add_clause(&[!test[0], !test[1]]);
+    let operands: Vec<_> = pairs
+        .iter()
+        .map(|&(x, y)| [x, y].map(|l| remap(u.lit_next(l, depth))))
+        .collect();
+    // Only these variables will be referenced after preprocessing. The
+    // initial conditions, constraints and full bad predicate are permanent.
+    for l in operands.iter().flatten() {
+        s.set_frozen(l.var(), true);
+    }
+    if stop() {
+        return false;
+    }
+    // Additional simplification rounds cost more than they save here.
+    if let Some(satisfiable) = s.simplify_with_rounds(1) {
+        return !satisfiable;
+    }
+    for [a, b] in operands {
+        if stop() {
+            return false;
         }
+        // Share the conflict budget between both directions of a mismatch.
+        // Define the XOR only when needed, after window simplification.
+        let different = s.new_var().lit();
+        s.add_clause(&[!different, a, b]);
+        s.add_clause(&[!different, !a, !b]);
+        s.add_clause(&[different, a, !b]);
+        s.add_clause(&[different, !a, b]);
+        if s.solve_limited(&[different], 240_000) != Some(false) {
+            return false;
+        }
+        // Expose the equality directly to subsequent bits and the final
+        // property check, without requiring another decision on the XOR.
+        s.add_clause(&[a, !b]);
+        s.add_clause(&[!a, b]);
     }
     // Verify the whole query, including any bits absent from the chain.
     !stop() && s.solve_limited(&[], 8000) == Some(false)
@@ -255,6 +288,95 @@ mod tests {
         assert!(!prove_at(&ts, 2, &pairs, || false));
         ts.constraint.clear();
         assert!(!prove_at(&ts, 1, &pairs, || false));
+    }
+
+    #[test]
+    fn frame_reduction_preserves_internal_comparison_operands() {
+        let mut ts = Transys::new();
+        let a = ts.new_var();
+        let b = ts.new_var();
+        let c = ts.new_var();
+        for v in [a, b, c] {
+            ts.add_input(v);
+        }
+        let x = ts.rel.new_and([a.lit(), !b.lit()]);
+        let y = ts.rel.new_or([x, c.lit()]);
+        ts.bad.push(ts.rel.new_xor(x, y));
+        let rel = ts.simplified_relation([x, !y]);
+        let mut s = cadical::CaDiCaL::new();
+        s.new_var_to(ts.max_var());
+        s.add_clause(&[Lit::TRUE]);
+        for clause in rel.clause() {
+            s.add_clause(clause);
+        }
+        for i in 0..8 {
+            let input = [(a, 1), (b, 2), (c, 4)].map(|(v, bit)| v.lit().not_if(i & bit == 0));
+            let left = i & 3 == 1;
+            let right = left || i & 4 != 0;
+            assert!(s.solve(&input));
+            for (signal, value) in [(x, left), (y, right), (ts.bad[0], left ^ right)] {
+                assert!(!s.solve(&[input[0], input[1], input[2], signal.not_if(value)]));
+            }
+        }
+    }
+
+    #[test]
+    fn window_preprocessing_preserves_each_delayed_comparison() {
+        let mut ts = Transys::new();
+        let select = ts.new_var();
+        ts.add_input(select);
+        let saved = ts.new_var();
+        ts.add_latch(saved, None, select.lit());
+        let mut pairs = Vec::new();
+        let mut mismatches = Vec::new();
+        for _ in 0..16 {
+            // Compare a registered mux with a mux of the registered inputs.
+            let [a, b] = std::array::from_fn(|_| {
+                let input = ts.new_var();
+                ts.add_input(input);
+                let delayed = ts.new_var();
+                ts.add_latch(delayed, None, input.lit());
+                (input.lit(), delayed.lit())
+            });
+            let mux = ts.rel.new_ite(select.lit(), a.0, b.0);
+            let output = ts.new_var();
+            ts.add_latch(output, None, mux);
+            let reference = ts.rel.new_ite(saved.lit(), a.1, b.1);
+            pairs.push((output.lit(), reference));
+            mismatches.push(ts.rel.new_xor(output.lit(), reference));
+        }
+        ts.bad.push(ts.rel.new_or(mismatches));
+        assert!(!prove_at(&ts, 0, &pairs, || false));
+        assert!(prove_at(&ts, 1, &pairs, || false));
+        for &(output, _) in &pairs {
+            let correct = ts.next(output);
+            ts.next.insert(output.var(), !correct);
+            assert!(!prove_at(&ts, 1, &pairs, || false));
+            ts.next.insert(output.var(), correct);
+        }
+    }
+
+    #[test]
+    fn mismatch_checks_cover_both_directions_and_signed_operands() {
+        for inverted in [false, true] {
+            for direction in [false, true] {
+                let mut ts = Transys::new();
+                let x = ts.new_var();
+                let y = ts.new_var();
+                ts.add_input(x);
+                ts.add_input(y);
+                let a = x.lit();
+                let b = y.lit().not_if(inverted);
+                ts.bad.push(ts.rel.new_xor(a, b));
+                // Permit only one of the two ways the comparison can fail.
+                ts.constraint
+                    .push(ts.rel.new_or([a.not_if(direction), b.not_if(!direction)]));
+                assert!(!prove_at(&ts, 0, &[(a, a), (a, b)], || false));
+                ts.constraint
+                    .push(ts.rel.new_or([a.not_if(!direction), b.not_if(direction)]));
+                assert!(prove_at(&ts, 0, &[(a, a), (a, b)], || false));
+            }
+        }
     }
 
     #[test]

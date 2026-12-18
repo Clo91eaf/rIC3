@@ -1,0 +1,3 @@
+model,variant,elapsed_s,targets,cases,proof_sha256
+2024/sosylab/eca-rers2012/Problem13_label56.aig,release,48.897230301983654,113,3671,11c20b7265fd622d0ad56d014ec7334e5dfe9261614d96a051fa554bd68ca2b4
+2024/sosylab/eca-rers2012/Problem13_label59.aig,release,52.68783172502299,116,3571,e37dcdc67606303f6d8b56336cbe92aab87bcdda71b48a2d2d85a3504d530849

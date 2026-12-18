@@ -1,0 +1,5 @@
+model,trial,variant,cpu,result,seconds
+2024/sosylab/eca-rers2012/Problem11_label08.aig,0,retained,24,SAT,1.7447041980049107
+2024/sosylab/eca-rers2012/Problem11_label08.aig,0,combined,25,SAT,2.1364064980007242
+2024/sosylab/eca-rers2012/Problem11_label08.aig,1,retained,25,SAT,2.0025892939884216
+2024/sosylab/eca-rers2012/Problem11_label08.aig,1,combined,24,SAT,1.680593344004592

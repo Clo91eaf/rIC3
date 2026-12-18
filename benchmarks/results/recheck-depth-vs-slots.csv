@@ -1,0 +1,13 @@
+model,trial,variant,flags,result,seconds
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p472.aig,0,base,,UNSAT,4.264970226009609
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p472.aig,0,new,,UNSAT,4.099941527005285
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p472.aig,1,new,,UNSAT,4.215972090983996
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p472.aig,1,base,,UNSAT,4.2138499939756
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p472.aig,2,base,,UNSAT,4.732824442005949
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p472.aig,2,new,,UNSAT,3.9538193109910935
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,0,new,,UNSAT,7.481872653996106
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,0,base,,UNSAT,7.506008900003508
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,1,base,,UNSAT,7.129208994010696
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,1,new,,UNSAT,6.696068068995373
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,2,new,,UNSAT,6.383481651020702
+2025/sosylab/safety-func/systemc/mem_slave_tlm.4.cil.aig,2,base,,UNSAT,6.440851452993229

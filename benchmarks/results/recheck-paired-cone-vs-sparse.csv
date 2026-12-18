@@ -1,0 +1,9 @@
+model,trial,variant,cpu,result,seconds
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d128_e0.aig,0,sparse,24,SAT,3.2290750769898295
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d128_e0.aig,0,paired-cone,25,SAT,3.232786392007256
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d128_e0.aig,1,sparse,25,SAT,3.384234044002369
+2019/mann/data-integrity/unsafe/arbitrated_top_n4_w64_d128_e0.aig,1,paired-cone,24,SAT,3.3016965060087387
+2024/sosylab/eca-rers2012/Problem11_label08.aig,0,sparse,26,SAT,1.43629214700195
+2024/sosylab/eca-rers2012/Problem11_label08.aig,0,paired-cone,27,SAT,1.4634733189886902
+2024/sosylab/eca-rers2012/Problem11_label08.aig,1,sparse,27,SAT,1.4800424479763024
+2024/sosylab/eca-rers2012/Problem11_label08.aig,1,paired-cone,26,SAT,1.433065897988854

@@ -201,6 +201,7 @@ impl Transys {
 }
 
 pub struct AigFrontend {
+    source: Option<Aig>,
     ts: Transys,
     ts_symbols: VarSymbols,
     original_vars: Vec<Var>,
@@ -260,6 +261,7 @@ impl AigFrontend {
             ts_symbols,
             original_vars,
             original_inputs,
+            source: crate::ic3::delayed::candidate(&aig).then_some(aig),
         }
     }
 
@@ -274,6 +276,10 @@ impl AigFrontend {
 }
 
 impl Frontend for AigFrontend {
+    fn take_aig(&mut self) -> Option<Aig> {
+        self.source.take()
+    }
+
     fn ts(&mut self) -> (Transys, VarSymbols) {
         (self.ts.clone(), self.ts_symbols.clone())
     }

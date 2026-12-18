@@ -21,6 +21,35 @@ fn counter(bad: usize) -> Transys {
     ts
 }
 
+#[test]
+fn repeated_literal_deletion_keeps_only_the_unreachable_counter_bit() {
+    for ctg in [false, true] {
+        let mut cfg = IC3Config::default();
+        cfg.adaptive = false;
+        cfg.ctg = ctg;
+        cfg.preproc.scorr = false;
+        cfg.preproc.frts = false;
+        let mode = mic::MicType::from_config(&cfg);
+        let mut engine = IC3::new(cfg, counter(3), VarSymbols::default());
+        engine.extend();
+        engine.extend();
+        let [lo, hi] = engine.ts.latch.as_slice() else {
+            panic!("expected two counter bits");
+        };
+        let (lo, hi) = (lo.lit(), hi.lit());
+        // From zero only the low bit can be set in one tick. Both
+        // polarities of that bit must disappear from the respective cubes.
+        for low in [lo, !lo, lo] {
+            let cube = engine.mic(1, LitVec::from([low, hi]), &[], mode);
+            assert_eq!(cube, LitVec::from(hi));
+            engine.frame.with_lits(&[!hi], |set| {
+                assert!(set.has(!hi));
+                assert!(!set.has(hi) && !set.has(low));
+            });
+        }
+    }
+}
+
 /// Latch stuck at zero, bad when set; the property is inductive.
 fn stuck_latch() -> Transys {
     let mut ts = Transys::new();
@@ -137,12 +166,13 @@ fn lookahead_preserves_frames_and_returns_a_concrete_trace() {
     engine.extend();
     for n in 1..=2 {
         engine.statistic.num_mic = n * 32;
-        assert_eq!(engine.probe_cex(), None);
+        assert!(engine.probe_cex().is_none());
         assert_eq!(engine.completed_depth, None);
         assert_eq!(engine.level(), 0);
     }
     engine.statistic.num_mic = 96;
-    assert_eq!(engine.probe_cex(), Some(20));
+    let evidence = engine.probe_cex().unwrap();
+    assert_eq!(engine.accept(evidence), McResult::SAT(20));
     let cex = engine.cex();
     assert_eq!(cex.len(), 21);
     let bad = engine.ots.bad[0];
@@ -159,7 +189,7 @@ fn lookahead_respects_constraints_and_explicit_bounds() {
         engine.extend();
         for n in 1..=4 {
             engine.statistic.num_mic = n * 32;
-            assert_eq!(engine.probe_cex(), None);
+            assert!(engine.probe_cex().is_none());
         }
         assert_eq!(engine.result[0], McResult::Unknown(None));
     }
@@ -184,7 +214,9 @@ fn adaptive_search_leaves_explicit_strategies_alone() {
 fn simulation_checks_the_original_transition_system() {
     let mut engine = ic3(usize::MAX, false, delay_line_of_length(true, 70));
     assert_eq!(engine.check()[0], McResult::SAT(70));
-    let trace = engine.simulated.as_ref().unwrap();
+    let Some(Evidence::Trace(trace)) = &engine.evidence else {
+        panic!("expected a replayed trace");
+    };
     assert_eq!(trace.len(), 71);
     let ts = &engine.ots;
     assert_eq!(trace.replay_complete(ts, true), Some(0));
@@ -208,10 +240,36 @@ fn simulation_checks_the_original_transition_system() {
 }
 
 #[test]
+fn early_trace_respects_the_configured_search_limits() {
+    // A counter requires three IC3 frames. A forced delay line by itself
+    // can yield a much longer concrete witness while blocking frame two.
+    let mut ts = counter(3);
+    let input = ts.new_var();
+    ts.add_input(input);
+    ts.constraint.push(input.lit());
+    for _ in 0..62 {
+        let latch = ts.new_var();
+        ts.add_latch(latch, Some(Lit::FALSE), input.lit());
+    }
+    let mut cfg = IC3Config::default();
+    let mut engine = build(cfg.clone(), ts.clone(), VarSymbols::default());
+    assert_eq!(engine.check()[0], McResult::SAT(3));
+
+    cfg.end = 2;
+    let mut bounded = build(cfg.clone(), ts.clone(), VarSymbols::default());
+    assert_eq!(bounded.check()[0], McResult::Unknown(Some(2)));
+
+    cfg.end = usize::MAX;
+    cfg.time_limit = Some(0);
+    let mut expired = build(cfg, ts, VarSymbols::default());
+    assert_eq!(expired.check()[0], McResult::Unknown(None));
+}
+
+#[test]
 fn simulation_cannot_prove_safety_or_override_bounds() {
     for (enabled, end) in [(false, usize::MAX), (true, 30)] {
         let engine = ic3(end, false, delay_line_of_length(enabled, 70));
-        assert!(engine.simulate_cex().is_none());
+        assert!(engine.trace_search().simulate_cex().is_none());
     }
 }
 
@@ -226,7 +284,7 @@ fn refinement_budget_restores_concrete_lifting() {
         assert_eq!(engine.check_cex_by_bmc(65), None);
         engine.restart_concrete();
         assert!(!engine.cfg.abs_cst && !engine.cfg.abs_trans);
-        assert!(engine.localabs.cex().is_none());
+        assert!(engine.evidence.is_none());
         assert_eq!(
             engine.check()[0],
             if enabled {
@@ -270,6 +328,102 @@ fn paired_search_diversifies_after_a_concentrated_stall() {
     assert!(engine.paired_parent_bias());
     engine.retry = None;
     assert!(engine.paired_parent_bias());
+}
+
+#[test]
+fn a_failed_pair_query_does_not_discharge_earlier_depths() {
+    // The counter is back at zero at step 12, but reaches one at step 1.
+    let ts = counter(1);
+    let mut engine = ic3(usize::MAX, false, ts.clone());
+    engine.localabs.probe_pair = true;
+    assert_eq!(engine.check()[0], McResult::SAT(1));
+    assert!(!engine.localabs.probe_pair);
+    assert_eq!(engine.cex().replay_complete(&ts, true), Some(0));
+}
+
+#[test]
+fn a_missing_phase_keeps_the_original_wide_probe_until_level_sixteen() {
+    let ts = counter(1);
+    let mut engine = ic3(usize::MAX, false, ts.clone());
+    engine.cfg.inn = true;
+    engine.clock_search = clock::Schedule::AtStall;
+    engine.wide_probe = Some(Box::new((*engine.ts).clone()));
+    engine.statistic.num_mic = 128;
+    for _ in 0..=8 {
+        engine.extend();
+    }
+    assert!(engine.probe_blocking().is_none());
+    assert_eq!(engine.clock_search, clock::Schedule::Disabled);
+    assert!(engine.wide_probe.is_some());
+    while engine.level() < 16 {
+        engine.extend();
+    }
+    let evidence = engine.probe_blocking().unwrap();
+    assert!(engine.wide_probe.is_none());
+    assert_eq!(engine.accept(evidence), McResult::SAT(1));
+    assert_eq!(engine.cex().replay_complete(&ts, true), Some(0));
+}
+
+#[test]
+fn stopping_after_four_failures_keeps_the_inductive_cube() {
+    // Every proper subset of the eight bits can be high after one step.
+    // No literal may be deleted from the cube that requires all eight.
+    let mut ts = Transys::new();
+    let mut inputs = Vec::new();
+    let mut state = Vec::new();
+    for _ in 0..8 {
+        let input = ts.new_var();
+        ts.add_input(input);
+        let latch = ts.new_var();
+        ts.add_latch(latch, Some(Lit::FALSE), input.lit());
+        inputs.push(input.lit());
+        state.push(latch.lit());
+    }
+    ts.constraint.push(!ts.rel.new_and(inputs));
+    ts.bad.push(ts.rel.new_and(state));
+    for (paired, attempts) in [(true, 4), (false, 8)] {
+        let mut cfg = IC3Config::default();
+        cfg.adaptive = false;
+        cfg.ctg = false;
+        cfg.preproc.scorr = false;
+        cfg.preproc.frts = false;
+        let mode = mic::MicType::from_config(&cfg);
+        let mut engine = IC3::new(cfg, ts.clone(), VarSymbols::default());
+        engine.extend();
+        engine.extend();
+        engine.paired_internal = paired;
+        for _ in 0..32 {
+            engine.statistic.mic_drop.fail();
+        }
+        engine.statistic.num_down = 32;
+        let mut cube: LitVec = engine.ts.latch.iter().map(|v| v.lit()).collect();
+        assert_eq!(cube.len(), 8);
+        let mut result = engine.mic(1, cube.clone(), &[], mode);
+        assert_eq!(engine.statistic.num_down, 32 + attempts);
+        result.sort_unstable();
+        cube.sort_unstable();
+        assert_eq!(result, cube);
+    }
+}
+
+#[test]
+fn paired_deletion_limit_can_recover_after_a_slow_start() {
+    let mut engine = ic3(usize::MAX, false, counter(3));
+    for _ in 0..32 {
+        engine.statistic.mic_drop.fail();
+    }
+    engine.statistic.num_down = 32;
+    assert_eq!(engine.mic_failure_limit(), usize::MAX);
+    engine.paired_internal = true;
+    engine.statistic.num_down = 31;
+    assert_eq!(engine.mic_failure_limit(), usize::MAX);
+    engine.statistic.num_down = 32;
+    assert_eq!(engine.mic_failure_limit(), 4);
+    for _ in 0..8 {
+        engine.statistic.num_down += 1;
+        engine.statistic.mic_drop.success();
+    }
+    assert_eq!(engine.mic_failure_limit(), usize::MAX);
 }
 
 #[test]
@@ -442,16 +596,22 @@ fn input_sampling_requires_a_concrete_step() {
 fn induction_uses_a_proven_prefix_and_checks_every_missing_base_case() {
     for enabled in [true, false] {
         let mut engine = ic3(usize::MAX, false, delay_line(enabled));
-        assert_eq!(engine.try_induction(16), None);
+        assert!(engine.try_induction(16).is_none());
         // A twenty-stage line initialized to zero is safe through step 16.
         assert_eq!(engine.complete_depth(16), None);
+        let evidence = engine.try_induction(16).unwrap();
+        assert!(engine.evidence.is_none());
+        let result = engine.accept(evidence);
         if enabled {
-            assert_eq!(engine.try_induction(16), Some(McResult::SAT(20)));
+            assert_eq!(result, McResult::SAT(20));
             assert_eq!(engine.cex().replay_complete(&engine.ots, true), Some(0));
-            assert!(engine.induction_depth.is_none());
+            assert!(matches!(engine.evidence, Some(Evidence::Trace(_))));
         } else {
-            assert_eq!(engine.try_induction(16), Some(McResult::UNSAT));
-            assert_eq!(engine.induction_depth, Some(20));
+            assert_eq!(result, McResult::UNSAT);
+            assert!(matches!(
+                engine.evidence,
+                Some(Evidence::Induction { depth: 20, .. })
+            ));
             assert!(engine.proof().proof.latch.len() > engine.ots.latch.len());
         }
     }
@@ -487,11 +647,12 @@ fn relational_induction_needs_both_base_and_arbitrary_state_queries() {
         let mut engine = ic3(usize::MAX, false, ts);
         assert!(engine.try_induction(5).is_none());
         engine.complete_depth(5);
-        assert_eq!(
-            engine.try_induction(5),
-            (case == 0).then_some(McResult::UNSAT)
-        );
-        assert_eq!(engine.induction_depth, (case == 0).then_some(7));
+        match engine.try_induction(5) {
+            Some(Evidence::Induction { depth: 7, .. }) => assert_eq!(case, 0),
+            None => assert_ne!(case, 0),
+            _ => panic!("unexpected induction evidence"),
+        }
+        assert!(engine.evidence.is_none());
     }
 }
 
@@ -593,7 +754,7 @@ fn simulation_preserves_short_pulses_with_few_controls() {
     ts.bad
         .push(ts.rel.new_and([high, first.lit(), second.lit()]));
     let engine = ic3(usize::MAX, false, ts.clone());
-    let trace = engine.simulate_cex().unwrap();
+    let trace = engine.trace_search().simulate_cex().unwrap();
     assert_eq!(trace.len(), 3);
     assert_eq!(trace.replay_complete(&ts, true), Some(0));
 }
@@ -734,7 +895,8 @@ fn proved_first_sample_keeps_the_second_lookahead() {
     engine.extend();
     engine.completed_depth = Some(6);
     engine.statistic.num_mic = 32;
-    assert_eq!(engine.probe_cex(), Some(10));
+    let evidence = engine.probe_cex().unwrap();
+    assert_eq!(engine.accept(evidence), McResult::SAT(10));
     assert_eq!(engine.cex().len(), 11);
     assert_eq!(engine.completed_depth, Some(6));
 }
@@ -788,4 +950,51 @@ fn wide_input_bus_keeps_the_concrete_transition_relation() {
     manual.adaptive = false;
     manual.adapt(&ts);
     assert!(manual.preproc.scorr && manual.preproc.frts);
+}
+
+#[test]
+fn optional_search_only_publishes_the_accepted_witness() {
+    use crate::{McBlCertificate, McCertificate, tracer::witness_channel_tracer};
+    let mut engine = ic3(usize::MAX, false, delay_line_of_length(true, 70));
+    let (tx, rx) = witness_channel_tracer();
+    engine.add_tracer(Box::new(tx));
+    engine.extend();
+    let plan = SearchPlan::new(&engine);
+    let trace = plan.start(&mut engine).unwrap();
+    assert_eq!(trace.result(), McResult::SAT(70));
+    assert!(engine.evidence.is_none());
+    assert!(rx.try_recv().is_err());
+    assert_eq!(engine.finish_search(trace)[0], McResult::SAT(70));
+    let McCertificate::Bl(McBlCertificate::SAT(cex)) = rx.try_recv().unwrap() else {
+        panic!("expected a bit-level counterexample");
+    };
+    assert_eq!(cex.replay_complete(&engine.ots, true), Some(0));
+    assert!(rx.try_recv().is_err());
+}
+
+#[test]
+fn missed_search_preserves_the_frame_result_and_its_certificate() {
+    use crate::{McBlCertificate, McCertificate, tracer::witness_channel_tracer};
+    // Ordinary blocking can finish a deeper trace before reaching the bound.
+    // Only the accepted frame result may emit a certificate.
+    for (model, expected) in [
+        (counter(3), McResult::Unknown(Some(2))),
+        (delay_line_of_length(true, 70), McResult::SAT(70)),
+    ] {
+        let mut engine = ic3(2, false, model);
+        let (tx, rx) = witness_channel_tracer();
+        engine.add_tracer(Box::new(tx));
+        assert_eq!(engine.check()[0], expected);
+        assert!(engine.evidence.is_none());
+        if let McResult::SAT(depth) = expected {
+            let McCertificate::Bl(McBlCertificate::SAT(cex)) = rx.try_recv().unwrap() else {
+                panic!("expected an obligation trace");
+            };
+            assert_eq!(cex.len(), depth + 1);
+            assert_eq!(cex.replay_complete(&engine.ots, true), Some(0));
+        } else {
+            assert_eq!(engine.completed_depth, Some(2));
+        }
+        assert!(rx.try_recv().is_err());
+    }
 }

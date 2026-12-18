@@ -54,28 +54,29 @@ impl IC3 {
     fn down(
         &mut self,
         frame: usize,
-        cube: &LitVec,
+        cube: &mut LitVec,
         keep: &GHashSet<Lit>,
         full: &LitVec,
         constraint: &[LitVec],
         cex: &mut Vec<(LitOrdVec, LitOrdVec)>,
     ) -> Option<LitVec> {
-        let mut cube = cube.clone();
         self.statistic.num_down += 1;
         loop {
-            if self.tsctx.cube_subsume_init(&cube) {
+            if self.tsctx.cube_subsume_init(cube) {
                 return None;
             }
-            let lemma = LitOrdVec::new(cube.clone());
-            if cex
-                .iter()
-                .any(|(s, t)| !lemma.subsume(s) && lemma.subsume(t))
-            {
-                return None;
+            if !cex.is_empty() {
+                let lemma = LitOrdVec::new(cube.clone());
+                if cex
+                    .iter()
+                    .any(|(s, t)| lemma.subsume(t) && !lemma.subsume(s))
+                {
+                    return None;
+                }
             }
             self.statistic.num_down_sat += 1;
             if self
-                .blocked(frame, &cube)
+                .blocked(frame, cube)
                 .with_act_order(false)
                 .with_strengthen()
                 .with_constraint(constraint)
@@ -83,23 +84,20 @@ impl IC3 {
             {
                 return Some(self.solvers[frame - 1].inductive_core().unwrap());
             }
-            let mut ret = false;
-            let mut cube_new = LitVec::new();
-            for lit in cube {
-                if keep.contains(&lit) {
-                    if let Some(true) = self.solvers[frame - 1].sat_value(lit) {
-                        cube_new.push(lit);
-                    } else {
-                        ret = true;
-                        break;
-                    }
-                } else if let Some(true) = self.solvers[frame - 1].sat_value(lit)
-                    && !self.solvers[frame - 1].flip_to_none(lit.var())
-                {
-                    cube_new.push(lit);
+            let solver = &mut self.solvers[frame - 1];
+            let mut lost_kept = false;
+            cube.retain(|&lit| {
+                if lost_kept {
+                    return false;
                 }
-            }
-            cube = cube_new;
+                let holds = solver.sat_value(lit) == Some(true);
+                if keep.contains(&lit) {
+                    lost_kept = !holds;
+                    holds
+                } else {
+                    holds && !solver.flip_to_none(lit.var())
+                }
+            });
             let mut s = LitVec::new();
             let mut t = LitVec::new();
             for l in full.iter() {
@@ -113,7 +111,7 @@ impl IC3 {
                 }
             }
             cex.push((LitOrdVec::new(s), LitOrdVec::new(t)));
-            if ret {
+            if lost_kept {
                 return None;
             }
         }
@@ -122,21 +120,20 @@ impl IC3 {
     fn ctg_down(
         &mut self,
         frame: usize,
-        cube: &LitVec,
+        cube: &mut LitVec,
         keep: &GHashSet<Lit>,
         full: &LitVec,
         parameter: DropVarParameter,
     ) -> Option<LitVec> {
-        let mut cube = cube.clone();
         self.statistic.num_down += 1;
         let mut ctg = 0;
         loop {
-            if self.tsctx.cube_subsume_init(&cube) {
+            if self.tsctx.cube_subsume_init(cube) {
                 return None;
             }
             self.statistic.num_down_sat += 1;
             if self
-                .blocked(frame, &cube)
+                .blocked(frame, cube)
                 .with_act_order(false)
                 .with_strengthen()
                 .try_generalize()?
@@ -150,12 +147,6 @@ impl IC3 {
                 }
             }
             let (model, _) = self.get_pred(frame, false);
-            let cex_set: GHashSet<Lit> = GHashSet::from_iter(model.iter().cloned());
-            // for lit in cube.iter() {
-            //     if keep.contains(lit) && !cex_set.contains(lit) {
-            //         return None;
-            //     }
-            // }
             if ctg < parameter.max
                 && frame > 1
                 && !self.tsctx.cube_subsume_init(&model)
@@ -170,38 +161,30 @@ impl IC3 {
                 continue;
             }
             ctg = 0;
-            let mut cube_new = LitVec::new();
-            for lit in cube {
-                if cex_set.contains(&lit) {
-                    cube_new.push(lit);
-                } else if keep.contains(&lit) {
-                    return None;
-                }
-            }
-            cube = cube_new;
+            self.frame.with_lits(&model, |pred| {
+                let mut lost_kept = false;
+                cube.retain(|lit| {
+                    let present = pred.has(*lit);
+                    lost_kept |= !present && keep.contains(lit);
+                    present
+                });
+                (!lost_kept).then_some(())
+            })?;
         }
     }
 
-    fn handle_down_success(
-        &mut self,
-        _frame: usize,
-        cube: LitVec,
-        i: usize,
-        mut new_cube: LitVec,
-    ) -> (LitVec, usize) {
-        new_cube = cube
-            .iter()
-            .filter(|l| new_cube.contains(l))
-            .cloned()
-            .collect();
-        let new_i = new_cube
-            .iter()
-            .position(|l| !(cube[0..i]).contains(l))
-            .unwrap_or(new_cube.len());
-        if new_i < new_cube.len() {
-            assert!(!(cube[0..=i]).contains(&new_cube[new_i]))
+    // Internal signals can produce long cores with few removable literals.
+    // Reconsider the limit at the start of each cube so a change in the
+    // success rate can restore exhaustive deletion.
+    pub(super) fn mic_failure_limit(&self) -> usize {
+        if self.paired_internal
+            && self.statistic.num_down >= 32
+            && self.statistic.mic_drop.rate().is_some_and(|r| r < 0.2)
+        {
+            4
+        } else {
+            usize::MAX
         }
-        (new_cube, new_i)
     }
 
     fn mic_by_drop_var(
@@ -232,26 +215,40 @@ impl IC3 {
         if self.cfg.parent_lemma
             && let Some(parent) = self.frame.parent_lemma(&cube, frame)
         {
-            let parent = GHashSet::from_iter(parent);
-            cube.sort_by_key(|x| parent.contains(x));
+            self.frame
+                .with_lits(&parent, |set| cube.sort_by_key(|x| set.has(*x)));
         }
         let mut keep = GHashSet::new();
+        let mut trial = LitVec::new_with_cap(cube.len());
+        let limit = self.mic_failure_limit();
+        let mut failures = 0;
         let mut i = 0;
-        while i < cube.len() {
+        // The current cube is already inductive relative to this frame.
+        // Stopping early only forgoes further strengthening.
+        while i < cube.len() && failures < limit {
             if keep.contains(&cube[i]) {
                 i += 1;
                 continue;
             }
-            let mut removed_cube = cube.clone();
-            removed_cube.remove(i);
+            trial.clear();
+            trial.extend_from_slice(&cube[..i]);
+            trial.extend_from_slice(&cube[i + 1..]);
             let mic = if parameter.level == 0 {
-                self.down(frame, &removed_cube, &keep, &cube, constraint, &mut cex)
+                self.down(frame, &mut trial, &keep, &cube, constraint, &mut cex)
             } else {
-                self.ctg_down(frame, &removed_cube, &keep, &cube, parameter)
+                self.ctg_down(frame, &mut trial, &keep, &cube, parameter)
             };
             if let Some(new_cube) = mic {
+                failures = 0;
                 self.statistic.mic_drop.success();
-                (cube, i) = self.handle_down_success(frame, cube, i, new_cube);
+                // The core can drop even previously retained literals.
+                // Keep the trial order and resume at the first untried one.
+                self.frame
+                    .with_lits(&new_cube, |core| cube.retain(|l| core.has(*l)));
+                i = cube
+                    .iter()
+                    .position(|l| !keep.contains(l))
+                    .unwrap_or(cube.len());
                 if parameter.level == 0 {
                     self.solvers[frame - 1].unset_domain();
                     self.solvers[frame - 1].set_domain(
@@ -263,6 +260,7 @@ impl IC3 {
                     );
                 }
             } else {
+                failures += 1;
                 self.statistic.mic_drop.fail();
                 keep.insert(cube[i]);
                 i += 1;

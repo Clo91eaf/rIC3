@@ -1,0 +1,17 @@
+model,period,refs,prefix,suffix,constraints,wall_s
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p114.aig,2,8,0,0,sat,4.8854
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p114.aig,4,3,0,0,sat,5.1453
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p114.aig,1,4,0,10,sat,4.491
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,2,8,0,0,sat,5.0027
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,4,3,0,0,sat,4.2476
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,2,2,6,6,sat,5.0855
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,1,4,0,10,sat,4.2096
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p228.aig,2,8,0,0,sat,4.6879
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p228.aig,4,3,0,0,sat,5.1087
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p228.aig,2,2,6,6,sat,4.5875
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p228.aig,1,4,0,10,sat,5.4115
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,2,8,0,0,sat,5.1264
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,4,3,0,0,sat,5.1514
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,0,1,0,0,sat,4.1223
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,2,2,6,6,sat,4.6259
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,1,4,0,10,sat,4.3454

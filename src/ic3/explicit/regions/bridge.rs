@@ -425,6 +425,7 @@ mod tests {
 
     fn network(n: usize) -> Encoding {
         Encoding {
+            input_order: vec![],
             control: (0..n).collect(),
             data: (n..n + 8).collect(),
             forward: vec![vec![]; n],

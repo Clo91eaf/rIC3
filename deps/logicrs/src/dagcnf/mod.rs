@@ -7,7 +7,7 @@ use giputils::hash::GHashSet;
 use serde::{Deserialize, Serialize};
 use std::{
     fmt::Display,
-    iter::{Flatten, Zip, once},
+    iter::{Flatten, Zip},
     mem::take,
     ops::Index,
     slice,
@@ -41,6 +41,16 @@ impl DagCnf {
             self.dep.extend_to(n);
             self.cnf.extend_to(n);
         }
+    }
+
+    /// Discard variables appended after `last`. Gate definitions only refer
+    /// to earlier variables, so the remaining prefix is still a complete DAG.
+    pub fn truncate_after(&mut self, last: Var) {
+        assert!(last <= self.max_var);
+        let len = usize::from(last) + 1;
+        self.cnf.truncate(len);
+        self.dep.truncate(len);
+        self.max_var = last;
     }
 
     #[inline]
@@ -335,38 +345,48 @@ impl DagCnf {
     }
 
     pub fn rearrange(&mut self, additional: impl IntoIterator<Item = impl Into<Var>>) -> VarVMap {
-        let mut domain = GHashSet::from_iter(
-            additional
-                .into_iter()
-                .map(|l| l.into())
-                .chain(once(Var::CONST)),
-        );
+        // The old variable numbers are already dense indices. Scan them
+        // in order so compaction preserves the relative order of gates.
+        let mut live = VarMap::<bool>::new_with(self.max_var);
+        live[Var::CONST] = true;
+        for v in additional {
+            let v = v.into();
+            assert!(v <= self.max_var);
+            live[v] = true;
+        }
         for cls in self.clause() {
             for l in cls.iter() {
-                domain.insert(l.var());
+                live[l.var()] = true;
             }
         }
-        let mut domain = Vec::from_iter(domain);
-        domain.sort();
+        let mut rename = VarMap::<Var>::new_with(self.max_var);
         let mut domain_map = VarVMap::new();
-        let mut res = DagCnf::new();
-        for (i, d) in domain.iter().enumerate() {
-            let v = Var::new(i);
-            res.new_var_to(v);
-            domain_map.insert(*d, v);
+        let mut count = 0;
+        for old in self.var_iter() {
+            if live[old] {
+                let new = Var::new(count);
+                rename[old] = new;
+                domain_map.insert(old, new);
+                count += 1;
+            }
         }
-        let map_lit = |l: &Lit| l.map_var(|v| domain_map[v]);
-        for (i, d) in domain.iter().enumerate() {
-            if d.is_constant() {
+        let mut res = DagCnf::new();
+        res.new_var_to(Var::new(count - 1));
+        for old in self.var_iter_woc() {
+            if !live[old] {
                 continue;
             }
-            let mut cls = take(&mut self.cnf[*d]);
-            for r in cls.iter_mut() {
-                for l in r.iter_mut() {
-                    *l = map_lit(l);
+            let new = rename[old];
+            // Replacement may have made clauses unsorted or merged inputs.
+            let mut rel = take(&mut self.cnf[old]);
+            for cls in &mut rel {
+                for l in cls.iter_mut() {
+                    *l = l.map_var(|v| rename[v]);
                 }
+                cls.sort();
             }
-            res.add_rel_owned(Var::new(i), cls);
+            res.dep[new] = deps(new, &rel);
+            res.cnf[new] = rel;
         }
         *self = res;
         domain_map

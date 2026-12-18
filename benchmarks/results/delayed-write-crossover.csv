@@ -1,0 +1,17 @@
+model,candidate,trial,cpu,result,wall_s,sha256
+2024/yosyshq/appnote_123/veer/yosyshq_appnote_123_veer-p22.aig,0,0,6,UNSAT(p0),1.874709,a056e27356e6b5634425935d0689a0bd3d20fe4485ac25b5d79334201d44fd51
+2024/yosyshq/appnote_123/veer/yosyshq_appnote_123_veer-p22.aig,1,0,7,UNSAT(p0),1.569258,a056e27356e6b5634425935d0689a0bd3d20fe4485ac25b5d79334201d44fd51
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p62.aig,0,0,8,SAT(p0),3.202819,d0f6b8af38da1e62493480fe92a7637c31f767ec480322919661e3150f68e50e
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p62.aig,1,0,9,SAT(p0),3.223562,d0f6b8af38da1e62493480fe92a7637c31f767ec480322919661e3150f68e50e
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,0,0,10,UNSAT(p0),12.453867,9662902ad60f3e2103e0406a917a315f3aabd526612b031638d4ee0146ee107e
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,1,0,11,UNSAT(p0),12.374418,9662902ad60f3e2103e0406a917a315f3aabd526612b031638d4ee0146ee107e
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,0,12,SAT(p0),11.161883,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,0,13,SAT(p0),11.091254,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399
+2024/yosyshq/appnote_123/veer/yosyshq_appnote_123_veer-p22.aig,0,1,7,UNSAT(p0),1.577698,a056e27356e6b5634425935d0689a0bd3d20fe4485ac25b5d79334201d44fd51
+2024/yosyshq/appnote_123/veer/yosyshq_appnote_123_veer-p22.aig,1,1,6,UNSAT(p0),1.872671,a056e27356e6b5634425935d0689a0bd3d20fe4485ac25b5d79334201d44fd51
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p62.aig,0,1,9,SAT(p0),3.260987,d0f6b8af38da1e62493480fe92a7637c31f767ec480322919661e3150f68e50e
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p62.aig,1,1,8,SAT(p0),3.184884,d0f6b8af38da1e62493480fe92a7637c31f767ec480322919661e3150f68e50e
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,0,1,11,UNSAT(p0),12.38853,9662902ad60f3e2103e0406a917a315f3aabd526612b031638d4ee0146ee107e
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p71.aig,1,1,10,UNSAT(p0),12.362411,9662902ad60f3e2103e0406a917a315f3aabd526612b031638d4ee0146ee107e
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,0,1,13,SAT(p0),11.153344,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399
+2024/yosyshq/appnote_123/veer_axi/yosyshq_appnote_123_veer_axi-p73.aig,1,1,12,SAT(p0),11.133302,0c1ca3efeff152776a88517f8829084b4f5cf3bca2bbc458ecc22014cb9e0399

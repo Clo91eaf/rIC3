@@ -1,0 +1,13 @@
+model,cpu,trial,variant,result,seconds,cpu_s
+2024/sosylab/eca-rers2012/Problem11_label08.aig,5,0,base,SAT,2.2895394089864567,2.277078
+2024/sosylab/eca-rers2012/Problem11_label08.aig,5,0,new,SAT,2.3182195239933208,2.305932
+2024/sosylab/eca-rers2012/Problem11_label08.aig,5,1,new,SAT,2.308146758005023,2.2963590000000007
+2024/sosylab/eca-rers2012/Problem11_label08.aig,5,1,base,SAT,2.2803932309616357,2.268611
+2024/sosylab/eca-rers2012/Problem11_label08.aig,5,2,base,SAT,2.289575780974701,2.2778349999999996
+2024/sosylab/eca-rers2012/Problem11_label08.aig,5,2,new,SAT,2.318702906020917,2.3066949999999995
+2024/sosylab/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label01.aig,4,0,new,UNSAT,10.96572665090207,10.911010000000001
+2024/sosylab/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label01.aig,4,0,base,UNSAT,10.697651586029679,10.648026999999999
+2024/sosylab/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label01.aig,4,1,base,UNSAT,10.666677367989905,10.615174999999997
+2024/sosylab/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label01.aig,4,1,new,UNSAT,10.937849640962668,10.884023000000006
+2024/sosylab/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label01.aig,4,2,new,UNSAT,11.364801754010841,11.306730000000002
+2024/sosylab/combinations/pals_lcr.3.ufo.BOUNDED-6.pals+Problem12_label01.aig,4,2,base,UNSAT,10.912408159929328,10.859570999999995

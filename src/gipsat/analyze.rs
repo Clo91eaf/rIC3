@@ -55,7 +55,7 @@ impl Analyze {
 impl DagCnfSolver {
     #[inline]
     fn reason_clause(&self, l: Lit) -> Clause {
-        let cid = self.reason[l];
+        let cid = self.assignment[l].reason;
         let mut clause = self.cdb.get(cid);
         if cid.binary() && clause[0].var() != l.var() {
             clause.swap(0, 1);
@@ -66,7 +66,7 @@ impl DagCnfSolver {
 
     fn lit_redundant(&mut self, lit: Lit) -> bool {
         debug_assert!(matches!(self.analyze[lit], Mark::Unseen | Mark::Seen));
-        if self.reason[lit] == CREF_NONE {
+        if self.assignment[lit].reason == CREF_NONE {
             return false;
         }
         let mut stack: Vec<(Lit, usize)> = vec![(lit, 1)];
@@ -74,10 +74,13 @@ impl DagCnfSolver {
             let c = self.reason_clause(p);
             for i in b..c.len() {
                 let l = c[i];
-                if self.level[l] == 0 || matches!(self.analyze[l], Mark::Seen | Mark::Removable) {
+                if self.assignment[l].level == 0
+                    || matches!(self.analyze[l], Mark::Seen | Mark::Removable)
+                {
                     continue;
                 }
-                if self.reason[l] == CREF_NONE || matches!(self.analyze[l], Mark::Failed) {
+                if self.assignment[l].reason == CREF_NONE || matches!(self.analyze[l], Mark::Failed)
+                {
                     stack.push((p, 0));
                     for (l, _) in stack {
                         if matches!(self.analyze[l], Mark::Unseen) {
@@ -123,12 +126,12 @@ impl DagCnfSolver {
             let begin = usize::from(resolve_lit.is_some());
             for lit in begin..cref.len() {
                 let lit = cref[lit];
-                if !self.analyze.seen(lit) && self.level[lit] > 0 {
+                if !self.analyze.seen(lit) && self.assignment[lit].level > 0 {
                     if lit.var() != self.constrain_act {
                         self.vsids.bump(lit.var());
                     }
                     self.analyze[lit] = Mark::Seen;
-                    if self.level[lit] >= self.highest_level() as u32 {
+                    if self.assignment[lit].level >= self.highest_level() as u32 {
                         path += 1;
                     } else {
                         learnt.push(lit);
@@ -144,7 +147,7 @@ impl DagCnfSolver {
             if path == 0 {
                 break;
             }
-            conflict = self.reason[self.trail[trail_idx]];
+            conflict = self.assignment[self.trail[trail_idx]].reason;
         }
         learnt[0] = !resolve_lit.unwrap();
         self.analyze.clear.extend_from_slice(&learnt);
@@ -154,10 +157,10 @@ impl DagCnfSolver {
             0
         } else {
             let max_idx = (1..learnt.len())
-                .max_by_key(|idx| self.level[learnt[*idx]])
+                .max_by_key(|idx| self.assignment[learnt[*idx]].level)
                 .unwrap();
             learnt.swap(1, max_idx);
-            self.level[learnt[1]]
+            self.assignment[learnt[1]].level
         };
         (learnt, btl as usize)
     }
@@ -172,11 +175,11 @@ impl DagCnfSolver {
         for i in (self.pos_in_trail[0]..self.trail.len() as u32).rev() {
             p = self.trail[i];
             if self.analyze.seen(p) {
-                if self.reason[p] != CREF_NONE {
+                if self.assignment[p].reason != CREF_NONE {
                     let c = self.reason_clause(p);
                     for l in 1..c.len() {
                         let l = c[l];
-                        if self.level[l] > 0 {
+                        if self.assignment[l].level > 0 {
                             self.analyze.see(l);
                         }
                     }

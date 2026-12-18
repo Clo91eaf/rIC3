@@ -1,0 +1,5 @@
+model,trial,binary,cpu,result,wall_s
+2024/hkust/refinement_checking/bv/ILA_Rocket_AND_problem.aig,0,paired-mic,0,SAT,2.3983264899870846
+2024/hkust/refinement_checking/bv/ILA_Rocket_AND_problem.aig,0,clock-repeat,1,SAT,2.327302593999775
+2024/hkust/refinement_checking/bv/ILA_Rocket_AND_problem.aig,1,paired-mic,1,SAT,2.4074528320052195
+2024/hkust/refinement_checking/bv/ILA_Rocket_AND_problem.aig,1,clock-repeat,0,SAT,2.350794775004033

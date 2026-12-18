@@ -1,0 +1,11 @@
+model,binary,trial,cpu,result,wall_s,binary_sha256
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cli,0,34,TIMEOUT,60,cebc4ad5bef32af634ea3f51c3c6330c87c6f128d67555022d5639264fbfd269
+2024/sosylab/eca-rers2012/Problem13_label59.aig,cli,0,35,TIMEOUT,60,cebc4ad5bef32af634ea3f51c3c6330c87c6f128d67555022d5639264fbfd269
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cli95,0,36,TIMEOUT,60,d1d203d30d0704225be8fced4edeae1e6ecdfd371390b4d8397850a9d99c8672
+2024/sosylab/eca-rers2012/Problem13_label59.aig,cli95,0,37,TIMEOUT,60,d1d203d30d0704225be8fced4edeae1e6ecdfd371390b4d8397850a9d99c8672
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cli95,1,37,TIMEOUT,60,d1d203d30d0704225be8fced4edeae1e6ecdfd371390b4d8397850a9d99c8672
+2024/sosylab/eca-rers2012/Problem13_label59.aig,cli95,1,36,UNSAT,56.494587244989816,d1d203d30d0704225be8fced4edeae1e6ecdfd371390b4d8397850a9d99c8672
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cli95,2,36,UNSAT,58.407156014989596,d1d203d30d0704225be8fced4edeae1e6ecdfd371390b4d8397850a9d99c8672
+2024/sosylab/eca-rers2012/Problem13_label59.aig,cli95,2,37,TIMEOUT,60,d1d203d30d0704225be8fced4edeae1e6ecdfd371390b4d8397850a9d99c8672
+2024/sosylab/eca-rers2012/Problem13_label56.aig,cli95,3,35,TIMEOUT,60,d1d203d30d0704225be8fced4edeae1e6ecdfd371390b4d8397850a9d99c8672
+2024/sosylab/eca-rers2012/Problem13_label59.aig,cli95,3,34,UNSAT,57.150867079006275,d1d203d30d0704225be8fced4edeae1e6ecdfd371390b4d8397850a9d99c8672

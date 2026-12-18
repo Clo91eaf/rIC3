@@ -1,0 +1,13 @@
+model,trial,variant,cpu,result,seconds
+2024/sosylab/eca-rers2012/Problem19_label01.aig,0,combined,24,UNSAT,7.2394345510110725
+2024/sosylab/eca-rers2012/Problem19_label01.aig,0,final,25,UNSAT,7.337673791975249
+2024/sosylab/eca-rers2012/Problem19_label01.aig,1,combined,25,UNSAT,7.126879704999737
+2024/sosylab/eca-rers2012/Problem19_label01.aig,1,final,24,UNSAT,7.116172587993788
+2024/hkust/refinement_checking/bv/ILA_Ridecore_BNE_sanity.aig,0,combined,26,SAT,6.867533227981767
+2024/hkust/refinement_checking/bv/ILA_Ridecore_BNE_sanity.aig,0,final,27,SAT,7.073461608000798
+2024/hkust/refinement_checking/bv/ILA_Ridecore_BNE_sanity.aig,1,combined,27,SAT,6.738359404000221
+2024/hkust/refinement_checking/bv/ILA_Ridecore_BNE_sanity.aig,1,final,26,SAT,6.649751309014391
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,combined,28,UNSAT,3.7220128799963277
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,0,final,29,UNSAT,3.8181224260188174
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,combined,29,UNSAT,3.8108534950006288
+2019/wolf/2019C/dspfilters_fastfir_second-p10.aig,1,final,28,UNSAT,4.011356468021404

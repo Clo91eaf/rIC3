@@ -1,0 +1,9 @@
+model,cpu,variant,result,seconds
+Problem17_label22.aig,3,bounds,TIMEOUT,60
+Problem17_label22.aig,5,prev,TIMEOUT,60
+Problem13_label59.aig,7,bounds,UNSAT,52.95914410299156
+Problem13_label59.aig,9,prev,UNSAT,52.82258907399955
+Problem13_label56.aig,11,bounds,UNSAT,54.79376863600919
+Problem13_label56.aig,13,prev,UNSAT,54.29443505499512
+Problem17_label44.aig,15,bounds,UNSAT,14.829322145989863
+Problem17_label44.aig,17,prev,UNSAT,14.774133544997312

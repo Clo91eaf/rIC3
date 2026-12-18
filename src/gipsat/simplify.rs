@@ -52,7 +52,7 @@ impl DagCnfSolver {
             let mut cls = self.cdb.get(cid);
             let mut j = 0;
             while j < cls.len() {
-                match self.value.v(cls[j]) {
+                match self.domain.v(cls[j]) {
                     Lbool::TRUE => {
                         clauses.swap_remove(i);
                         self.detach_clause(cid);
@@ -61,7 +61,7 @@ impl DagCnfSolver {
                     Lbool::FALSE => {
                         if j <= 1 {
                             debug_assert!(
-                                cls.slice().iter().any(|&l| self.value.v(l) == Lbool::TRUE)
+                                cls.slice().iter().any(|&l| self.domain.v(l) == Lbool::TRUE)
                             );
                             clauses.swap_remove(i);
                             self.detach_clause(cid);

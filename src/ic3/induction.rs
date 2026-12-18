@@ -1,33 +1,32 @@
 mod guarded;
 mod pipeline;
+mod slots;
 
-use super::IC3;
-use crate::{
-    McResult,
-    transys::{TransysIf, unroll::TransysUnroll},
-};
+use super::{Evidence, IC3};
+use crate::transys::{TransysIf, unroll::TransysUnroll};
 use logicrs::{Lit, LitVec, satif::Satif};
 
 impl IC3 {
-    pub(super) fn guarded_induction(&mut self) -> Option<McResult> {
+    pub(super) fn guarded_induction(&self) -> Option<Evidence> {
         if !self.cfg.adaptive || self.is_interrupted() {
             return None;
         }
+        if let Some(proof) = slots::prove(&self.ots, || self.is_interrupted()) {
+            return Some(proof);
+        }
         if let Some(proof) = pipeline::prove(&self.ots, || self.is_interrupted()) {
             log::info!("IC3 proved a pipeline comparison with stage history");
-            self.strengthened = Some(proof);
-            return Some(McResult::UNSAT);
+            return Some(Evidence::proof(proof));
         }
         let k = guarded::prove(&self.ots, || self.is_interrupted())?;
         log::info!("IC3 proved a guarded comparison by {k}-step induction");
-        self.induction_depth = Some(k);
-        Some(McResult::UNSAT)
+        Some(Evidence::induction(k))
     }
 
     // Pipelines can reach a long safe prefix with few lemmas, then spend
     // most of the search rediscovering long-range data dependencies.
     // Reuse that prefix as the base for a bounded k-induction attempt.
-    pub(super) fn try_induction(&mut self, depth: usize) -> Option<McResult> {
+    pub(super) fn try_induction(&self, depth: usize) -> Option<Evidence> {
         if !self.cfg.adaptive || self.completed_depth != Some(depth) || self.is_interrupted() {
             return None;
         }
@@ -58,7 +57,7 @@ impl IC3 {
     // expensive. Ask if bad even has a predecessor chain two steps
     // beyond the checked prefix. Discharge the intervening depth using
     // the real initial states. Never assume the guessed validity signal.
-    fn try_relational_induction(&mut self, depth: usize) -> Option<McResult> {
+    fn try_relational_induction(&self, depth: usize) -> Option<Evidence> {
         let ts = &self.ots;
         if depth != 5
             || !(128..=2048).contains(&ts.latch.len())
@@ -89,17 +88,16 @@ impl IC3 {
             }
         }
         log::info!("IC3 excluded all {k}-step paths to bad and checked the remaining base case");
-        self.induction_depth = Some(k);
-        Some(McResult::UNSAT)
+        Some(Evidence::induction(k))
     }
 
     fn induct_from_prefix(
-        &mut self,
+        &self,
         depth: usize,
         end: usize,
         first_step: usize,
         budget: i32,
-    ) -> Option<McResult> {
+    ) -> Option<Evidence> {
         // No abstractions or input sampling are allowed in this solver.
         // Only unit initial conditions can be supplied as assumptions.
         let ts = &self.ots;
@@ -124,15 +122,13 @@ impl IC3 {
                 // All predecessors are safe. If even an arbitrary start
                 // cannot reach bad at k, the property is k-inductive.
                 if k >= first_step && solver.solve_limited(&[bad], budget) == Some(false) {
-                    self.induction_depth = Some(k);
-                    return Some(McResult::UNSAT);
+                    return Some(Evidence::induction(k));
                 }
                 init.push(bad);
                 if solver.solve_limited(&init, budget)? {
                     let trace = unroll.cex(&solver);
                     if trace.replay_complete(ts, true) == Some(0) {
-                        self.simulated = Some(trace);
-                        return Some(McResult::SAT(k));
+                        return Some(Evidence::Trace(trace));
                     }
                     return None;
                 }

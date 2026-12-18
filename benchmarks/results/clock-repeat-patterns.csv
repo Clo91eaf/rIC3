@@ -1,0 +1,11 @@
+model,latches,inputs,level,mic,additions,distinct,unique_lits,median_size,p90_size,singletons,binary,sibling_any,sibling_same_frame,family4,largest
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p114.aig,7038,438,9,4761,5045,4683,822,13,43,8,74,1902,1635,376,74
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p131.aig,2963,444,15,1564,4997,1432,741,3.0,6,4,246,1162,1037,741,208
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p144.aig,4124,428,12,3595,8278,3837,1144,15,50,7,26,2188,1986,1472,33
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p151.aig,2777,421,23,4607,10626,4346,678,6.0,9,5,232,2883,2307,939,97
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p18.aig,2875,421,12,1372,1976,1168,719,4.0,7,3,215,851,753,455,211
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p189.aig,6874,438,9,6926,7672,6923,773,9,21,5,122,2782,2364,649,122
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p228.aig,8221,438,10,6099,6631,6054,1000,12.0,43,10,122,2308,1926,638,121
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p585.aig,3037,428,16,1611,3120,1462,619,4.0,8,11,133,1075,856,408,130
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p743.aig,3079,428,17,3868,7379,3645,799,5,10,11,239,2448,2020,941,161
+2024/yosyshq/appnote_123/cv32e40x/yosyshq_appnote_123_cv32e40x-p88.aig,6870,438,9,5230,6211,5241,795,10,23,8,80,1970,1567,395,78
